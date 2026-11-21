@@ -5,6 +5,7 @@ The source tree stays editable. This script stages a clean runtime copy,
 records hashes, backs up the previous installed copy, and swaps it in.
 Only skill directories plus runtime documentation/training are installed;
 tests, evals, Git metadata, caches, and downloaded payloads are excluded.
+Dry-run hashes the eligible source files without creating staging or backups.
 """
 
 from __future__ import annotations
@@ -69,17 +70,67 @@ def file_hashes(root: Path) -> dict[str, str]:
     return hashes
 
 
+def runtime_hashes(source: Path, skills: list[Path]) -> dict[str, str]:
+    """Predict staged contents using the same copy filters, without writing."""
+    hashes = {}
+
+    def add(path: Path) -> None:
+        if path.name != "INSTALL-MANIFEST.json":
+            hashes[path.relative_to(source).as_posix()] = hashlib.sha256(
+                path.read_bytes()
+            ).hexdigest()
+
+    def walk(directory: Path) -> None:
+        entries = sorted(directory.iterdir())
+        ignored = IGNORE(str(directory), [path.name for path in entries])
+        for path in entries:
+            if path.name in ignored:
+                continue
+            if path.is_dir():
+                walk(path)
+            elif path.is_file():
+                add(path)
+
+    for skill in skills:
+        walk(skill)
+    for name in RUNTIME_FILES:
+        add(source / name)
+    for name in RUNTIME_DIRS:
+        walk(source / name)
+    return dict(sorted(hashes.items()))
+
+
 def install(source: Path, destination: Path, dry_run: bool = False) -> dict:
     skills = check_source(source)
-    destination = destination.expanduser().resolve()
+    destination = destination.expanduser()
+    if destination.is_symlink():
+        raise ValueError("destination is a symlink; refusing to replace it")
+    destination = destination.resolve()
     if destination == source or source in destination.parents:
         raise ValueError("destination must be outside the source tree")
     if destination.name != "ctf-library":
         raise ValueError("destination directory must be named ctf-library")
     if destination.parent.name != "skills" or destination.parent.parent.name != "opencode":
         raise ValueError("destination must be under ~/.config/opencode/skills")
-    if destination.is_symlink():
-        raise ValueError("destination is a symlink; refusing to replace it")
+    if dry_run:
+        expected = runtime_hashes(source, skills)
+        changed = (
+            not destination.is_dir()
+            or file_hashes(destination) != expected
+        )
+        preview = {
+            "source": str(source),
+            "destination": str(destination),
+            "skills": [path.name for path in skills],
+            "files": expected,
+            "changed": changed,
+            "dry_run": True,
+        }
+        print(json.dumps({
+            key: preview[key]
+            for key in ("destination", "skills", "changed", "dry_run")
+        }, indent=2))
+        return preview
 
     STAGING_ROOT.mkdir(parents=True, exist_ok=True)
     staging = STAGING_ROOT / f"ctf-library-{os.getpid()}-{int(time.time())}"
@@ -117,15 +168,6 @@ def install(source: Path, destination: Path, dry_run: bool = False) -> dict:
         manifest["files"]["INSTALL-MANIFEST.json"] = hashlib.sha256(
             (staging / "INSTALL-MANIFEST.json").read_bytes()
         ).hexdigest()
-
-        if dry_run:
-            print(json.dumps({
-                "destination": str(destination),
-                "skills": manifest["skills"],
-                "changed": changed,
-                "dry_run": True,
-            }, indent=2))
-            return manifest
 
         backup = None
         if destination.exists():
