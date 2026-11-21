@@ -9,6 +9,8 @@ import sys
 
 # Configuration
 MAX_WORKERS = 5
+EXTRACT_ITEM_LIMIT = 8000
+EXTRACT_TOTAL_LIMIT = 16000
 
 # Tavily API Configuration
 TAVILY_API_KEY = os.environ.get("TAVILY_API_KEY", "")
@@ -161,12 +163,32 @@ def main():
             print(f"Extracted ({len(result['results'])} URLs):")
             print("-" * 60)
 
+            remaining = EXTRACT_TOTAL_LIMIT
             for i, item in enumerate(result['results'], 1):
                 print(f"{i}. URL: {item.get('url', '')}")
                 if 'raw_content' in item:
                     content = item['raw_content']
-                    print("   Content:")
-                    print(f"   {content}")
+                    if remaining <= 0:
+                        print(
+                            "   Content: [not shown; "
+                            "16000-character total output cap reached]"
+                        )
+                    else:
+                        visible = content[:min(EXTRACT_ITEM_LIMIT, remaining)]
+                        print("   Content:")
+                        print(f"   {visible}")
+                        if len(visible) < len(content):
+                            if len(visible) == EXTRACT_ITEM_LIMIT:
+                                print(
+                                    "   [truncated at 8000 characters; redirect "
+                                    "full output to a file under /tmp if needed]"
+                                )
+                            else:
+                                print(
+                                    "   [truncated at the 16000-character total cap; "
+                                    "redirect full output to a file under /tmp if needed]"
+                                )
+                        remaining -= len(visible)
                 if 'images' in item and item['images']:
                     print(f"   Images: {len(item['images'])} found")
                 print()

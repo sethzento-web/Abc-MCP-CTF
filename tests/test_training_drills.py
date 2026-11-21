@@ -141,7 +141,7 @@ def test_search_failure_is_nonzero():
     assert failure.value.code == 1
 
 
-def test_search_extraction_retains_evidence_after_preview(capsys):
+def test_search_extraction_keeps_content_under_the_caps(capsys):
     content = "a" * 1200 + " important tail evidence"
     with (
         patch.object(search, "TAVILY_API_KEY", "test-only"),
@@ -151,4 +151,80 @@ def test_search_extraction_retains_evidence_after_preview(capsys):
         }),
     ):
         search.main()
-    assert content in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert content in output
+    assert "[truncated" not in output
+    assert "[not shown" not in output
+
+
+def test_search_extraction_caps_each_item(capsys):
+    content = "b" * 9000 + " per-item tail"
+    with (
+        patch.object(search, "TAVILY_API_KEY", "test-only"),
+        patch.object(sys, "argv", ["search.py", "extract", "https://example.com"]),
+        patch.object(search, "tavily_extract", return_value={
+            "results": [{"url": "https://example.com", "raw_content": content}],
+        }),
+    ):
+        search.main()
+    output = capsys.readouterr().out
+    assert content[:8000] in output
+    assert "per-item tail" not in output
+    assert (
+        "[truncated at 8000 characters; redirect full output to a file under /tmp "
+        "if needed]" in output
+    )
+
+
+def test_search_extraction_caps_total_output_and_keeps_remaining_urls(capsys):
+    first = "c" * 6000 + " first-tail-marker"
+    second = "d" * 9000 + " second-tail-marker"
+    third = "e" * 5000 + " third-tail-marker"
+    fourth = "f" * 5000 + " fourth-tail-marker"
+    results = [
+        {"url": f"https://example.com/{name}", "raw_content": content}
+        for name, content in (
+            ("one", first), ("two", second), ("three", third), ("four", fourth)
+        )
+    ]
+    with (
+        patch.object(search, "TAVILY_API_KEY", "test-only"),
+        patch.object(sys, "argv", ["search.py", "extract", "https://example.com"]),
+        patch.object(search, "tavily_extract", return_value={"results": results}),
+    ):
+        search.main()
+    output = capsys.readouterr().out
+    assert "https://example.com/one" in output
+    assert first in output
+    assert second[:8000] in output
+    assert "second-tail-marker" not in output
+    assert (
+        "[truncated at 8000 characters; redirect full output to a file under /tmp "
+        "if needed]" in output
+    )
+    assert third[:1000] in output
+    assert "third-tail-marker" not in output
+    assert (
+        "[truncated at the 16000-character total cap; redirect full output to a "
+        "file under /tmp if needed]" in output
+    )
+    assert "https://example.com/four" in output
+    assert "fourth-tail-marker" not in output
+    assert (
+        "Content: [not shown; 16000-character total output cap reached]" in output
+    )
+
+
+def test_search_extraction_does_not_write_files(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    content = "g" * 9000
+    with (
+        patch.object(search, "TAVILY_API_KEY", "test-only"),
+        patch.object(sys, "argv", ["search.py", "extract", "https://example.com"]),
+        patch.object(search, "tavily_extract", return_value={
+            "results": [{"url": "https://example.com", "raw_content": content}],
+        }),
+    ):
+        search.main()
+    capsys.readouterr()
+    assert list(tmp_path.iterdir()) == []
