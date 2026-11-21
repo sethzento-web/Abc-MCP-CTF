@@ -80,6 +80,16 @@ RESULT
 5. Log rejected candidates and remaining attempts. Change a candidate only when
    new evidence supports the change, not by arbitrary case/wrapper permutations.
 
+## Submission bounds
+
+Apply this section to timed competitions, CTF events, and any platform that penalizes or limits wrong submissions; check the event's own rules each time. Exempt: self-hosted labs and standing practice platforms where wrong submissions carry no penalty. If unsure whether a platform penalizes wrong submissions, treat it as in scope and ask me. Record the event's remaining attempts before every submission. If the remaining count is unknown or unpublished for an in-scope event, treat it as three or fewer.
+
+- One submission per evidence-backed derivation; never submit cosmetic variants.
+- With ten or fewer attempts remaining, require an independent consistency check.
+- With three or fewer, also require explicit user approval.
+- After two rejected candidates, stop until new evidence justifies another try.
+- Record each rejected value and the platform response exactly.
+
 ## Training
 
 Follow [the practice protocol](../training/README.md). Keep training examples
