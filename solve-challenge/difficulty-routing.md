@@ -88,7 +88,7 @@ Apply this section to timed competitions, CTF events, and any platform that pena
 - With ten or fewer attempts remaining, require an independent consistency check.
 - With three or fewer, also require explicit user approval.
 - After two rejected candidates, stop until new evidence justifies another try.
-- Record each rejected value and the platform response exactly.
+- Record each rejected value and the platform response exactly, in session notes only; never write a rejected value to a lesson, a rule, a writeup, or a commit message.
 
 ## Training
 
