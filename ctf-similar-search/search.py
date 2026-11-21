@@ -171,7 +171,8 @@ def main():
                     if remaining <= 0:
                         print(
                             "   Content: [not shown; "
-                            "16000-character total output cap reached]"
+                            "16000-character total content cap reached; "
+                            "fetch the page directly with a fetch tool or curl]"
                         )
                     else:
                         visible = content[:min(EXTRACT_ITEM_LIMIT, remaining)]
@@ -180,13 +181,14 @@ def main():
                         if len(visible) < len(content):
                             if len(visible) == EXTRACT_ITEM_LIMIT:
                                 print(
-                                    "   [truncated at 8000 characters; redirect "
-                                    "full output to a file under /tmp if needed]"
+                                    "   [truncated at 8000 characters; remainder not shown; "
+                                    "fetch the page directly with a fetch tool or curl]"
                                 )
                             else:
                                 print(
-                                    "   [truncated at the 16000-character total cap; "
-                                    "redirect full output to a file under /tmp if needed]"
+                                    "   [truncated at the 16000-character total content cap; "
+                                    "remainder not shown; fetch the page directly "
+                                    "with a fetch tool or curl]"
                                 )
                         remaining -= len(visible)
                 if 'images' in item and item['images']:

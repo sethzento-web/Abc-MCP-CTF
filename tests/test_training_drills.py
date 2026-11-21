@@ -171,8 +171,8 @@ def test_search_extraction_caps_each_item(capsys):
     assert content[:8000] in output
     assert "per-item tail" not in output
     assert (
-        "[truncated at 8000 characters; redirect full output to a file under /tmp "
-        "if needed]" in output
+        "[truncated at 8000 characters; remainder not shown; "
+        "fetch the page directly with a fetch tool or curl]" in output
     )
 
 
@@ -199,19 +199,20 @@ def test_search_extraction_caps_total_output_and_keeps_remaining_urls(capsys):
     assert second[:8000] in output
     assert "second-tail-marker" not in output
     assert (
-        "[truncated at 8000 characters; redirect full output to a file under /tmp "
-        "if needed]" in output
+        "[truncated at 8000 characters; remainder not shown; "
+        "fetch the page directly with a fetch tool or curl]" in output
     )
     assert third[:1000] in output
     assert "third-tail-marker" not in output
     assert (
-        "[truncated at the 16000-character total cap; redirect full output to a "
-        "file under /tmp if needed]" in output
+        "[truncated at the 16000-character total content cap; remainder not shown; "
+        "fetch the page directly with a fetch tool or curl]" in output
     )
     assert "https://example.com/four" in output
     assert "fourth-tail-marker" not in output
     assert (
-        "Content: [not shown; 16000-character total output cap reached]" in output
+        "Content: [not shown; 16000-character total content cap reached; "
+        "fetch the page directly with a fetch tool or curl]" in output
     )
 
 
