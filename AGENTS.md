@@ -11,7 +11,7 @@ Read training/LESSONS.md for the input schema and maintenance procedure.
 5. Every learning write is its own git commit, so any single change can be reverted.
 
 ## Task protocol
-Before: read training/lessons/<category>/lessons.md if present and the matching SKILL.md Learned rules section; state which lessons you will apply.
+Before: list training/lessons/*/lessons.md and read the one named for the matching skill (for example ctf-web) if present, plus that skill's SKILL.md Learned rules section; state which lessons you will apply.
 During: focus on solving; do not stop to write learning notes.
 Finish when the target's final objective is met (final flag accepted or lab objective demonstrably met), the user says done/solved/skip, or the task is abandoned; an intermediate flag or a failed command alone is not completion.
 Reflect on novelty, significant time costs, successes, and failures; then classify findings using actual evidence.
