@@ -495,23 +495,36 @@ def test_agents_md_is_bounded():
     assert len(lines) <= 40
 
 
-def test_importing_writer_does_not_change_git_status(monkeypatch):
-    def status():
+def test_importing_writer_does_not_change_git_status(tmp_path, monkeypatch):
+    root = tmp_path / "repo"
+    writer = root / "training/new_lesson.py"
+    writer.parent.mkdir(parents=True)
+    shutil.copy2(ROOT / "training/new_lesson.py", writer)
+
+    def git(*args):
         result = subprocess.run(
-            [
-                "git", "--no-optional-locks", "-C", str(ROOT),
-                "status", "--porcelain", "--untracked-files=all",
-            ],
+            ["git", "--no-optional-locks", "-C", str(root), *args],
             capture_output=True, text=True, check=True,
         )
         return result.stdout
 
+    git("init", "-q")
+    git("config", "--local", "user.name", "Learning tests")
+    git("config", "--local", "user.email", "tests@example.invalid")
+    git("config", "--local", "commit.gpgsign", "false")
+    git("add", "--", "training/new_lesson.py")
+    git("commit", "-m", "test fixture baseline")
+
+    def status():
+        return git("status", "--porcelain", "--untracked-files=all")
+
     before = status()
+    assert before == ""
     monkeypatch.setattr(sys, "dont_write_bytecode", True)
     for index in range(2):
         spec = importlib.util.spec_from_file_location(
             f"ctf_lessons_import_probe_{index}",
-            ROOT / "training/new_lesson.py",
+            writer,
         )
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
