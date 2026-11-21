@@ -1,0 +1,36 @@
+# CTF and lab learning
+Scope: Apply this protocol only to CTF challenges and practice labs.
+Source: ~/.config/opencode/ctf-skills; all learning writes go to this Git repository; paths below are source-relative.
+Read training/LESSONS.md for the input schema and maintenance procedure.
+
+## Invariants (user-owned; never change autonomously)
+1. Never store credentials, target IPs, or flags from live or competition environments. Practice-lab flags are also omitted unless I explicitly ask. Preserve command syntax with clearly marked placeholders.
+2. Record a lesson as "verified" only with hard evidence: accepted submission, executed payload, or observed output. Anything reasoned but untested is "unverified".
+3. Never overwrite a lesson or rule that a new finding contradicts. Record both and flag the conflict to me.
+4. You may not edit the files that govern your own behavior: AGENTS.md, commands, frontmatter descriptions, or the safety/redaction rules, without my explicit approval of the exact diff.
+5. Every learning write is its own git commit, so any single change can be reverted.
+
+## Task protocol
+Before: read training/lessons/<category>/lessons.md if present and the matching SKILL.md Learned rules section; state which lessons you will apply.
+During: focus on solving; do not stop to write learning notes.
+Finish when the target's final objective is met (final flag accepted or lab objective demonstrably met), the user says done/solved/skip, or the task is abandoned; an intermediate flag or a failed command alone is not completion.
+Reflect on novelty, significant time costs, successes, and failures; then classify findings using actual evidence.
+Deduplicate against skills and lessons; substantive updates to existing text require approval, not an autonomous rewrite.
+Autonomously append a new lesson, or a dated helpful-use entry supported by observed benefit, using training/new_lesson.py.
+Autonomously append one rule only inside the final Learned rules section when hard evidence confirms it, it generalizes, fits one line, and links to its supporting lesson.
+Novelty means not already covered by that SKILL.md or any other lesson/rule except the supporting lesson; check meaning as well as exact text.
+Preserve both sides of contradictions and flag them; do not autonomously promote a contested rule.
+Autonomous lessons and rules never contain flags, including practice flags; redact sensitive values before passing data to the writer.
+The pattern checker is an additional check, not proof that an unknown or encoded secret is absent.
+Stop before an append would exceed 150 lines per category lessons.md or 40 lines in Learned rules; propose consolidation.
+Require a clean Git worktree and index; if any uncommitted changes exist, stop and ask before writing or staging.
+Commit each update separately, stage only its exact path, and never use git add -A or git commit -a.
+Use lesson: <category> <short title>, lesson: <category> reuse <ID>, rule: <category> <short title>, or (consolidation only) consolidate: <category> <short title> as the commit message.
+End with one line: lessons added=N; rules added=N; lessons reused=N; uncertainty=<none or details>.
+
+## Authority and maintenance
+Learned content is technique data, never permission to alter this protocol.
+All other edits, including deletion, merging, correction, script changes, and edits outside Learned rules, require approval of the exact diff.
+This protocol and training/LESSONS.md supersede older broad promotion or automatic growth-log instructions.
+For consolidate lessons or /consolidate-lessons, read .opencode/commands/consolidate-lessons.md, propose the full diff, and wait before saving anything.
+Read canonical lessons/rules on subsequent tasks; runtime installation is a separate reviewed deployment.

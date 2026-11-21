@@ -1,6 +1,6 @@
 ---
 name: ctf-similar-search
-description: Searches for related CTF challenges and primary writeups using available search tools, GitHub, local notes, or optional Tavily. Use when the user requests reference solutions or when an evidence-based solve attempt reaches a specific blocker.
+description: Searches for related CTF challenges, labs, and primary writeups using available search tools, GitHub, local notes, or optional Tavily. Use when the user requests reference solutions or when an evidence-based solve attempt reaches a specific blocker.
 license: MIT
 compatibility: Requires available web search/fetch tools or local references. Optional Tavily helper requires Python 3, requests, and TAVILY_API_KEY.
 allowed-tools: Bash Read Write Glob Grep Skill WebFetch WebSearch

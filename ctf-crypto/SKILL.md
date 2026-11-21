@@ -1,6 +1,6 @@
 ---
 name: ctf-crypto
-description: Provides cryptography attack techniques for CTF challenges. Use when attacking encryption, hashing, signatures, ZKP, PRNG, or mathematical crypto problems involving RSA, AES, ECC, lattices, LWE, CVP, number theory, Coppersmith, Pollard, Wiener, padding oracle, GCM, key derivation, or stream/block cipher weaknesses.
+description: Provides cryptography attack techniques for CTF challenges and labs. Use when attacking encryption, hashing, signatures, ZKP, PRNG, or mathematical crypto problems involving RSA, AES, ECC, lattices, LWE, CVP, number theory, Coppersmith, Pollard, Wiener, padding oracle, GCM, key derivation, or stream/block cipher weaknesses.
 license: MIT
 compatibility: Requires filesystem-based agent (Claude Code or similar) with bash, Python 3, and internet access for tool installation.
 allowed-tools: Bash Read Write Edit Glob Grep Task WebFetch WebSearch
@@ -337,3 +337,8 @@ Divide-and-conquer SPN key recovery: attack each S-box position independently, i
 - **SageMath (optional fallback):** `sage -python script.py` — only for collapsed Sage alternatives
 - **RsaCtfTool:** `python RsaCtfTool.py -n <n> -e <e> --uncipher <c>` — automated RSA attack suite (tries Wiener, Hastad, Fermat, Pollard, and many more)
 - **quipqiup.com:** Automated substitution cipher solver (frequency + word pattern analysis)
+
+## Learned rules (agent-maintained)
+
+Before a matching task, read `../training/lessons/ctf-crypto/lessons.md` if present.
+Append only eligible evidence-linked rules under the [learning protocol](../training/LESSONS.md); this entire section is limited to 40 lines.

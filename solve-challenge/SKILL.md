@@ -1,6 +1,6 @@
 ---
 name: solve-challenge
-description: Solves CTF challenges by performing first-pass triage, identifying the dominant category, and routing execution to the right specialized ctf-* skill. Use when the user gives you a challenge bundle, a remote service, a suspicious file, or only a vague challenge description and you must determine where to start. Do not use it when the category is already clear and a specialized skill can be invoked directly; this is the dispatcher and recon entrypoint, not the deepest reference for category-specific techniques. Also use for CTF preparation, timed practice, and post-solve learning with training/README.md.
+description: Solves CTF challenges and labs by performing first-pass triage, identifying the dominant category, and routing execution to the right specialized ctf-* skill. Use when the user gives you a challenge bundle, a remote service, a suspicious file, or only a vague challenge description and you must determine where to start. Do not use it when the category is already clear and a specialized skill can be invoked directly; this is the dispatcher and recon entrypoint, not the deepest reference for category-specific techniques. Also use for CTF preparation and timed practice.
 license: MIT
 compatibility: Requires filesystem-based agent (Claude Code or similar) with bash, Python 3, and internet access. Orchestrates other ctf-* skills.
 allowed-tools: Bash Read Write Edit Glob Grep Task WebFetch WebSearch Skill
@@ -185,15 +185,17 @@ If your first approach doesn't work:
 - Forensics + Signal Processing: power traces / side-channel analysis requiring statistical analysis of measurement data
 - Forensics + Network + Encoding: timing-based encoding in PCAP (inter-packet intervals encode binary data)
 
-### Step 5: Generate Write-up and Capture Learning
+### Step 5: Complete the Task and Capture Learning
 
-After solving the challenge, invoke `/ctf-writeup` to generate a standardized submission-style writeup — concise, reproducible, and ready for competition organizers or teammates to validate.
+When the target's final objective is met (final flag accepted or lab objective
+demonstrated), the user says done/solved/skip, or the task is abandoned, follow
+the global AGENTS.md and [learning protocol](../training/LESSONS.md). An
+intermediate flag or a failed command alone is not completion. The protocol
+applies even when no writeup is requested.
 
-Then invoke `/ctf-learning` for any new, verified, transferable finding. It
-captures the lesson, checks for existing coverage, promotes only the reusable
-recognition cue, prerequisites, reproduction, and counterexample, adds a test
-when code changed, and syncs the runtime library. If nothing new emerged, do
-not add duplicate material.
+Use `/ctf-writeup` when documentation is requested, following its redaction rule.
+Use `/ctf-learning` for the debrief without broadening its approved append
+permissions. Do not create duplicate lessons or silently rewrite earlier findings.
 
 ## Flag Formats
 

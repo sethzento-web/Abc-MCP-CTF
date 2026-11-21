@@ -1,28 +1,25 @@
-# Lesson inbox
+# Category lessons
 
-Each file here is one post-lab lesson. Create it with:
+Extend this store with one `<category>/lessons.md` file per category, created
+only on its first actual lesson. Do not pre-create empty lesson files.
 
-```bash
-cd ~/.config/opencode/ctf-skills
-python3 training/new_lesson.py \
-  --skill ctf-web \
-  --title "JWT header confusion" \
-  --source "PortSwigger lab / 2026-11-20"
-```
+Follow the [learning protocol](../LESSONS.md) and [entry template](TEMPLATE.md).
+The global AGENTS.md requires reading matching lessons before a task; the files
+are not automatically loaded merely because they exist.
 
-Fill the template from evidence, then promote the verified lesson into the
-relevant skill. Keep drafts here; `training/lessons/` is not auto-loaded.
+Use `training/new_lesson.py` from the canonical source root. It accepts JSON
+on stdin and commits each permitted append separately. `--list` lists existing
+category files without requiring a category argument.
 
-```bash
-python3 training/new_lesson.py --list
-```
+Autonomous lessons and rules never contain flags, including practice flags.
+Never store credentials or target IPs. Preserve command syntax with marked
+placeholders and retain only sanitized evidence.
 
-A lesson is useful only if it states:
+Writeups follow the single
+[redaction rule](../../ctf-writeup/SKILL.md#redaction-rule-user-owned): they are
+redacted by default; the only flag exception is a practice-lab flag explicitly
+requested by the user. Live and competition flags remain excluded.
 
-- the recognition cue;
-- the prerequisites;
-- one exact reproduction;
-- how success was verified;
-- when the technique does **not** apply.
-
-Detailed challenge stories and flags belong in a writeup, not in `SKILL.md`.
+Preserve contradictory findings and flag their relationship. Corrections,
+merges, removals, and verification-status changes require exact-diff approval.
+Stop before exceeding the file or Learned rules limits and propose consolidation.
