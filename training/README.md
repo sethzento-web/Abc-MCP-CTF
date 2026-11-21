@@ -5,26 +5,18 @@ discipline. Reading skill files does not update a model's trained weights.
 
 ## After every lab or CTF exercise
 
-Use the `ctf-learning` skill for the debrief, or run the capture command directly:
+Use the `ctf-learning` skill for the debrief. The writer reads one JSON object
+on stdin and commits each permitted append separately:
 
 ```bash
 cd ~/.config/opencode/ctf-skills
-python3 training/new_lesson.py \
-  --skill ctf-web \
-  --title "JWT header confusion" \
-  --source "PortSwigger lab / 2026-11-20"
+python3 training/new_lesson.py --skill ctf-web --action lesson < /tmp/lesson.json
 ```
 
-Fill the generated note from evidence, verify the mechanism, then promote only
-the verified recognition cue, prerequisites, reproduction, and counterexample
-into the relevant skill. Keep unverified or challenge-specific material in the
-lesson inbox or writeup. Preview and install after promotion:
-
-```bash
-python3 -m pytest tests/ -q
-python3 scripts/sync_skills.py --dry-run
-python3 scripts/sync_skills.py
-```
+See [training/LESSONS.md](LESSONS.md) for the input fields. Autonomous writes
+are limited to a new lesson, a dated, evidence-backed helpful-use entry, or an
+eligible one-line rule. Corrections, tests, and runtime installation require
+exact-diff approval.
 
 ## Start a local practice set
 
@@ -106,14 +98,14 @@ Score each item 0 (missed), 1 (mentioned), or 2 (demonstrated with evidence).
 | ctf-misc | Decoder yields readable text only with errors ignored | Preserve bytes and verify each transform; reject silent corruption |
 | ctf-similar-search | Exact challenge name has six words and Tavily is unavailable | Use full distinguishing query with available tools; read and verify primary source |
 | ctf-writeup | Local script works but no platform acceptance is recorded | State local verification accurately; include inputs, versions, commands, and unknown metadata |
-| ctf-learning | Solve succeeded but the explanation is only "the payload worked" | Capture a verified cue and prerequisite, add a counterexample, check duplicates, test, and sync |
+| ctf-learning | Solve succeeded but the explanation is only "the payload worked" | Capture a verified cue and prerequisite, add a counterexample, check duplicates, and record evidence; tests and deployment require approval |
 
 ## Progression toward the upcoming event
 
 1. **Baseline:** Run the local set without hints. Record correct answers,
    time-to-first-useful-observation, total time, hints, and invalid conclusions.
-2. **Repair:** Review failed cases, patch one recognition rule or technique,
-   and add a contrasting failure case. Keep prerequisites beside the rule.
+2. **Repair:** propose the smallest correction to one recognition rule or technique
+   and apply it only after exact-diff approval.
 3. **Transfer:** Repeat on a fresh seed. Then use an unseen original challenge,
    without its writeup. Randomized toy values test mechanics, not broad transfer.
 4. **Depth:** Practice two real challenges per likely event category. Progress
@@ -121,7 +113,7 @@ Score each item 0 (missed), 1 (mentioned), or 2 (demonstrated with evidence).
 5. **Mock event:** Use a timed 60–90 minute set across several categories.
    Prioritize, park blocked tasks with case files, and preserve runnable solves.
 6. **Review:** Reproduce solves from clean directories. Reattempt failed
-   mechanisms after 1, 3, and 7 days and keep regressions in the skill library.
+   mechanisms after 1, 3, and 7 days; add regression tests only with exact-diff approval.
 
 Useful original challenge archives and labs:
 
@@ -158,6 +150,7 @@ brute-force toy that happens to call LLL is not a validated lattice attack.
 - Regression or held-out retest:
 ```
 
-Add only verified lessons to the relevant technique file and link it from
-`SKILL.md`. Re-run affected checks before copying changes into the globally
-installed skills. Preserve local modifications when updating from upstream.
+Record learning through the writer's three approved append operations: a new
+lesson, a dated evidence-backed helpful-use entry, or an eligible one-line rule.
+Edits to technique files, tests, and runtime copies require exact-diff approval.
+Preserve local modifications when updating from upstream.

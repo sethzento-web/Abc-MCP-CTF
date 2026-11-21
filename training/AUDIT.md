@@ -1,5 +1,7 @@
 # Local skill hardening audit
 
+> Historical record, superseded by AGENTS.md.
+
 Date: 2026-11-20
 
 Upstream: <https://github.com/ljagiello/ctf-skills>

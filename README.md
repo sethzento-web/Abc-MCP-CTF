@@ -25,7 +25,9 @@ auto-discovers:
 ~/.local/share/opencode/skill-backups/         # automatic pre-install backups
 ```
 
-Edit the source, then synchronize it into OpenCode:
+Source edits outside the three approved learning appends require exact-diff
+approval. Runtime deployment requires its own exact-diff approval; only then
+synchronize the approved source into OpenCode:
 
 ```bash
 python3 ~/.config/opencode/ctf-skills/scripts/sync_skills.py
@@ -110,7 +112,7 @@ Each skill's `SKILL.md` has a **Prerequisites** section listing only the tools n
 | **ctf-similar-search** | 0 | Searches for similar CTF challenge writeups via the Tavily API (search + content extraction) to find reference solutions when stuck or identifying a challenge type |
 | **solve-challenge** | 0 | Orchestrator skill — analyzes challenge and delegates to category skills |
 | **ctf-writeup** | 0 | Generates standardized submission-style writeups with metadata, solution steps, code, and lessons learned |
-| **ctf-learning** | 0 | Converts a completed lab or CTF exercise into verified skill updates: lesson capture, duplicate check, promotion, regression test, and sync |
+| **ctf-learning** | 0 | Captures evidence-linked lessons, helpful-use records, and bounded learned rules; corrections and deployment require exact-diff approval |
 
 ## Usage
 

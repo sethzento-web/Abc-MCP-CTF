@@ -1,5 +1,7 @@
 # Skill growth log
 
+> Historical record, superseded by AGENTS.md.
+
 One row per promoted lesson. This is a record of capabilities, not a list of
 challenges. Keep flags, credentials, and private target data out.
 

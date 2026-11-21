@@ -229,18 +229,22 @@ checked. Follow the active harness's tool names, permissions, and model choices.
 - Mark unknown metadata as unknown. Separate observed acceptance from local
   validation. Do not invent points, author, event, or a flag.
 - Record the key failed assumption and corrected recognition cue. If the solve
-  produced a new reusable mechanism, invoke `/ctf-learning` and promote only
-  verified guidance into the relevant skill.
+  produced a new reusable mechanism, invoke `/ctf-learning` for the debrief;
+  autonomous writes are limited to the approved append operations, and other
+  changes require exact-diff approval.
 - A teammate should be able to reproduce from a fresh work directory using
   only the stated inputs and dependencies.
 
 ## Practice loop
 
 Use [training/README.md](training/README.md) for reproducible local drills and a
-held-out competition practice schedule. After every lab, invoke `/ctf-learning`
-to capture only verified, reusable guidance. A fixture pass establishes only the
-tested behavior; advanced coverage and actual model solve rate require their own
-evidence. Save lessons with scope and counterexamples, not blanket rules.
+held-out competition practice schedule. At a completion trigger defined by the
+[learning protocol](training/LESSONS.md), invoke `/ctf-learning` and label findings
+verified or unverified according to the observed evidence. Autonomous writes are
+limited to the three approved appends; other edits require exact-diff approval.
+A fixture pass establishes only the tested behavior; advanced coverage and actual
+model solve rate require their own evidence. Save lessons with scope and
+counterexamples, not blanket rules.
 
 ## Primary references
 
