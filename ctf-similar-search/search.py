@@ -5,7 +5,6 @@ Uses Tavily API for search and content extraction
 """
 
 import os
-import re
 import sys
 
 # Configuration
@@ -90,9 +89,6 @@ def main():
         print("  python3 search.py extract 'https://example.com/article1' 'https://example.com/article2'")
         sys.exit(1)
 
-    # Detect code/identifier queries (exempt from word limit):
-    # Contains code-like patterns: parens, braces, equals, colons, dots,
-    # underscores, quotes
     action = sys.argv[1]
 
     if action == "search":
@@ -101,26 +97,8 @@ def main():
             sys.exit(1)
 
         keyword = " ".join(sys.argv[2:])
-        word_count = len(keyword.split())
-
-        code_pat = r'[(){}\[\]=\':"_.]|def |class |import |from |return '
-        is_code_query = bool(re.search(code_pat, keyword))
-
-        if not is_code_query and word_count > 3:
-            print("=" * 60)
-            print("ERROR: Non-code search query exceeds 3-word limit.")
-            print("=" * 60)
-            print(f"Query ({word_count} words): {keyword}")
-            print()
-            print("For non-code searches, use at most 3 distinctive keywords.")
-            print("Examples:")
-            print("  ✅ 'DASCTF URL Storage'     (3 words)")
-            print("  ✅ 'HGAME baby web'         (3 words)")
-            print("  ❌ 'HGAME 2024 baby web challenge' (5 words — drop filler)")
-            print()
-            print("Code snippets, error messages, and unique identifiers are exempt.")
-            print("If this IS a code/identifier query, include code-like characters")
-            print("(parens, braces, equals, colons) to bypass the limit.")
+        if not keyword.strip():
+            print("Error: search requires a non-empty query")
             sys.exit(1)
 
         print("=" * 60)
@@ -133,7 +111,7 @@ def main():
 
         if not result:
             print("Search failed.")
-            return
+            sys.exit(1)
 
         # Print answer if available
         if 'answer' in result and result['answer']:
@@ -176,7 +154,7 @@ def main():
 
         if not result:
             print("Extract failed.")
-            return
+            sys.exit(1)
 
         # Print extracted content
         if 'results' in result:
@@ -186,7 +164,7 @@ def main():
             for i, item in enumerate(result['results'], 1):
                 print(f"{i}. URL: {item.get('url', '')}")
                 if 'raw_content' in item:
-                    content = item['raw_content'][:1000]
+                    content = item['raw_content']
                     print("   Content:")
                     print(f"   {content}")
                 if 'images' in item and item['images']:
