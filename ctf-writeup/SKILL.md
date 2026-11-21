@@ -3,7 +3,7 @@ name: ctf-writeup
 description: Generates a single standardized submission-style CTF writeup for competition handoff and organizer review. Use after solving a CTF challenge to document the solution steps, tools used, and lessons learned in a structured format.
 license: MIT
 compatibility: Requires filesystem-based agent (Claude Code or similar) with bash and Python 3.
-allowed-tools: Bash Read Write Edit Glob Grep Task WebFetch WebSearch
+allowed-tools: Bash Read Write Edit Glob Grep Task WebFetch WebSearch Skill
 metadata:
   user-invocable: "true"
   argument-hint: "[challenge-name]"
@@ -11,6 +11,12 @@ metadata:
 ---
 
 # CTF Write-up Generator
+
+## Competition workflow
+
+Read the [shared workflow and writeup checks](../COMPETITION.md#writeup).
+Include artifact hashes, exact commands, actual verification status, and one
+reusable lesson. Mark missing metadata as unknown instead of inventing it.
 
 Generate a standardized submission-style CTF writeup for a solved challenge.
 
@@ -41,6 +47,21 @@ grep -rniE '(flag|ctf|eno|htb|pico)\{' . 2>/dev/null
 ### Step 2: Generate Write-up
 
 Write the writeup file as `writeup.md` (or `writeup-<challenge-name>.md`) using the submission template below.
+
+### Step 3: Capture reusable learning
+
+After the writeup, invoke `/ctf-learning` with the challenge or lesson path if the
+solve produced a new transferable mechanism, recognition cue, or failure mode.
+The learning skill captures evidence, checks for duplicates, promotes only
+verified guidance, adds a regression when code changed, and synchronizes the
+installed library.
+
+If nothing new and reusable emerged, say so and stop. Do not add flags,
+credentials, private target data, or one-off challenge narratives to `SKILL.md`,
+and do not inflate the library with duplicate techniques.
+
+If nothing new and reusable emerged, record that and stop. Do not inflate the
+skill library with duplicate techniques.
 
 ---
 

@@ -105,17 +105,18 @@ CTF challenges often have weak or predictable credentials behind login forms. Wh
 2. Try common CTF defaults manually: `admin:admin`, `admin:password`, `admin:flag`, `ctf:ctf`, `root:root`
 3. Check if the registration endpoint leaks username validity (timing/enumeration)
 4. Check if the login page leaks user existence via error message differences
-5. **Username is ALWAYS `admin`, period.** Do NOT enumerate usernames. Do NOT create username lists. Even when the challenge says "common usernames" (常用用户名) or "weak passwords" (弱口令), the target account is still `admin` — those hints describe the PASSWORD, not the username. Only use a different username if the challenge gives a SPECIFIC different string (e.g., "username is root", "log in as testuser").
-6. **NEVER create your own dictionary files.** Always use existing Kali wordlists directly from `/usr/share/wordlists/metasploit/`. The recommended password file is `burnett_top_1024.txt` (1,024 entries). Do NOT write `cat > passwords.txt << 'EOF' ...` — pipe the Kali file directly into your brute-force loop.
-7. **Cap password dictionaries at 10,000 entries** — Kali metasploit dictionaries like `burnett_top_1024.txt` (1,024) and `unix_passwords.txt` (1,021) are already under this limit. Do NOT use `password.lst` (88k lines) without truncating.
+5. Derive the username from challenge evidence. `admin` is one hypothesis, not a guaranteed target account.
+6. Use relevant installed wordlists or reproducible challenge-derived candidates. Verify path, encoding, and candidate count.
+7. Bound attempts by the event rules, lockout behavior, measured throughput, and remaining time.
 
 ### Dictionary Locations
 
-**CRITICAL: Do NOT create dictionary files.** Never use `cat > passwords.txt << 'EOF'`, `echo > users.txt`, or `python3 -c '...' > /tmp/custom.txt`. Always pipe an existing Kali wordlist directly into your brute-force loop — do not make copies, do not write new files.
+These are optional Kali paths, not portable prerequisites. A smaller generated
+candidate set matching the challenge's password construction is often better.
 
 Use dictionaries in this order:
 
-**1. Primary password file — use this for all standard login brute-force:**
+**1. Example common-password list (verify availability and relevance):**
 ```bash
 /usr/share/wordlists/metasploit/burnett_top_1024.txt   # 1,024 common passwords
 ```
@@ -133,16 +134,11 @@ Use dictionaries in this order:
 /usr/share/wordlists/metasploit/tomcat_mgr_default_userpass.txt
 ```
 
-**Example — pipe the wordlist directly, do NOT make a copy:**
-```bash
-while read pwd; do
-  resp=$(curl -s -X POST http://target/login -d "username=admin&password=$pwd")
-  if ! echo "$resp" | grep -q "login failed"; then
-    echo "[+] Found: admin:$pwd"
-    break
-  fi
-done < /usr/share/wordlists/metasploit/burnett_top_1024.txt
-```
+**Success validation:** Preserve session state and CSRF handling. After a
+candidate login, query the actual protected endpoint and confirm the expected
+account identity/action. A response lacking `"login failed"` may instead be a
+429, server error, redirect, CSRF rejection, or HTML login page. The examples
+below are templates; their failure-string checks alone do not prove success.
 
 ### Pre-Flight Recon
 

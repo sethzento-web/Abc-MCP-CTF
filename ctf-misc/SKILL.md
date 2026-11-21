@@ -11,6 +11,12 @@ metadata:
 
 # CTF Miscellaneous
 
+## Competition workflow
+
+Read the [shared workflow and misc checks](../COMPETITION.md#misc). Preserve
+bytes through decoding, bound searches and extraction, and match the actual
+runtime/filter order for jail and constraint problems.
+
 Quick reference for miscellaneous CTF challenges. Each technique has a one-liner here; see supporting files for full details.
 
 ## Prerequisites
@@ -57,7 +63,7 @@ brew install ffmpeg qrencode
 - If the challenge is a real binary exploit instead of a jail, toy VM, or encoding problem, switch to `/ctf-pwn` or `/ctf-reverse`.
 - If the input is mostly files, images, audio, or packet captures that need recovery work first, switch to `/ctf-forensics`.
 - For ML/AI techniques (model attacks, adversarial examples, LLM jailbreaking), see `/ctf-ai-ml`.
-- If the NodeJS sandbox uses **vm2** (`npm ls vm2`), check for **CVE-2023-37466** via `Promise[@@species]` with `nesting:true` — the exception handler escapes the context; see `ctf-web/js-sandbox` for the full exploit chain. In misc challenges with bundled JS, always run `npm ls vm2` to detect vulnerable vm2 before trying other escapes.
+- For a NodeJS sandbox, inspect the supplied package manifest/lockfile, version, exposed objects, and configuration. Match a vm2 vulnerability to those facts before testing it; see [Node sandbox notes](../ctf-web/node-and-prototype.md).
 
 ## Quick Start Commands
 
@@ -151,11 +157,15 @@ tar -xjf archive.tar.bz2  # Bzip2
 tar -xJf archive.tar.xz   # XZ
 ```
 
-### Nested Archive Script
+### Nested Archive Workflow
+
+List each layer, extract into a fresh output directory, and record its hash and
+parent. Set limits on depth, extracted size, and file count. Preserve every
+original archive; stop if extraction fails or repeats an earlier layer.
+
 ```bash
-while f=$(ls *.tar* *.gz *.bz2 *.xz *.zip *.7z 2>/dev/null|head -1) && [ -n "$f" ]; do
-    7z x -y "$f" && rm "$f"
-done
+7z l archive.7z
+7z x archive.7z -oextracted-layer-01
 ```
 
 ## QR Codes

@@ -66,7 +66,7 @@ flag = pow(c, real_d, n)
 
 ## RSA Cube Root CRT when gcd(e, phi) > 1 (BearCatCTF 2026)
 
-**Pattern (Kidd's Crypto):** RSA with `e=3`, modulus composed of many small primes all ≡ 1 (mod 3). Since each `p-1` is divisible by 3, `gcd(e, phi(n)) = 3^k` and the standard modular inverse `d = e^-1 mod phi` doesn't exist.
+**Pattern (Kidd's Crypto):** RSA with `e=3`, modulus composed of many distinct small primes all ≡ 1 (mod 3). Then `gcd(e, phi(n)) = 3`, so the standard modular inverse does not exist. For a nonzero cubic residue there are three roots per prime, yielding `3^k` CRT combinations across `k` primes.
 
 **Solution:** Compute cube roots per-prime via CRT:
 ```python
@@ -194,9 +194,9 @@ for kp in range(1, 2**12):
 When `gcd(e, phi(n)) = g > 1`, standard RSA decryption fails because `d = e^(-1) mod phi(n)` doesn't exist. Instead:
 
 1. Compute `e' = e / g` (reduced exponent)
-2. Compute `d' = e'^(-1) mod phi(n)` (now coprime)
-3. Compute `m^g = pow(c, d', n)` (partial decryption)
-4. Take g-th root: iterate candidate m values where `pow(m, g, n) == m^g`
+2. Check `gcd(e', phi(n)) == 1` before inverting: division by the first GCD does not guarantee this (e.g. `e=9, phi=6`).
+3. When inversion is valid, compute `pow(c, d', n)`, which is `m^g mod n` under the applicable RSA group assumptions.
+4. Recover modular roots using the factorization and CRT. An integer-root shortcut requires a no-wrap bound; a bounded search over `m_g + k*n` is only a partial search.
 
 ```python
 from math import gcd
@@ -205,23 +205,29 @@ from gmpy2 import iroot
 
 g = gcd(e, phi_n)
 e_prime = e // g
+if gcd(e_prime, phi_n) != 1:
+    raise ValueError("reduced exponent still non-invertible; use modular roots")
 d_prime = mod_inverse(e_prime, phi_n)
 m_g = pow(c, d_prime, n)
 
-# For small g, try integer root first
+# Partial search only; validate every candidate against the original ciphertext.
+plaintext = None
 m, is_exact = iroot(m_g, g)
-if is_exact:
+if is_exact and pow(int(m), e, n) == c:
     plaintext = int(m)
 else:
     # Brute-force: m_g + k*n for small k
     for k in range(10000):
         m, exact = iroot(m_g + k * n, g)
-        if exact:
+        if exact and pow(int(m), e, n) == c:
             plaintext = int(m)
             break
 ```
 
-**Key insight:** Reduce e by the GCD to make decryption possible, then recover the g-th root. Filter candidates by checking plaintext length or ASCII validity.
+**Key insight:** Non-invertible RSA exponents can produce multiple valid roots.
+Check all algebraic prerequisites and the original ciphertext. Printable text
+alone does not identify the intended root, and failure of a bounded integer
+search does not exclude a modular solution.
 
 ---
 

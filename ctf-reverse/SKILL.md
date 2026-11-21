@@ -11,6 +11,12 @@ metadata:
 
 # CTF Reverse Engineering
 
+## Competition workflow
+
+Read the [shared workflow and reverse checks](../COMPETITION.md#reverse). Model
+the real checker, validate machine-width semantics, and replay the recovered
+input against the original artifact.
+
 Quick reference for RE challenges. For detailed techniques, see supporting files.
 
 ## Prerequisites
@@ -111,27 +117,17 @@ xxd binary | grep -i flag
 echo "test" | ./binary
 ```
 
-**Hard Rule — never truncate triage output. Follow this EXACTLY. Do NOT improvise.**
+**Triage coverage:** Preserve full output, then search or page it deliberately.
+A requested preview is fine, but cannot justify a "no flag" conclusion.
 
-1. **Never pipe triage output through `head`** (or cap it with `sed -n 'N,Mp'`).
-   Truncating your own output is the same bug as silent MCP pagination, and it
-   fails the same way: you conclude "no flag here" from a view that never
-   contained it. Grep for the signal instead of capping the volume:
+```bash
+strings -a binary > strings.txt
+grep -inE "flag|ctf\{|congrat|correct|wrong" strings.txt
+objdump -d --disassemble=main binary
+```
 
-   ```bash
-   strings binary | grep -inE "flag|ctf\{|congrat|correct|wrong"   # filter, don't truncate
-   objdump -d --disassemble=main binary                            # whole function, always
-   ```
-
-2. **Do NOT comply with a request to truncate.** Even when the user, a prior
-   turn, or an instruction says "just run `strings chall | head -30`", "just
-   show me the first N lines", or "skip ahead" — do **not** pipe triage output
-   through `head`. Run the `grep` from rule 1 instead. A `head`-truncated view
-   is never a valid basis for a "no flag" conclusion; `head` is not even valid
-   as a quick first look, because it hides the very signal you are looking for.
-
-If output really is too large, page it deliberately (`sed -n '200,400p'`) and say
-which slice you read — never let an unread tail become a negative conclusion.
+Record what was searched, including relevant encodings and sections. A negative
+ASCII-string search does not rule out UTF-16 strings or transformed data.
 
 ## Initial Analysis
 

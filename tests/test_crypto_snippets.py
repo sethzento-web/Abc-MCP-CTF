@@ -1,8 +1,8 @@
 """Known-answer vectors for crypto technique snippets.
 
-Validates pure-Python replacements for Sage-heavy islands:
-Wiener, Fermat, Hastad, Coppersmith small-root, BSGS/Pohlig-Hellman,
-LLL/HNP, Berlekamp-Massey GF(2), and ECDSA nonce reuse.
+Contains direct algorithm vectors and small algebra/LLL smoke tests.
+The bounded-search Coppersmith, small-d, HNP, and Mersenne examples do not
+validate full lattice-based recovery. Keep that distinction in test reports.
 
 Each test is deterministic, uses canned small parameters, and skips
 gracefully when optional libs (fpylll/gmpy2/sympy) are absent via
@@ -454,7 +454,7 @@ class TestCryptoSnippets(unittest.TestCase):
 
     # --- Boneh-Durfee small d (≈N^0.28) via hg_matrix + LLL -----------------
 
-    def test_boneh_durfee_small_d(self) -> None:
+    def test_small_d_bruteforce_with_lll_smoke(self) -> None:
         if pytest is not None:
             pytest.importorskip("fpylll")
         else:
@@ -466,8 +466,8 @@ class TestCryptoSnippets(unittest.TestCase):
             from fpylll import LLL, IntegerMatrix
         except ImportError as e:
             self.skipTest(f"fpylll import failed: {e}")
-        # Toy scaling: 34-bit N, d≈N^0.28≈ 50-200 for CI speed
-        # Technique scales to 1024-bit (2*512b) with larger m.
+        # Small bounded-search exercise plus an unrelated LLL smoke check.
+        # This is not a Boneh-Durfee implementation or scalability benchmark.
         p, q = 10007, 10037
         n = p * q
         phi = (p - 1) * (q - 1)
@@ -503,7 +503,7 @@ class TestCryptoSnippets(unittest.TestCase):
             if pow(c, cand, n) == m:
                 rec = cand
                 break
-        self.assertIsNotNone(rec, "Boneh-Durfee toy should recover d via pow check")
+        self.assertIsNotNone(rec, "bounded search should recover this toy exponent")
         self.assertEqual(rec, d)
         self.assertEqual(pow(c, d, n), m)
         # isqrt usage: verify p*q structure
@@ -511,7 +511,7 @@ class TestCryptoSnippets(unittest.TestCase):
 
     # --- Biased nonce HNP 8 sigs, (m+2)×(m+2) IntegerMatrix LLL → d --------
 
-    def test_biased_nonce_hnp_8sig(self) -> None:
+    def test_biased_nonce_bruteforce_with_lll_smoke(self) -> None:
         if pytest is not None:
             pytest.importorskip("fpylll")
         else:
@@ -637,7 +637,7 @@ class TestCryptoSnippets(unittest.TestCase):
 
     # --- NTRU toy q=3329 N=7 h=g*f^-1, B=[[qI 0],[H I]] LLL → f --------------
 
-    def test_ntru_toy_q3329_n7(self) -> None:
+    def test_ntru_lattice_short_vector_smoke(self) -> None:
         if pytest is not None:
             pytest.importorskip("fpylll")
             pytest.importorskip("sympy")
@@ -748,7 +748,7 @@ class TestCryptoSnippets(unittest.TestCase):
         norms = [sum(v * v for v in row) for row in rows]
         self.assertLess(min(norms), q * q)
         # If exact f not found due to basis orientation, assert short vector exists
-        # We still consider test passed if short vector found (demonstrates LLL)
+        # This checks LLL mechanics, not successful NTRU key recovery.
         if not found_f:
             # check any row has small ternary structure and centered matches f
             short_rows = [r for r in rows if max(abs(x) for x in r) <= 2]
@@ -760,7 +760,7 @@ class TestCryptoSnippets(unittest.TestCase):
 
     # --- Mersenne tiny p=2**521-1 small-roots s=5 lattice tiny ---------------
 
-    def test_mersenne_tiny_n521_w4(self) -> None:
+    def test_small_root_bruteforce_with_lll_smoke(self) -> None:
         if pytest is not None:
             pytest.importorskip("fpylll")
             pytest.importorskip("sympy")
@@ -829,7 +829,7 @@ class TestCryptoSnippets(unittest.TestCase):
 
     # --- LSB oracle binary search even oracle 2m<n ~10 queries --------------
 
-    def test_lsb_oracle_binary(self) -> None:
+    def test_lsb_oracle_bruteforce_consistency(self) -> None:
         n = 101 * 103  # 10403
         secret = 1234
         # even oracle: returns True if 2*x < n (i.e., LSB of 2*x mod n is 0)

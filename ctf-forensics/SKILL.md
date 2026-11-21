@@ -11,6 +11,12 @@ metadata:
 
 # CTF Forensics & Blockchain
 
+## Competition workflow
+
+Read the [shared workflow and forensics checks](../COMPETITION.md#forensics).
+Preserve originals, track extraction offsets and time zones, and validate
+recovered objects rather than relying on flag-shaped strings alone.
+
 Quick reference for forensics CTF challenges. Each technique has a one-liner here; see supporting files for full details.
 
 ## Prerequisites
@@ -213,7 +219,7 @@ See [windows.md](windows.md) for SAM details and [network-advanced.md](network-a
 ## Bitcoin Tracing
 
 - Use mempool.space API: `https://mempool.space/api/tx/<TXID>`
-- **Peel chain:** ALWAYS follow LARGER output; round amounts indicate peels
+- **Peel chain:** Larger outputs and round amounts are heuristics, not rules. Corroborate change-address behavior, script type, transaction history, and the challenge's evidence before following an output.
 
 ## Uncommon File Magic Bytes
 
@@ -252,8 +258,8 @@ See [windows.md](windows.md#anti-forensics-detection-checklist) for the WMI repo
 ## Network Forensics Quick Reference
 
 - **TFTP netascii:** Binary transfers corrupted; fix with `data.replace(b'\r\n', b'\n').replace(b'\r\x00', b'\r')`
-- **TLS keylog decryption:** Import SSLKEYLOGFILE or RSA private key into Wireshark (Edit → Preferences → Protocols → TLS)
-- **TLS weak RSA:** Extract cert, factor modulus, generate private key with `rsatool`, add to Wireshark
+- **TLS keylog decryption:** Load matching per-session secrets in Wireshark's TLS key-log setting; confirm capture completeness and selected session.
+- **TLS weak RSA:** A matching server RSA private key works only with legacy RSA key exchange and the required full handshake, not (EC)DHE or TLS 1.3. See the [Wireshark prerequisites](https://wiki.wireshark.org/TLS).
 - **USB audio:** Extract isochronous data with `tshark -e usb.iso.data`, import as raw PCM in Audacity
 - **NTLMv2 from PCAP:** Extract server challenge + NTProofStr + blob from NTLMSSP_AUTH, brute-force
 - **WPA/WEP WiFi decryption:** `aircrack-ng -w wordlist capture.pcap` cracks WPA handshake; WEP cracked with enough IVs. See [network.md](network.md#wpawep-wifi-decryption-from-pcap-defcamp-ctf-2016).
@@ -273,7 +279,7 @@ See [linux-forensics.md](linux-forensics.md) for full browser credential decrypt
 
 ## Additional Technique Quick References
 
-- **Docker image forensics:** Config JSON preserves ALL `RUN` commands even after cleanup. `tar xf app.tar` then inspect config blob. See [linux-forensics.md](linux-forensics.md).
+- **Docker image forensics:** Inspect config history and every layer; build history may expose commands, and older layers may retain deleted files. Squashing, multi-stage builds, and stripped history can remove evidence. See [linux-forensics.md](linux-forensics.md).
 - **Linux attack chains:** Check `auth.log`, `.bash_history`, recent binaries, PCAP. See [linux-forensics.md](linux-forensics.md).
 - **RAID 5 XOR recovery:** Two disks of a 3-disk RAID 5 → XOR byte-by-byte to recover the third: `bytes(a ^ b for a, b in zip(disk1, disk3))`. See [disk-advanced.md](disk-advanced.md#raid-5-disk-recovery-via-xor-crypto-cat).
 - **GIMP raw memory dump visual inspection:** When Volatility fails, open `.dmp` in GIMP as raw RGB data at monitor width (~1920); scroll to find framebuffer screenshots of user's desktop. See [disk-and-memory.md](disk-and-memory.md#gimp-raw-memory-dump-visual-inspection-inshack-2018).
@@ -332,7 +338,7 @@ See [linux-forensics.md](linux-forensics.md) for full browser credential decrypt
 - **Multi-stream video container stego:** MP4/MKV with multiple video streams; default stream is a red herring, flag in secondary stream. `ffprobe -hide_banner file.mp4` to enumerate, `ffmpeg -i file.mp4 -map 0:1 -frames:v 1 flag.jpg` to extract. See [steganography.md](steganography.md#multi-stream-video-container-steganography-bsidessf-2026).
 - **FAT16 free space recovery:** Flag hidden in unallocated clusters of FAT16 filesystem. Parse FAT table, enumerate free clusters (entry = 0x0000), read data region. See [disk-recovery.md](disk-recovery.md#fat16-free-space-data-recovery-bsidessf-2026).
 - **FAT16 deleted file recovery (fls/icat):** FAT deletion replaces first byte of directory entry with `0xE5` but data remains. `fls -r -d image.img` lists deleted entries, `icat image.img <inode>` recovers by inode. See [disk-recovery.md](disk-recovery.md#fat16-deleted-file-recovery-via-sleuth-kit-metactf-flash-2026).
-- **Ext2 orphaned inode recovery:** Deleted file leaves orphaned inode; `e2fsck -y disk.img` reconnects to `/lost+found`. Also use `debugfs` `lsdel` or `icat`. See [disk-recovery.md](disk-recovery.md#ext2-orphaned-inode-recovery-via-fsck-bsidessf-2026).
+- **Ext2 orphaned inode recovery:** Inspect with `debugfs`/Sleuth Kit first. If repair is needed, run `e2fsck` on a disposable copy and compare recovered objects; repair is not guaranteed to recover deleted data. See [disk-recovery.md](disk-recovery.md#ext2-orphaned-inode-recovery-via-fsck-bsidessf-2026).
 - **Linux input_event keylogger parsing:** 24-byte `struct input_event` binary dump; filter `type==1` (EV_KEY), `value==1` (press), map keycodes via `input-event-codes.h`. See [signals-and-hardware.md](signals-and-hardware.md#linux-input_event-keylogger-dump-parsing-pwn2win-2016).
 - **VBA macro cell data to binary:** Excel cells with numeric values; VBA `CByte((val-78)/3)` transforms to ELF bytes. Reimplement in Python, never run the macro. See [linux-forensics.md](linux-forensics.md#vba-macro-forensics---excel-cell-data-to-elf-binary-sharif-ctf-2016).
 - **RGB parity steganography:** Sum R+G+B per pixel; even=white, odd=black renders hidden binary bitmap. See [stego-image.md](stego-image.md#rgb-parity-steganography-break-in-2016).
@@ -367,7 +373,7 @@ See [network-advanced.md](network-advanced.md#timeroasting--ms-sntp-hash-extract
 
 ## HTTP Exfiltration in PCAP
 
-**Quick path:** `tshark --export-objects http,/tmp/objects` extracts uploaded files instantly. Check for multipart POST uploads, unusual User-Agent strings, and exfiltrated files (images with flag text). See [network.md](network.md#http-file-upload-exfiltration-in-pcap-metactf-2026).
+**Quick path:** `tshark -r capture.pcapng --export-objects http,objects` exports supported HTTP objects. Check reassembly and multipart boundaries; uploads may need manual extraction. See [network.md](network.md#http-file-upload-exfiltration-in-pcap-metactf-2026).
 
 ## Common Encodings
 

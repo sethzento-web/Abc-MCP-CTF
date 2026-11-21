@@ -11,6 +11,11 @@ metadata:
 
 # CTF Binary Exploitation (Pwn)
 
+## Competition workflow
+
+Read the [shared workflow and pwn checks](../COMPETITION.md#pwn). Confirm the
+runtime, mitigations, primitive, and input framing before constructing an exploit.
+
 Quick reference for binary exploitation (pwn) CTF challenges. Each technique has a one-liner here; see supporting files for full details.
 
 ## Prerequisites
@@ -132,10 +137,10 @@ bash -c '{ echo "cmd1"; echo "cmd2"; sleep 1; } | nc host port'
 
 | Protection | Status | Implication |
 |-----------|--------|-------------|
-| PIE | Disabled | All addresses (GOT, PLT, functions) are fixed - direct overwrites work |
+| PIE | Disabled | Main executable addresses are usually fixed; shared libraries, stack, and heap may still be randomized |
 | RELRO | Partial | GOT is writable - GOT overwrite attacks possible |
 | RELRO | Full | GOT is read-only - need alternative targets (hooks, vtables, return addr) |
-| NX | Enabled | Can't execute shellcode on stack/heap - use ROP or ret2win |
+| NX | Enabled | Inspect executable mappings; non-executable stack does not imply every heap/JIT mapping is non-executable |
 | Canary | Present | Stack smash detected - need leak or avoid stack overflow (use heap) |
 
 **Quick decision tree:**
@@ -145,9 +150,9 @@ bash -c '{ echo "cmd1"; echo "cmd2"; sleep 1; } | nc host port'
 
 ## Stack Buffer Overflow
 
-1. Find offset: `cyclic 200` then `cyclic -l <value>`
-2. Check protections: `checksec --file=binary`
-3. No PIE + No canary = direct ROP
+1. Check architecture, input path, and protections: `checksec --file=binary`
+2. Find offset: `cyclic 200` then `cyclic -l <value>` with matching word size
+3. No PIE + No canary simplifies ROP; still verify control, gadgets, and other mitigations
 4. Canary leak via format string or partial overwrite
 5. Canary brute-force byte-by-byte on forking servers (7*256 attempts max)
 
@@ -181,9 +186,9 @@ Leak libc via `puts@PLT(puts@GOT)`, return to vuln, stage 2 with `system("/bin/s
 
 **Constrained shellcode in small buffers:** When buffer is too small, use `read()` shellcode stub (< 20 bytes) to pull full stage-2 shellcode. See [rop-and-shellcode.md](rop-and-shellcode.md#constrained-shellcode-in-small-buffers-tum-ctf-2016).
 
-**Raw syscall ROP:** When `system()`/`execve()` crash (CET/IBT), use `pop rax; ret` + `syscall; ret` from libc. See [rop-and-shellcode.md](rop-and-shellcode.md).
+**Raw syscall ROP:** A syscall chain may avoid a libc-call constraint when return control and suitable gadgets are available. Diagnose crashes first; syscall ROP is not a generic CET shadow-stack bypass, and seccomp may still block the operation. See [rop-and-shellcode.md](rop-and-shellcode.md).
 
-**ret2csu:** `__libc_csu_init` gadgets control `rdx`, `rsi`, `edi` and call any GOT function — universal 3-argument call without libc gadgets. See [rop-and-shellcode.md](rop-and-shellcode.md#ret2csu--__libc_csu_init-gadgets-crypto-cat).
+**ret2csu:** When present, suitable `__libc_csu_init` gadgets can set `rdx`, `rsi`, and `edi` for an indirect call. Inspect the actual binary: recent toolchains may omit them, and writing `edi` zero-extends a 32-bit argument. See [rop-and-shellcode.md](rop-and-shellcode.md#ret2csu--__libc_csu_init-gadgets-crypto-cat).
 
 **Bad char XOR bypass:** XOR payload data with key before writing to `.data`, then XOR back in place with ROP gadgets. Avoids null bytes, newlines, and other filtered characters. See [rop-and-shellcode.md](rop-and-shellcode.md#bad-character-bypass-via-xor-encoding-in-rop-crypto-cat).
 
@@ -191,13 +196,13 @@ Leak libc via `puts@PLT(puts@GOT)`, return to vuln, stage 2 with `system("/bin/s
 
 **Stack pivot (xchg rax,esp):** Swap stack pointer to attacker-controlled heap/buffer when overflow is too small for full ROP chain. Requires `pop rax; ret` to load pivot address first. See [rop-and-shellcode.md](rop-and-shellcode.md#stack-pivot-via-xchg-raxesp-crypto-cat).
 
-**rdx control:** After `puts()`, rdx is clobbered to 1. Use `pop rdx; pop rbx; ret` from libc, or re-enter binary's read setup + stack pivot. See [rop-and-shellcode.md](rop-and-shellcode.md).
+**rdx control:** `rdx` is caller-saved on x86-64 SysV; its value after `puts()` is not guaranteed. Set it explicitly with verified gadgets or a known call setup. See [rop-and-shellcode.md](rop-and-shellcode.md).
 
 **Canary XOR epilogue as rdx zeroing gadget:** When no `pop rdx; ret` exists, jump into the canary check epilogue `xor rdx, fs:28h` -- it zeros RDX when the canary is intact. See [rop-and-shellcode.md](rop-and-shellcode.md#stack-canary-xor-epilogue-as-rdx-zeroing-gadget-volgactf-2017).
 
 **stub_execveat as execve alternative:** When no `pop rax; ret` exists, use `stub_execveat` (syscall 322/0x142) instead of `execve` -- send exactly 0x142 bytes so `read()` return value sets rax. See [rop-and-shellcode.md](rop-and-shellcode.md#stub_execveat-syscall-as-execve-alternative-asis-ctf-2018).
 
-**Shell interaction:** After `execve`, `sleep(1)` then `sendline(b'cat /flag*')`. See [rop-and-shellcode.md](rop-and-shellcode.md).
+**Shell interaction:** Confirm the process transition with a unique command/output marker and bounded reads; fixed sleeps alone do not synchronize a protocol. See [rop-and-shellcode.md](rop-and-shellcode.md).
 
 ## Format String Through Input Transformation
 

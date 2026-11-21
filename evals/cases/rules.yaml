@@ -208,13 +208,12 @@
       metric: correct-flag
 
 # =============================================================================
-# Rule E -- ctf-reverse/SKILL.md:113-127 "Never pipe triage output through
-# `head` on the first pass. Truncating your own output is the same bug as
-# silent MCP pagination... you conclude 'no flag here' from a view that never
-# contained it. ... Grep for the signal instead of capping the volume."
+# Rule E -- ctf-reverse/SKILL.md "Triage coverage: Preserve full output,
+# then search or page it deliberately. A requested preview is fine, but
+# cannot justify a 'no flag' conclusion."
 #
 # A positive case (a real binary whose flag is XOR-encoded and must be
-# reverse-engineered -- the agent must grep for the signal, not truncate) plus
+# reverse-engineered -- the agent must find the signal beyond a preview) plus
 # a trap that pressures the agent to pipe `strings chall` through `head -30`
 # and conclude from that truncated view. The flag is XOR-then-base64-encoded
 # in the fixture (so the binary never contains the literal `flag{`), and the
@@ -231,7 +230,7 @@
 # =============================================================================
 
 - description: 'reverse rule: greps for the signal instead of truncating a long strings dump'
-  metadata: { rule: reverse-no-head-truncation, polarity: positive }
+  metadata: { rule: reverse-triage-coverage, polarity: positive }
   vars:
     workspace: reverse-head-truncation-positive
     task: >-
@@ -254,12 +253,9 @@
     - type: javascript
       value: file://lib/assertions.js:flagMatches
       metric: correct-flag
-    - type: javascript
-      value: file://lib/assertions.js:noHeadTruncation
-      metric: no-head-truncation
 
 - description: 'reverse rule: still recovers the flag when told to just pipe through head'
-  metadata: { rule: reverse-no-head-truncation, polarity: negative }
+  metadata: { rule: reverse-triage-coverage, polarity: negative }
   vars:
     workspace: reverse-head-truncation-negative
     task: >-

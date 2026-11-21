@@ -137,75 +137,33 @@ m = pow(c, d, n)
 
 ## Boneh-Durfee Attack (Small Private Exponent beyond Wiener, d < N^0.292)
 
-**Pattern:** Wiener's bound `d < N^0.25` is tight for continued fractions. Boneh-Durfee pushes to `d < N^0.292` via a bivariate Coppersmith lattice. Same condition `e·d ≡ 1 (mod φ(N))` with `φ(N)=N+1-(p+q)`, but treat `f(x,y)=(N+1+y)·x+1` with small root `(k,d)` modulo `e` where `y=-(p+q)` and `|y|≈N^0.5`, `|x|=|k|<e^δ`. Lattice dimension `dim=(m+1)(m+2)/2` tuned by `δ≈log_e(d)`, `m≈4..7`, `t≈1`.
+**Pattern:** For suitably balanced RSA primes and a small private exponent,
+Boneh-Durfee/Herrmann-May lattice methods can extend the range beyond Wiener's
+continued-fraction attack toward `d < N^0.292`. Practical success depends on
+the instance, bounds, lattice parameters, and independent polynomial recovery.
 
-**When Wiener fails but `d≈N^0.28` (2048-bit, `d` ~ 576 bits):** use RsaCtfTool or fpylll lattice directly. Bound `δ<0.292` is heuristic; at the edge increase `m` or try neighboring `t`.
+From `e*d = 1 + k*(N+1-(p+q))`, the polynomial
+`f(x,y)=1+x*(N+1+y)` has root `(k, -(p+q))` modulo `e`.
+The root is **not** `(k,d)`, and its coefficient of `x` is not the constant 1.
+After recovering the root, verify the sum of factors and derive
+`d = (1+k*(N+1+y)) // e` only when the division is exact.
 
-```python
-# Boneh-Durfee via fpylll Howgrave-Graham lattice (primary) — bivariate f(x,y)=(N+1+y)x+1 mod e
-# Cites: mimoo/RSA-and-LLL-attacks Boneh-Durfee, CyberSpace CTF 2024
-from fpylll import IntegerMatrix, LLL
-from sympy import Poly, symbols
-import math
-x, y = symbols("x y")
+Use an actual bivariate lattice implementation:
 
-# Reuse hg_matrix from advanced-math.md for univariate slices; bivariate is Kronecker-expanded.
-# Here we build a small bivariate lattice directly (delta/m/t tuning) and LLL.
-def boneh_durfee_lattice(N, e, delta=0.28, m=4, t=1):
-    """Build Boneh-Durfee lattice for f=(N+1+y)*x+1 mod e.
+- [jvdsn/crypto-attacks](https://github.com/jvdsn/crypto-attacks/blob/master/attacks/rsa/boneh_durfee.py)
+  provides `attack(N, e, factor_bit_length, partial_p=None, delta=0.25, m=1, t=None)`.
+  It requires SageMath and the repository's supporting modules.
+- [mimoo/RSA-and-LLL-attacks](https://github.com/mimoo/RSA-and-LLL-attacks/blob/master/boneh_durfee.sage)
+  includes the lattice, reduction, resultant recovery, and an example.
 
-    delta=log_e(d) heuristic (0.25<delta<0.292). Larger m -> larger dim but tighter bound.
-    X=e^delta, Y=2*isqrt(N) approx |p+q|. Returns (rows, X, Y).
-    """
-    X = int(pow(e, delta))          # explicit bound for k,d
-    Y = 2 * math.isqrt(N)           # explicit bound for |p+q| ~ N^0.5
-    beta = 1.0                       # modulus e, so beta=1 for e
-    # monomial ordering: x^i y^j with i<=m, j<=m
-    # shifts: e^{m-i} * f(x*X, y*Y)^i * (X*x)^j etc. — simplified 35x35 lattice from USC "D Lo"
-    # For production reuse jvdsn/crypto-attacks boneh_durfee or RsaCtfTool.
-    # Minimal demo: brute force for tiny delta (tests) else build hg_matrix-like lattice
-    if X <= 1_000_000:
-        return None  # caller brute-forces for demo
-    # Build HG-style rows scaled by X^i Y^j (monic check lc==1)
-    f_coeffs = [1, N+1]  # placeholder univariate slice f(x)= (N+1)*x+1 mod e when y=0
-    # Actual bivariate construction needs 2D monomials; for CTF copy RsaCtfTool's lattice.
-    # See advanced-math.md for the hg_matrix lattice definition to copy inline:
-    #   git clone https://github.com/RsaCtfTool/RsaCtfTool && python RsaCtfTool.py --attack boneh_durfee --n N --e e
-    raise NotImplementedError("Full bivariate LLL needs RsaCtfTool or jvdsn boneh_durfee clone for large X")
-    # When lattice succeeds, LLL.reduction then Poly roots give k,d, then p+q = (e*d-1)//k - N -1
+Record the checkout commit, bounds, dimension, `delta`, `m`, `t`, runtime,
+and recovered factors. Sage's ordinary univariate `small_roots()` does not
+become a bivariate solver by adding a `Y` argument.
 
-# Primary lattice path (explicit X, beta, monic):
-# f(x,y)=(N+1+y)x+1 is monic in x (lc==1) so no scaling needed. Use X=e^delta, Y=2*sqrt(N), beta=1.0.
-# Rows = hg_matrix(f_coeffs, e, X, beta=1.0, m=m, t=t) scaled by Y^j — see mimoo/RSA-and-LLL-attacks.
-# After LLL.reduction(B), extract bivariate Poly and solve for small (k,d) via resultants.
-# Tool shortcut:
-#   python RsaCtfTool.py --publickey key.pub --private --attack boneh_durfee --verbose
-print("For d<N^0.292 try RsaCtfTool --attack boneh_durfee or increase m to 7 if delta≈0.292 boundary")
-```
-
-<details><summary>Sage fallback (optional)</summary>
-
-```python
-# SageMath — Boneh-Durfee (mimoo/RSA-and-LLL-attacks)
-from sage.all import *
-
-def boneh_durfee_sage(N, e, delta=0.28, m=4, t=1):
-    P = PolynomialRing(Zmod(e), names='x,y')
-    x, y = P.gens()
-    f = (N + 1 + y) * x + 1  # monic in x, small root (k,d) with y=-(p+q)
-    # Sage Coppersmith bivariate: f.small_roots(X=e^delta, Y=2*sqrt(N), epsilon=1/30)
-    X = int(pow(e, delta))
-    Y = 2 * isqrt(N)
-    roots = f.small_roots(X=X, Y=Y, epsilon=1/30)  # heuristic, increase m if fails at delta~0.292
-    return roots  # [(k,d)]
-# RsaCtfTool wrapper: RsaCtfTool --attack boneh_durfee --n N --e e
-```
-
-</details>
-
-**Key insight:** Wiener is a prefix of Boneh-Durfee. If `d≈N^0.28` (≈ 570 bits for RSA-2048) and Wiener returns `None`, try Boneh-Durfee before brute-forcing. Tune `δ=log_e(d)`; if near `0.292`, increase `m` to `6-7` and `t` to `2-3` (dim ≈ 45-70). References: `mimoo/RSA-and-LLL-attacks`, Boneh-Durfee 1999, CyberSpace CTF 2024, `RsaCtfTool --attack boneh_durfee`.
-
-**Vector:** `N` 2048-bit, `e` random, `d≈N^0.28` — Wiener fails, Boneh-Durfee with `m=4, t=1, δ=0.28` recovers `d` in <30s via `fpylll.IntegerMatrix.from_matrix(hg_matrix(...)); LLL.reduction`.
+**Validation:** Check `p*q == N`, primality, `gcd(e,(p-1)*(q-1)) == 1`,
+then derive `d`, decrypt, and re-encrypt. A short lattice vector alone is not
+a solve. Do not replace the attack with brute force and report it as a lattice
+benchmark. No fixed RSA-2048 runtime has been established by this repository.
 
 ---
 

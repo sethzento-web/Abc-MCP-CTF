@@ -11,6 +11,12 @@ metadata:
 
 # CTF AI/ML
 
+## Competition workflow
+
+Read the [shared workflow and AI/ML checks](../COMPETITION.md#ai-and-ml).
+Reproduce baseline inference and verify the challenge's metric, preprocessing,
+and perturbation constraints after saving and reloading the candidate.
+
 Quick reference for AI/ML CTF challenges. Each technique has a one-liner here; see supporting files for full details.
 
 ## Prerequisites
@@ -49,7 +55,7 @@ brew install python@3
 ```bash
 # Inspect model file format
 file model.*
-python3 -c "import torch; m = torch.load('model.pt', map_location='cpu'); print(type(m)); print(m.keys() if hasattr(m, 'keys') else dir(m))"
+python3 -c "import torch; m = torch.load('model.pt', map_location='cpu', weights_only=True); print(type(m)); print(m.keys() if hasattr(m, 'keys') else dir(m))"
 
 # Inspect safetensors model
 python3 -c "from safetensors import safe_open; f = safe_open('model.safetensors', framework='pt'); print(f.keys()); print({k: f.get_tensor(k).shape for k in f.keys()})"
@@ -63,8 +69,8 @@ python3 -c "from safetensors import safe_open; f = safe_open('adapter_model.safe
 # Quick weight comparison between two models
 python3 -c "
 import torch
-a = torch.load('original.pt', map_location='cpu')
-b = torch.load('challenge.pt', map_location='cpu')
+a = torch.load('original.pt', map_location='cpu', weights_only=True)
+b = torch.load('challenge.pt', map_location='cpu', weights_only=True)
 for k in a:
     if not torch.equal(a[k], b[k]):
         diff = (a[k] - b[k]).abs()
@@ -88,7 +94,7 @@ print(f'Shape: {img.shape}, Range: [{img.min():.3f}, {img.max():.3f}]')
 ## Model Weight Analysis
 
 - **Weight perturbation negation:** Fine-tuned model suppresses behavior; recover by computing `2*W_orig - W_chal` to negate the fine-tuning delta. See [model-attacks.md](model-attacks.md#ml-model-weight-perturbation-negation-dicectf-2026).
-- **LoRA adapter merging:** Merge LoRA adapter `W_base + alpha * (B @ A)` and inspect activations or generate output with merged weights. See [model-attacks.md](model-attacks.md#lora-adapter-weight-merging-apoorvctf-2026).
+- **LoRA adapter merging:** Standard scaling is `W_base + (lora_alpha/r) * (B @ A)`; rsLoRA uses `lora_alpha/sqrt(r)`. Respect per-layer scaling and weight layout; compare merged/unmerged outputs. See [model-attacks.md](model-attacks.md#lora-adapter-weight-merging-apoorvctf-2026).
 - **Model inversion:** Optimize random input tensor to minimize distance between model output and known target via gradient descent. See [model-attacks.md](model-attacks.md#ml-model-inversion-via-gradient-descent-bsidessf-2025).
 - **Neural network collision:** Find two distinct inputs that produce identical encoder output via joint optimization. See [model-attacks.md](model-attacks.md#neural-network-encoder-collision-rootaccess2026).
 
@@ -114,5 +120,5 @@ print(f'Shape: {img.shape}, Range: [{img.min():.3f}, {img.max():.3f}]')
 
 ## Gradient-Based Techniques
 
-- **Gradient-based input recovery:** Using model gradients to reconstruct private training data from shared gradients (federated learning attacks). See [model-attacks.md](model-attacks.md#ml-model-inversion-via-gradient-descent-bsidessf-2025).
+- **Output-target inversion:** Optimize an input to match a supplied output or embedding. This is distinct from training-gradient inversion, which requires observed training gradients and the training loss/update setup. See [model-attacks.md](model-attacks.md#ml-model-inversion-via-gradient-descent-bsidessf-2025).
 - **Activation maximization:** Optimizing input to maximize a specific neuron's activation, revealing what the network has learned.

@@ -11,6 +11,12 @@ metadata:
 
 # CTF OSINT
 
+## Competition workflow
+
+Read the [shared workflow and OSINT checks](../COMPETITION.md#osint). Record
+source provenance and dates, corroborate claims, and distinguish weak clues
+from evidence sufficient to identify the requested location or artifact.
+
 Quick reference for OSINT CTF challenges. Each technique has a one-liner here; see supporting files for full details.
 
 ## Prerequisites
@@ -76,9 +82,12 @@ shodan host <ip>
 
 ## String Identification
 
-- 40 hex chars -> SHA-1 (Tor fingerprint)
-- 64 hex chars -> SHA-256
-- 32 hex chars -> MD5
+- 40 hex chars -> possible SHA-1 digest or a fingerprint/identifier of that size
+- 64 hex chars -> possible SHA-256 digest, key, or identifier
+- 32 hex chars -> possible MD5, NTLM, another 128-bit value, or random identifier
+
+Length suggests candidates, not an identification. Use source context, prefixes,
+separators, salt structure, and a verified computation where possible.
 
 ## Twitter/X Account Tracking
 

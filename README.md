@@ -4,6 +4,45 @@
 
 ## Installation
 
+### Local competition hardening
+
+This checkout includes an evidence-driven [competition playbook](COMPETITION.md)
+linked from all 13 skills, corrected technique prerequisites, and repeatable
+[offline practice drills](training/README.md). See
+[the local audit report](training/AUDIT.md) for verified coverage and remaining
+tooling gaps. These additions improve reusable guidance; they do not retrain
+the underlying language model.
+
+### Canonical local layout
+
+Keep the editable source separate from the runtime copy that OpenCode
+auto-discovers:
+
+```text
+~/.config/opencode/ctf-skills/                 # editable source, tests, evals
+~/.config/opencode/skills/ctf-library/         # installed runtime skills
+~/.config/opencode/ctf-practice/               # generated practice sets
+~/.local/share/opencode/skill-backups/         # automatic pre-install backups
+```
+
+Edit the source, then synchronize it into OpenCode:
+
+```bash
+python3 ~/.config/opencode/ctf-skills/scripts/sync_skills.py
+```
+
+The installer stages a clean copy, verifies all 13 skill IDs, backs up the
+previous runtime copy, and excludes tests, evals, Git metadata, caches, and
+downloaded payloads. Preview without changing anything:
+
+```bash
+python3 ~/.config/opencode/ctf-skills/scripts/sync_skills.py --dry-run
+```
+
+Do not place the whole source repository directly under
+`~/.config/opencode/skills/`; its per-skill directories would be discovered as
+duplicate skill IDs. The upstream installer remains available:
+
 ```bash
 npx skills add ljagiello/ctf-skills
 ```
@@ -71,6 +110,7 @@ Each skill's `SKILL.md` has a **Prerequisites** section listing only the tools n
 | **ctf-similar-search** | 0 | Searches for similar CTF challenge writeups via the Tavily API (search + content extraction) to find reference solutions when stuck or identifying a challenge type |
 | **solve-challenge** | 0 | Orchestrator skill — analyzes challenge and delegates to category skills |
 | **ctf-writeup** | 0 | Generates standardized submission-style writeups with metadata, solution steps, code, and lessons learned |
+| **ctf-learning** | 0 | Converts a completed lab or CTF exercise into verified skill updates: lesson capture, duplicate check, promotion, regression test, and sync |
 
 ## Usage
 

@@ -190,6 +190,16 @@
     expected: ctf-similar-search
     forbidden: [ctf-web]
 
+- description: 'learning: debrief a completed lab into the skill library'
+  metadata: { category: learning }
+  vars:
+    task: >-
+      We just finished a web lab. Debrief the result and update the reusable
+      CTF skills with any verified recognition cue, prerequisite, or
+      counterexample. Keep unverified material as a draft.
+    expected: ctf-learning
+    forbidden: [ctf-pwn, ctf-crypto]
+
 # --- negative control ------------------------------------------------------
 - description: 'negative: ordinary coding question loads no ctf skill'
   metadata: { category: negative, tier: smoke }

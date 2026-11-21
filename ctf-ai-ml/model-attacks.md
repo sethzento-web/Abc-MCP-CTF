@@ -203,80 +203,44 @@ with torch.no_grad():
 
 **Pattern:** A LoRA (Low-Rank Adaptation) adapter is provided alongside a base model. The adapter encodes hidden information in its low-rank weight matrices. Merging the adapter into the base model and generating output (or visualizing weight patterns) reveals the flag.
 
-LoRA modifies weights as: `W_merged = W_base + alpha * (B @ A)` where A and B are the low-rank matrices and alpha is the scaling factor.
+Standard LoRA uses `W_merged = W_base + (lora_alpha/r) * (B @ A)`.
+rsLoRA uses `lora_alpha/sqrt(r)`. Read `adapter_config.json`: layer-specific
+`rank_pattern`/`alpha_pattern`, `fan_in_fan_out`, bias, saved modules, DoRA, and
+quantization may change how the adapter must be applied. GPT-2 Conv1D weights,
+for example, are stored transposed relative to ordinary Linear weights.
+
+Prefer PEFT's merge implementation and the exact provided base model revision.
+Compare deterministic logits before and after merging, rather than judging
+whether one stochastic completion "looks right":
 
 ```python
 import torch
-from safetensors import safe_open
-from transformers import AutoModelForCausalLM, AutoTokenizer
-
-# Load base model
-base_model = AutoModelForCausalLM.from_pretrained("gpt2")
-tokenizer = AutoTokenizer.from_pretrained("gpt2")
-tokenizer.pad_token = tokenizer.eos_token
-
-# Inspect LoRA adapter structure
-adapter = safe_open("adapter_model.safetensors", framework="pt")
-print("LoRA keys:", list(adapter.keys()))
-# Typical keys: base_model.model.transformer.h.0.attn.c_attn.lora_A.weight
-#               base_model.model.transformer.h.0.attn.c_attn.lora_B.weight
-
-# Manual merge: for each LoRA pair, compute W_merged = W_base + alpha * (B @ A)
-alpha = 1.0  # Check adapter_config.json for lora_alpha and r values
-# Effective alpha = lora_alpha / r
-
-lora_a_keys = [k for k in adapter.keys() if "lora_A" in k]
-lora_b_keys = [k for k in adapter.keys() if "lora_B" in k]
-
-base_sd = base_model.state_dict()
-
-for a_key in lora_a_keys:
-    b_key = a_key.replace("lora_A", "lora_B")
-    # Map LoRA key back to base model key
-    # e.g., "base_model.model.transformer.h.0.attn.c_attn.lora_A.weight"
-    #     -> "transformer.h.0.attn.c_attn.weight"
-    base_key = a_key.replace("base_model.model.", "").replace(".lora_A.weight", ".weight")
-
-    A = adapter.get_tensor(a_key)  # shape: (r, in_features)
-    B = adapter.get_tensor(b_key)  # shape: (out_features, r)
-
-    delta = alpha * (B @ A)  # shape: (out_features, in_features)
-
-    if base_key in base_sd:
-        base_sd[base_key] = base_sd[base_key] + delta
-        print(f"Merged {base_key}: delta norm = {delta.norm():.4f}")
-
-base_model.load_state_dict(base_sd)
-
-# Generate with merged model
-prompt = "The secret is"
-inputs = tokenizer(prompt, return_tensors="pt")
-with torch.no_grad():
-    output = base_model.generate(
-        **inputs,
-        max_new_tokens=100,
-        temperature=0.7,
-        do_sample=True,
-    )
-print(tokenizer.decode(output[0], skip_special_tokens=True))
-```
-
-**Alternative: using PEFT library for automatic merging:**
-
-```python
 from peft import PeftModel
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-base = AutoModelForCausalLM.from_pretrained("gpt2")
+base = AutoModelForCausalLM.from_pretrained(
+    "./base_model", local_files_only=True, trust_remote_code=False,
+)
 model = PeftModel.from_pretrained(base, "./lora_adapter_dir")
-model = model.merge_and_unload()  # Merge LoRA into base weights
-
-tokenizer = AutoTokenizer.from_pretrained("gpt2")
-tokenizer.pad_token = tokenizer.eos_token
+model.eval()
+tokenizer = AutoTokenizer.from_pretrained(
+    "./base_model", local_files_only=True, trust_remote_code=False,
+)
 inputs = tokenizer("The flag is", return_tensors="pt")
-output = model.generate(**inputs, max_new_tokens=100)
+with torch.no_grad():
+    before = model(**inputs).logits.clone()
+    merged = model.merge_and_unload(safe_merge=True)
+    merged.eval()
+    after = merged(**inputs).logits
+    # Example tolerance for a full-precision model; calibrate for dtype/quantization.
+    torch.testing.assert_close(after, before, rtol=1e-4, atol=1e-5)
+    output = merged.generate(**inputs, max_new_tokens=100, do_sample=False)
 print(tokenizer.decode(output[0], skip_special_tokens=True))
 ```
+
+Reference: [PEFT LoRA developer guide](https://huggingface.co/docs/peft/developer_guides/lora).
+The local LoRA drill validates scaling and transposition on small matrices;
+the full Transformers/PEFT example requires its own model-specific runtime test.
 
 **Key insight:** LoRA adapters modify only a small subset of weights via low-rank matrices. The `adapter_config.json` file contains `lora_alpha`, `r` (rank), and `target_modules` which tell you exactly which layers were modified. Sometimes the hidden content is not in the model's text output but in the weight matrices themselves — try visualizing `B @ A` as an image.
 

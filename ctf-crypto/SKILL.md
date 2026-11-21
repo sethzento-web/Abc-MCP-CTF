@@ -11,6 +11,12 @@ metadata:
 
 # CTF Cryptography
 
+## Competition workflow
+
+Read the [shared workflow and crypto checks](../COMPETITION.md#crypto) before
+selecting an attack. State its prerequisites and verify the recovered secret
+against the original equations; small toy tests do not validate a full attack.
+
 Quick reference for crypto CTF challenges. Each technique has a one-liner here; see supporting files for full details with code.
 
 ## Prerequisites
@@ -170,7 +176,7 @@ See [modern-ciphers.md](modern-ciphers.md) and [modern-ciphers-2.md](modern-ciph
 - **RSA cube root CRT (gcd(e,phi)>1):** When all primes ≡ 1 mod e, compute eth roots per-prime via `nthroot_mod`, enumerate CRT combinations (3^k feasible for small k)
 - **Factoring from phi(n) multiple:** Any multiple of `phi(n)` (e.g., `e*d-1`) enables factoring via Miller-Rabin square root technique; succeeds with prob ≥ 1/2 per attempt
 - **Weak keygen via base representation:** Primes `p = kp*B + tp` with small kp create mixed-radix structure in n; brute-force kp*kq (2^24) to factor
-- **RSA with gcd(e,phi)>1 (exponent reduction):** Reduce `e' = e/g`, compute `d' = e'^(-1) mod phi`, partial decrypt to `m^g`, then take g-th root over integers
+- **RSA with gcd(e,phi)>1:** Ordinary private-exponent inversion fails. Factor the modulus and enumerate modular roots with the message constraints. Exponent reduction requires an invertible reduced exponent, and an integer-root shortcut additionally requires a verified no-wrap bound.
 - **RSA partial key recovery (dp/dq/qinv):** CRT exponents from partial PEM leak allow O(e) prime recovery: iterate k, check if `(dp*e-1)/k+1` is prime. See [rsa-attacks-2.md](rsa-attacks-2.md#rsa-partial-key-recovery-from-dp-dq-qinv-0ctf-2016).
 - **RSA-CRT fault attack:** Single faulty CRT signature leaks factor via `gcd(s^e - m, n)` (Bellcore attack). See [rsa-attacks-2.md](rsa-attacks-2.md#rsa-crt-fault-attack--bit-flip-recovery-csaw-ctf-2016).
 - **RSA homomorphic decryption bypass:** Multiplicative homomorphism lets you decrypt `c` by querying oracle with `c * r^e mod n`, then dividing result by `r`. See [rsa-attacks-2.md](rsa-attacks-2.md#rsa-homomorphic-decryption-oracle-bypass-ectf-2016).
@@ -189,7 +195,7 @@ See [rsa-attacks.md](rsa-attacks.md) and [advanced-math.md](advanced-math.md) fo
 - **Small subgroup:** Check curve order for small factors; Pohlig-Hellman + CRT
 - **Invalid curve:** Send points on weaker curves if validation missing
 - **Singular curves:** Discriminant = 0; DLP maps to additive/multiplicative group
-- **Smart's attack:** Anomalous curves (order = p); p-adic lift solves DLP in O(1)
+- **Smart's attack:** Anomalous curves (order = p); a suitable p-adic lift reduces the DLP to field arithmetic in polynomial time, not constant bit complexity.
 - **Baby-step giant-step (BSGS):** General DLP in O(sqrt(n)) time/space. Combined with Pohlig-Hellman for smooth-order groups (all factors of `p-1` or curve order are small). sympy/fpylll BSGS+Pohlig-Hellman (Sage alternative collapsed). See [advanced-math.md](advanced-math.md#baby-step-giant-step-for-general-dlp).
 - **Fault injection:** Compare correct vs faulty output; recover key bit-by-bit
 - **Clock group (x^2+y^2=1):** Order = p+1 (not p-1!); Pohlig-Hellman when p+1 is smooth
@@ -265,7 +271,7 @@ Server reveals valid/invalid padding → decrypt any CBC ciphertext without key.
 
 ## Bleichenbacher RSA Padding Oracle (ROBOT)
 
-RSA PKCS#1 v1.5 padding validation oracle → adaptive chosen-ciphertext plaintext recovery. ~10K queries for RSA-2048. Affects TLS implementations via timing. See [modern-ciphers.md](modern-ciphers.md#bleichenbacher--pkcs1-v15-rsa-padding-oracle).
+RSA PKCS#1 v1.5 padding validation oracle → adaptive chosen-ciphertext plaintext recovery. Query cost depends strongly on oracle strength, ciphertext, and noise; measure it rather than assuming a fixed RSA-2048 query count. See [modern-ciphers.md](modern-ciphers.md#bleichenbacher--pkcs1-v15-rsa-padding-oracle).
 
 ## Birthday Attack / Meet-in-the-Middle
 
