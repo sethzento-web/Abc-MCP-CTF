@@ -139,6 +139,18 @@ def test_duplicate_id_does_not_write_or_commit(lesson_root):
         "192%2E0%2E2%2E10",
         "AKIA" + "A" * 16,
         "-----BEGIN PRIVATE KEY-----",
+        "0123456789abcdef0123456789abcdef",
+        "0123456789ABCDEF0123456789ABCDEF",
+        "Observed 0123456789abcdef0123456789abcdef in the response.",
+        "printf '%s' 0123456789abcdef0123456789abcdef",
+        "12345678901234567890123456789012",
+        "root_0123456789abcdef0123456789abcdef",
+        "0x0123456789abcdef0123456789abcdef",
+        "target.htb",
+        "TARGET.HTB",
+        "api.dev.target.htb",
+        "curl https://target.htb:443/login",
+        "Observed target.htb.",
     ],
 )
 def test_sensitive_inputs_are_rejected_before_writing(lesson_root, bad):
@@ -398,8 +410,18 @@ def test_list_works_without_skill_or_title(lesson_root, monkeypatch, capsys):
         "a{1,3}",
         "a{3}",
         r"\d{2}",
+        "<HASH>",
+        "12345678-1234-1234-1234-123456789abc",
+        "0123456789abcdef0123456789abcdef01234567",
+        "0123456789abcdef" * 4,
+        "https://example.invalid/",
+        "target.htb.example.invalid",
     ],
-    ids=["json", "jndi", "jinja", "css", "regex-range", "regex-count", "regex-escape"],
+    ids=[
+        "json", "jndi", "jinja", "css", "regex-range", "regex-count", "regex-escape",
+        "hash-placeholder", "hyphenated-uuid", "git-sha40", "sha256-64", "public-host",
+        "htb-not-final-suffix",
+    ],
 )
 def test_legitimate_payload_syntax_is_accepted(content):
     module = load_lessons()

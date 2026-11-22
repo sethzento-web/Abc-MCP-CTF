@@ -64,21 +64,29 @@ meaning, prerequisites, contradictions, and whether evidence supports the claim.
 Autonomous lessons and rules never contain flags, including practice flags.
 Never store credentials or target IPs. Replace sensitive command values with
 clearly marked placeholders such as `<TARGET>`, `<TOKEN>`, and `<PASSWORD>`.
+Put the technique in lessons, not the box or room name.
 The [writeup rule](../ctf-writeup/SKILL.md#redaction-rule-user-owned) governs writeups.
 
 Redact before submitting input to the writer. Its pattern gate is conservative
 and may reject benign text; it cannot identify every unknown or encoded secret.
 Do not weaken or bypass the checker autonomously.
 
-**Known flag-detector limitation:** An unrecognized prefix followed by a
-numeric-only brace body can pass the detector; all-digit hexadecimal values
-have the same gap. Hex bodies containing letters are detected in the ordinary
-prefix-and-braces form. Blanket numeric-body rejection would also reject valid
-regex syntax such as `a{3}`, so a checker pass is not permission to store a flag.
-Review the task's actual flag format and redact every recovered flag manually,
-including numeric-only values, before calling the writer. Flags with no prefix
-or braces (for example plain 32-character hex strings) are not detected; redact
-them manually.
+The checker rejects exactly 32-character hexadecimal runs, case-insensitively,
+with no adjacent hexadecimal characters, and `*.htb` hostnames. MD5-style values
+must be written as `<HASH>`; replace target hostnames with `<TARGET>`.
+
+**Remaining detection gaps:** The checker does not reliably detect:
+- Flags in other formats.
+- Split or encoded flags not recognized by its existing decoding and patterns.
+- Numeric-only brace bodies with unknown prefixes, unless another rule catches
+  them (for example, an exactly 32-character hexadecimal run).
+- Hostnames with other suffixes.
+- Box names in titles.
+
+Blanket numeric-body rejection would also reject valid regex syntax such as
+`a{3}`, so a checker pass is not permission to store a flag. Review the task's
+actual flag format and redact every recovered flag manually before calling the
+writer.
 
 Stop before exceeding 150 physical lines in a category lessons.md or 40 lines
 in a Learned rules section, including its heading and guidance. Propose

@@ -51,6 +51,12 @@ def reject_sensitive(text: str) -> None:
             r"[a-z0-9_!@#$%^&*+=./?-]+\})"
         ),
         "IPv4 address": r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])",
+        "32-character hex token": r"(?i)(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])",
+        ".htb hostname": (
+            r"(?i)(?<![\w.-])"
+            r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+htb"
+            r"(?![\w-]|\.[\w-])"
+        ),
         "credential": (
             r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|"
             r"\bgh[pousr]_[A-Za-z0-9]{20,}|"
