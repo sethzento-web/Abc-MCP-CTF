@@ -47,8 +47,8 @@ def skill_dirs(root: Path) -> list[Path]:
 
 def check_source(root: Path) -> list[Path]:
     skills = skill_dirs(root)
-    if len(skills) != 13:
-        raise ValueError(f"expected 13 skill directories, found {len(skills)}")
+    if len(skills) != 14:
+        raise ValueError(f"expected 14 skill directories, found {len(skills)}")
     names = [path.name for path in skills]
     if len(set(names)) != len(names):
         raise ValueError("duplicate skill directory names")

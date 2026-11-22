@@ -27,7 +27,7 @@ def fixture(tmp_path, monkeypatch):
     (source / "training/README.md").write_text("training\n")
     (source / "tests").mkdir()
     (source / "tests/secret").write_text("not installed\n")
-    for index in range(13):
+    for index in range(14):
         skill = source / f"ctf-test-{index:02d}"
         skill.mkdir()
         (skill / "SKILL.md").write_text(
@@ -45,7 +45,7 @@ def fixture(tmp_path, monkeypatch):
 def test_install_copies_runtime_content_only(fixture):
     installer, source, destination = fixture
     manifest = installer.install(source, destination)
-    assert len(manifest["skills"]) == 13
+    assert len(manifest["skills"]) == 14
     assert (destination / "COMPETITION.md").is_file()
     assert (destination / "training/README.md").is_file()
     assert (destination / "INSTALL-MANIFEST.json").is_file()
@@ -67,7 +67,7 @@ def test_second_install_is_unchanged_and_backs_up(fixture):
 def test_install_refuses_wrong_skill_count(fixture):
     installer, source, destination = fixture
     (source / "ctf-test-00/SKILL.md").unlink()
-    with pytest.raises(ValueError, match="expected 13"):
+    with pytest.raises(ValueError, match="expected 14"):
         installer.install(source, destination)
 
 
