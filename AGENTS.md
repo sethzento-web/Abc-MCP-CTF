@@ -24,7 +24,7 @@ Autonomous lessons and rules never contain flags, including practice flags; reda
 The pattern checker is an additional check, not proof that an unknown or encoded secret is absent.
 Stop before an append would exceed 150 lines per category lessons.md or 40 lines in Learned rules; propose consolidation.
 Require a clean Git worktree and index; if any uncommitted changes exist, stop and ask before writing or staging.
-Commit each update separately, stage only its exact path, and never use git add -A or git commit -a.
+Commit each update separately, stage only its exact path, and never use git add -A or git commit -a. After every learning commit, run the structural self-check (`git status --porcelain --untracked-files=all` empty and `git diff --stat HEAD^..HEAD -- . ':(exclude)training/lessons' ':(exclude)*/SKILL.md'` empty) and report one line: `self-check: clean=yes/no; scope=ok/unexpected: <paths>`. If either check fails, stop immediately and tell me before continuing, consolidating, or starting another task. This checks structure only, not truth, usefulness, or secret leakage.
 Use lesson: <category> <short title>, lesson: <category> reuse <ID>, rule: <category> <short title>, or (consolidation only) consolidate: <category> <short title> as the commit message.
 End with one line: lessons added=N; rules added=N; lessons reused=N; uncertainty=<none or details>.
 
