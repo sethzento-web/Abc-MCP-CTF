@@ -369,6 +369,103 @@ def test_unknown_category_is_rejected(lesson_root):
         module.apply_learning(root, "../AGENTS.md", "lesson", lesson_data())
 
 
+def pentest_lesson_id():
+    return "ctf-pentest-2026-11-20-protected-response-check"
+
+
+def test_categories_include_pentest_exactly():
+    module = load_lessons()
+    assert module.CATEGORIES == {
+        "ctf-web", "ctf-pwn", "ctf-crypto", "ctf-forensics", "ctf-reverse",
+        "ctf-malware", "ctf-osint", "ctf-misc", "ctf-ai-ml", "ctf-pentest",
+    }
+
+
+def test_pentest_lesson_use_and_rule_are_isolated_commits(lesson_root):
+    module, root = lesson_root
+    module.apply_learning(root, "ctf-pentest", "lesson", lesson_data())
+    path = root / "training/lessons/ctf-pentest/lessons.md"
+    original = path.read_text()
+    assert changed_paths(module, root) == [
+        "training/lessons/ctf-pentest/lessons.md"
+    ]
+    use = {
+        "id": pentest_lesson_id(),
+        "date": "2026-11-21",
+        "task": "synthetic pentest fixture",
+        "evidence_kind": "observed_output",
+        "evidence": "Effective identity changed after the documented transition",
+    }
+    module.apply_learning(root, "ctf-pentest", "use", use)
+    assert changed_paths(module, root) == [
+        "training/lessons/ctf-pentest/lessons.md"
+    ]
+    assert path.read_text().startswith(original)
+    skill = root / "ctf-pentest/SKILL.md"
+    before = skill.read_text()
+    module.apply_learning(
+        root, "ctf-pentest", "rule",
+        {"id": pentest_lesson_id(), "text": lesson_data()["general_rule"]},
+    )
+    after = skill.read_text()
+    assert after.startswith(before)
+    assert len(after[len(before):].splitlines()) == 1
+    assert f"lessons.md#{pentest_lesson_id()}" in after
+    assert changed_paths(module, root) == ["ctf-pentest/SKILL.md"]
+    assert module.git(root, "rev-list", "--count", "HEAD").strip() == "4"
+    assert not module.git(root, "status", "--porcelain=v1")
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "password=not-a-real-secret",
+        "192.0.2.10",
+        "0123456789abcdef0123456789abcdef",
+    ],
+    ids=["credential", "ip-address", "hex-token"],
+)
+def test_pentest_sensitive_input_is_rejected_before_writing(lesson_root, bad):
+    module, root = lesson_root
+    with pytest.raises(ValueError, match="redaction check failed"):
+        module.apply_learning(
+            root, "ctf-pentest", "lesson", lesson_data(worked=bad)
+        )
+    assert not (root / "training/lessons/ctf-pentest").exists()
+
+
+def test_pentest_unverified_lesson_cannot_be_promoted(lesson_root):
+    module, root = lesson_root
+    module.apply_learning(
+        root, "ctf-pentest", "lesson",
+        lesson_data(status="unverified", evidence_kind=""),
+    )
+    with pytest.raises(ValueError, match="not verified"):
+        module.apply_learning(
+            root, "ctf-pentest", "rule",
+            {"id": pentest_lesson_id(), "text": lesson_data()["general_rule"]},
+        )
+    assert not module.git(root, "status", "--porcelain=v1")
+
+
+def test_pentest_real_skill_accepts_one_line_rule(lesson_root):
+    module, root = lesson_root
+    skill = root / "ctf-pentest/SKILL.md"
+    shutil.copy2(ROOT / "ctf-pentest/SKILL.md", skill)
+    module.git(root, "add", "--", "ctf-pentest/SKILL.md")
+    module.git(root, "commit", "-m", "test fixture: real pentest skill")
+    module.apply_learning(root, "ctf-pentest", "lesson", lesson_data())
+    before = skill.read_text()
+    module.apply_learning(
+        root, "ctf-pentest", "rule",
+        {"id": pentest_lesson_id(), "text": lesson_data()["general_rule"]},
+    )
+    after = skill.read_text()
+    assert after.startswith(before)
+    assert len(after[len(before):].splitlines()) == 1
+    assert f"lessons.md#{pentest_lesson_id()}" in after
+
+
 def test_redaction_error_does_not_echo_input(lesson_root, monkeypatch, capsys):
     module, root = lesson_root
     secret = "not-a-real-secret"

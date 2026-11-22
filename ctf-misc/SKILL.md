@@ -1,6 +1,6 @@
 ---
 name: ctf-misc
-description: Provides miscellaneous techniques for CTF challenges and labs that do not cleanly fit the main categories. Use for encoding puzzles, pyjails, bash jails, RF/SDR, DNS oddities, unicode tricks, esoteric languages, QR or audio puzzles, constraint solving, game theory, unusual sandbox escapes, and hybrid logic puzzles. Prefer a more specific skill first when the challenge is mainly web, pwn, reverse, forensics, malware, OSINT, or crypto. Treat this as the fallback skill for genuine cross-category or edge-case challenges, not the default starting point.
+description: Provides miscellaneous techniques for CTF challenges and labs that do not cleanly fit the main categories. Use for encoding puzzles, pyjails, bash jails, RF/SDR, DNS oddities, unicode tricks, esoteric languages, QR or audio puzzles, constraint solving, game theory, unusual sandbox escapes, and hybrid logic puzzles. Prefer a more specific skill first when the challenge is mainly web, pwn, reverse, forensics, malware, OSINT, crypto, AI/ML, or pentest. Treat this as the fallback skill for genuine cross-category or edge-case challenges, not the default starting point. Do not use it for ordinary box enumeration, foothold acquisition, configuration-based privilege escalation, Active Directory, network, or cloud labs; use ctf-pentest.
 license: MIT
 compatibility: Requires filesystem-based agent (Claude Code or similar) with bash, Python 3, and internet access for tool installation.
 allowed-tools: Bash Read Write Edit Glob Grep Task WebFetch WebSearch Skill
@@ -18,6 +18,10 @@ bytes through decoding, bound searches and extraction, and match the actual
 runtime/filter order for jail and constraint problems.
 
 Quick reference for miscellaneous CTF challenges. Each technique has a one-liner here; see supporting files for full details.
+
+For ordinary box enumeration, configuration-based escalation, Active Directory,
+or network and cloud labs, use ctf-pentest. Keep jails, encodings, and logic
+puzzles here.
 
 ## Prerequisites
 

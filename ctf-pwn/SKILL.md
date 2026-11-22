@@ -1,6 +1,6 @@
 ---
 name: ctf-pwn
-description: Provides binary exploitation techniques for CTF challenges and labs. Use when you already have a vulnerable native target or service and need to turn memory corruption or low-level primitives into code execution or privilege escalation, such as buffer overflows, format strings, heap bugs, ROP, ret2libc, shellcode, kernel exploitation, seccomp bypass, sandbox escape, or Windows/Linux exploit chains. Do not use it when the main blocker is understanding what the binary does; use reverse engineering first. Do not use it for pure web bugs, disk or packet forensics, or standalone crypto/math challenges.
+description: Provides binary exploitation techniques for CTF challenges and labs. Use when you already have a vulnerable native target or service and need to turn memory corruption or low-level primitives into code execution or privilege escalation, such as buffer overflows, format strings, heap bugs, ROP, ret2libc, shellcode, kernel exploitation, seccomp bypass, sandbox escape, or Windows/Linux exploit chains. Do not use it when the main blocker is understanding what the binary does; use reverse engineering first. Do not use it for general box enumeration, Active Directory, network, or cloud lab workflows; use ctf-pentest for those. Do not use it for pure web bugs, disk or packet forensics, or standalone crypto/math challenges.
 license: MIT
 compatibility: Requires filesystem-based agent (Claude Code or similar) with bash, Python 3, and internet access for tool installation.
 allowed-tools: Bash Read Write Edit Glob Grep Task WebFetch WebSearch
@@ -17,6 +17,10 @@ Read the [shared workflow and pwn checks](../COMPETITION.md#pwn). Confirm the
 runtime, mitigations, primitive, and input framing before constructing an exploit.
 
 Quick reference for binary exploitation (pwn) CTF challenges. Each technique has a one-liner here; see supporting files for full details.
+
+For a lab workflow, ctf-pentest owns enumeration and privilege progression;
+this skill owns native exploitation. Use pwn when the blocker is memory
+corruption or a low-level primitive.
 
 ## Prerequisites
 

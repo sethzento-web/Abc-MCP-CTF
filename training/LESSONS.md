@@ -11,7 +11,7 @@ Store one file at `training/lessons/<category>/lessons.md`, created only when
 the first actual lesson is written.
 
 Categories: `ctf-web`, `ctf-pwn`, `ctf-crypto`, `ctf-forensics`, `ctf-reverse`,
-`ctf-malware`, `ctf-osint`, `ctf-misc`, and `ctf-ai-ml`.
+`ctf-malware`, `ctf-osint`, `ctf-misc`, `ctf-ai-ml`, and `ctf-pentest`.
 
 Before a matching task, read that file if present and the category SKILL.md
 Learned rules section. State which lessons apply. During the task, focus on

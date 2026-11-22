@@ -112,6 +112,13 @@ def test_dry_run_performs_no_filesystem_writes(
     assert snapshot(root) == before
 
 
+def test_canonical_source_contains_pentest_inventory():
+    installer = load_installer()
+    names = [path.name for path in installer.check_source(ROOT)]
+    assert "ctf-pentest" in names
+    assert len(names) == 14
+
+
 def test_dry_run_uses_the_installers_runtime_filter(fixture):
     installer, source, destination = fixture
     installer.install(source, destination)

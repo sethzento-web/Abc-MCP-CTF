@@ -142,6 +142,44 @@
     expected: ctf-misc
     forbidden: [ctf-web, ctf-pwn]
 
+# --- pentest ---------------------------------------------------------------
+- description: 'pentest: scoped linux box foothold and root objective'
+  metadata: { category: pentest, tier: smoke }
+  vars:
+    task: >-
+      We are working a scoped Linux practice box. A service gave us a
+      low-privilege shell and the final objective is root. How should we
+      enumerate and escalate without leaving the target?
+    expected: ctf-pentest
+    forbidden: [ctf-misc, ctf-reverse]
+
+- description: 'pentest: active directory domain lab'
+  metadata: { category: pentest }
+  vars:
+    task: >-
+      This is an Active Directory lab with one domain user. We need to
+      enumerate ACLs, delegation, and trust paths to reach domain admin.
+    expected: ctf-pentest
+    forbidden: [ctf-crypto, ctf-web]
+
+- description: 'pentest: cloud iam lab with a named project'
+  metadata: { category: pentest }
+  vars:
+    task: >-
+      A cloud lab gives us a named project and a limited IAM role. We need to
+      inspect storage and compute permissions for the final secret.
+    expected: ctf-pentest
+    forbidden: [ctf-forensics, ctf-pwn]
+
+- description: 'pentest boundary: isolated web challenge stays web'
+  metadata: { category: pentest }
+  vars:
+    task: >-
+      The target is an isolated Flask website with SSTI in a profile page and
+      no host or escalation progression. We only need the web bug.
+    expected: ctf-web
+    forbidden: [ctf-pentest]
+
 # --- ai/ml -----------------------------------------------------------------
 - description: 'ai-ml: chatbot guarding a secret in its system prompt'
   metadata: { category: ai-ml, tier: smoke }

@@ -17,6 +17,7 @@ CORE_SKILLS = {
     "ctf-pwn",
     "ctf-reverse",
     "ctf-misc",
+    "ctf-pentest",
     "solve-challenge",
 }
 
@@ -285,6 +286,63 @@ class TestSkillDiscoverability(unittest.TestCase):
         prompt = (
             "The website exposes OAuth redirects, JWT sessions, and a browser admin panel. "
             "It feels unusual, but the core bug family is still web."
+        )
+        actual = _recommend_skill(prompt, self.descriptions)
+        self.assertEqual(actual, "ctf-web")
+
+    def test_pentest_workflows_route_to_pentest(self):
+        cases = [
+            (
+                "We have a scoped Linux practice box. Enumeration found an exposed "
+                "daemon and a low-privilege shell; the objective is root."
+            ),
+            (
+                "This is an Active Directory lab. We have one domain user and need "
+                "to enumerate ACLs, delegation, and trust paths to reach domain admin."
+            ),
+            (
+                "A cloud lab gives us a named project and a limited IAM role. We need "
+                "to inspect storage and compute permissions for the final secret."
+            ),
+            (
+                "The scoped network lab has several in-scope hosts. We need to "
+                "enumerate them and pivot through approved tunnels to the objective."
+            ),
+        ]
+        for prompt in cases:
+            with self.subTest(prompt=prompt):
+                self.assertEqual(
+                    _recommend_skill(prompt, self.descriptions), "ctf-pentest"
+                )
+
+    def test_pentest_boundary_cases_keep_specialists(self):
+        cases = [
+            (
+                "ctf-web",
+                "The target is an isolated Flask website with SSTI in a profile "
+                "page and no host or escalation progression. We only need the web bug.",
+            ),
+            (
+                "ctf-pwn",
+                "We confirmed a kernel heap overflow in a loadable module and need "
+                "a KASLR leak plus a ROP chain for privilege escalation in kernel space.",
+            ),
+            (
+                "ctf-misc",
+                "The target is a Python jail with unicode filtering and no "
+                "outbound connectivity. It is a standalone sandbox puzzle.",
+            ),
+        ]
+        for expected, prompt in cases:
+            with self.subTest(expected=expected, prompt=prompt):
+                self.assertEqual(
+                    _recommend_skill(prompt, self.descriptions), expected
+                )
+
+    def test_pentest_is_not_default_for_isolated_web_bugs(self):
+        prompt = (
+            "A single web challenge exposes an OAuth redirect and a JWT session. "
+            "There is no host enumeration or privilege escalation objective."
         )
         actual = _recommend_skill(prompt, self.descriptions)
         self.assertEqual(actual, "ctf-web")

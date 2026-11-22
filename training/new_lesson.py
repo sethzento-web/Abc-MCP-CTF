@@ -19,7 +19,7 @@ from urllib.parse import unquote
 ROOT = Path(__file__).resolve().parent.parent
 CATEGORIES = {
     "ctf-web", "ctf-pwn", "ctf-crypto", "ctf-forensics", "ctf-reverse",
-    "ctf-malware", "ctf-osint", "ctf-misc", "ctf-ai-ml",
+    "ctf-malware", "ctf-osint", "ctf-misc", "ctf-ai-ml", "ctf-pentest",
 }
 RULES = "## Learned rules (agent-maintained)"
 EVIDENCE = {"accepted_submission", "executed_payload", "observed_output"}

@@ -1,6 +1,6 @@
 ---
 name: solve-challenge
-description: Solves CTF challenges and labs by performing first-pass triage, identifying the dominant category, and routing execution to the right specialized ctf-* skill. Use when the user gives you a challenge bundle, a remote service, a suspicious file, or only a vague challenge description and you must determine where to start. Do not use it when the category is already clear and a specialized skill can be invoked directly; this is the dispatcher and recon entrypoint, not the deepest reference for category-specific techniques. Also use for CTF preparation and timed practice.
+description: Solves CTF challenges and labs by performing first-pass triage, identifying the dominant category, and routing execution to the right specialized ctf-* skill. Use when the user gives you a challenge bundle, a remote service, a suspicious file, or only a vague challenge description and you must determine where to start. Route identified boxes and infrastructure labs to ctf-pentest. Do not use it when the category is already clear and a specialized skill can be invoked directly; this is the dispatcher and recon entrypoint, not the deepest reference for category-specific techniques. Also use for CTF preparation and timed practice.
 license: MIT
 compatibility: Requires filesystem-based agent (Claude Code or similar) with bash, Python 3, and internet access. Orchestrates other ctf-* skills.
 allowed-tools: Bash Read Write Edit Glob Grep Task WebFetch WebSearch Skill
@@ -17,6 +17,8 @@ metadata:
 Read the [shared workflow and solver checks](../COMPETITION.md#solver).
 Use evidence-driven triage, bounded experiments, and reproducible flag validation.
 For preparation, follow the [practice loop](../training/README.md).
+Before touching a live target, follow the [engagement policy](../training/ENGAGEMENT.md)
+for scope confirmation and event rules.
 
 You're a skilled CTF player. Your goal is to solve the challenge and find the flag.
 
@@ -143,6 +145,11 @@ Determine the primary category, then invoke the matching skill.
 - netcat with math/crypto puzzles -> crypto
 - netcat with restricted shell or eval -> misc (jail)
 
+A service type or file alone does not choose the category for a multi-stage lab;
+route identified boxes and infrastructure labs to `/ctf-pentest` and use the
+specialist skill for the specific mechanism. If no category fits, ask the user
+which category to use; do not default to ctf-misc.
+
 ### Step 3: Invoke the Category Skill
 
 Once you identify the category, **invoke the matching skill** to get specialized techniques:
@@ -158,6 +165,7 @@ Once you identify the category, **invoke the matching skill** to get specialized
 | Malware | `/ctf-malware` | Obfuscated scripts, C2 traffic, PE/.NET analysis |
 | AI/ML | `/ctf-ai-ml` | Model weights (`.safetensors`, `.pt`, `.pth`, `.bin`, `.onnx`), prompt injection, LoRA adapters, adversarial examples |
 | Misc | `/ctf-misc` | Jails, encodings, RF/SDR, esoteric languages, constraint solving |
+| Pentest | `/ctf-pentest` | Box enumeration, foothold, Linux/Windows escalation, AD, network and cloud labs |
 
 You can also invoke `/ctf-<category>` to load the full skill instructions with detailed techniques.
 
