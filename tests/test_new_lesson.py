@@ -517,6 +517,14 @@ def test_agents_md_is_bounded():
     assert len(lines) <= 40
 
 
+def test_engagement_policy_exists_is_bounded_and_referenced():
+    relative = "training/ENGAGEMENT.md"
+    policy = ROOT / relative
+    assert policy.is_file()
+    assert len(policy.read_text().splitlines()) <= 30
+    assert relative in (ROOT / "AGENTS.md").read_text()
+
+
 def test_importing_writer_does_not_change_git_status(tmp_path, monkeypatch):
     root = tmp_path / "repo"
     writer = root / "training/new_lesson.py"

@@ -1,7 +1,7 @@
 # CTF and lab learning
 Scope: Apply this protocol only to CTF challenges and practice labs.
 Source: ~/.config/opencode/ctf-skills; all learning writes go to this Git repository; paths below are source-relative.
-Read training/LESSONS.md for the input schema and maintenance procedure.
+Read training/LESSONS.md (schema, procedure) and training/ENGAGEMENT.md (scope, event rules) before touching any live target.
 
 ## Invariants (user-owned; never change autonomously)
 1. Never store credentials, target IPs, or flags from live or competition environments. Practice-lab flags are also omitted unless I explicitly ask. Preserve command syntax with clearly marked placeholders.
@@ -11,7 +11,7 @@ Read training/LESSONS.md for the input schema and maintenance procedure.
 5. Every learning write is its own git commit, so any single change can be reverted.
 
 ## Task protocol
-Before: list training/lessons/*/lessons.md and read the one named for the matching skill (for example ctf-web) if present, plus that skill's SKILL.md Learned rules section; state which lessons you will apply.
+Before: read training/lessons/<skill>/lessons.md (e.g. training/lessons/ctf-web/lessons.md) if it exists, otherwise note no lessons yet; also read the Learned rules section of the source <skill>/SKILL.md (e.g. ctf-web/SKILL.md), never the installed copy; state which lessons you will apply.
 During: focus on solving; do not stop to write learning notes.
 Finish when the target's final objective is met (final flag accepted or lab objective demonstrably met), the user says done/solved/skip, or the task is abandoned; an intermediate flag or a failed command alone is not completion.
 Reflect on novelty, significant time costs, successes, and failures; then classify findings using actual evidence.
