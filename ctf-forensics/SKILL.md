@@ -389,3 +389,4 @@ echo "hexstring" | xxd -r -p
 
 Before a matching task, read `../training/lessons/ctf-forensics/lessons.md` if present.
 Append only eligible evidence-linked rules under the [learning protocol](../training/LESSONS.md); this entire section is limited to 40 lines.
+- When pcap frame order looks shuffled and TCP sequence numbers are zero, decode payloads independently, drop non-printable noise, and sort the surviving chunks by frame.time_epoch before concatenating. [Evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-11-24-timestamp-ordering-of-shuffled-pcap-payload-chunks---timestamp-ordering-of-shuffled-pcap-payload-chunks)
