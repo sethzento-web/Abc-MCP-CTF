@@ -9,3 +9,13 @@
 - Evidence / verification status: verified; observed_output: the seven printable payload chunks in timestamp order reconstructed a complete picoCTF flag, while the other fifteen chunks decoded to non-printable bytes
 - Generalizable rule and prerequisites: When pcap frame order looks shuffled and TCP sequence numbers are zero, treat capture timestamps as the message order: decode each payload independently, drop non-printable noise, then sort the surviving chunks by frame.time_epoch before concatenating.
 - Confirmed helpful uses:
+
+## ctf-forensics-2026-11-24-jpeg-magic-bytes-replaced-by-literal-escape-text - JPEG magic bytes replaced by literal escape text
+- Date: 2026-11-24
+- Challenge type: Corrupted image triage where only the file header is damaged
+- Symptom / obstacle: The file was extensionless and the file command reported only data; its first bytes were the ASCII characters backslash and x (hex 5c 78) followed by ff e0, and no ff d8 signature existed anywhere in the file.
+- What failed and why: Assuming the file was encrypted or truncated was unnecessary; the JPEG body and ff d9 trailer were intact, and only the two header bytes had been replaced by the two-character text form of an escape sequence.
+- What worked: Compare the first bytes with the JPEG signature ff d8 ff e0. A leading 5c 78 is the literal text backslash-x, meaning an escaped byte was saved as text. On a copy, overwrite only the first two bytes with printf '\xff\xd8' piped to dd of=<COPY> bs=1 seek=0 conv=notrunc, then verify with file or identify and render the image.
+- Evidence / verification status: verified; observed_output: After the two-byte patch, file and identify recognized a valid baseline JPEG and the rendered image displayed the challenge text.
+- Generalizable rule and prerequisites: If a file's leading magic bytes are replaced by their textual escape form (for example 5c 78 standing for a backslash-x byte escape) while the trailer and internal structure remain intact, patch only the header bytes on a copy, then validate with file or identify before assuming deeper corruption.
+- Confirmed helpful uses:
