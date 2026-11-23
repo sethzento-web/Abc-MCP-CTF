@@ -531,3 +531,4 @@ Oracle returns edit distance between guess and secret. Determine length from emp
 
 Before a matching task, read `../training/lessons/ctf-misc/lessons.md` if present.
 Append only eligible evidence-linked rules under the [learning protocol](../training/LESSONS.md); this entire section is limited to 40 lines.
+- When a pyjail replaces __builtins__, assign the real builtins module to __builtins__ and create a lambda after that assignment; Python 3.10+ captures it, so exec(input()) pivots to an unrestricted second line. [Evidence](../training/lessons/ctf-misc/lessons.md#ctf-misc-2026-11-24-lambda-captures-replaced-builtins-in-pyjail---lambda-captures-replaced-builtins-in-pyjail)
