@@ -261,3 +261,4 @@ Use [field-notes.md](field-notes.md) once you have confirmed the challenge is tr
 
 Before a matching task, read `../training/lessons/ctf-web/lessons.md` if present.
 Append only eligible evidence-linked rules under the [learning protocol](../training/LESSONS.md); this entire section is limited to 40 lines.
+- When an eval filter blocks keywords and path syntax, use an unblocked primitive such as open() and rebuild the path with string concatenation and chr() codes so the raw request contains no forbidden substring or punctuation. [Evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-11-24-eval-blocklist-and-path-regex-bypassed-with-chr---eval-blocklist-and-path-regex-bypassed-with-chr)
