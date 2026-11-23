@@ -342,3 +342,4 @@ Divide-and-conquer SPN key recovery: attack each S-box position independently, i
 
 Before a matching task, read `../training/lessons/ctf-crypto/lessons.md` if present.
 Append only eligible evidence-linked rules under the [learning protocol](../training/LESSONS.md); this entire section is limited to 40 lines.
+- For RSA with a small exponent and a padded plaintext only a few multiples above n, iterate k and take the exact e-th root of c + k*n instead of factoring n. [Evidence](../training/lessons/ctf-crypto/lessons.md#ctf-crypto-2026-11-24-rsa-small-exponent-with-a-few-modulus-wraps---rsa-small-exponent-with-a-few-modulus-wraps)
