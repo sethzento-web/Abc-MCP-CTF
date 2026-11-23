@@ -127,3 +127,4 @@ print(f'Shape: {img.shape}, Range: [{img.min():.3f}, {img.max():.3f}]')
 
 Before a matching task, read `../training/lessons/ctf-ai-ml/lessons.md` if present.
 Append only eligible evidence-linked rules under the [learning protocol](../training/LESSONS.md); this entire section is limited to 40 lines.
+- Treat .pth/.pt as ZIP plus pickle: disassemble data.pkl with pickletools instead of unpickling, and decode tensor LSB payloads from data/* raw bytes using the float32 32-bit stride. [Evidence](../training/lessons/ctf-ai-ml/lessons.md#ctf-ai-ml-2026-11-24-malicious-pth-triage-and-tensor-lsb-stego---malicious-pth-triage-and-tensor-lsb-stego)
