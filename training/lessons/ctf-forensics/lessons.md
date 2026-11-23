@@ -19,3 +19,13 @@
 - Evidence / verification status: verified; observed_output: After the two-byte patch, file and identify recognized a valid baseline JPEG and the rendered image displayed the challenge text.
 - Generalizable rule and prerequisites: If a file's leading magic bytes are replaced by their textual escape form (for example 5c 78 standing for a backslash-x byte escape) while the trailer and internal structure remain intact, patch only the header bytes on a copy, then validate with file or identify before assuming deeper corruption.
 - Confirmed helpful uses:
+
+## ctf-forensics-2026-11-24-image-addition-reveals-split-text - Image addition reveals split text
+- Date: 2026-11-24
+- Challenge type: Two noise-like RGB images that combine to reveal a flag
+- Symptom / obstacle: Each image looked like random noise, and neither contained readable text, flag-shaped strings, or useful metadata on its own.
+- What failed and why: Inspecting either image alone, running strings, and checking metadata did not reveal the message.
+- What worked: Loaded both 256x256 RGB images with Pillow, converted them to numpy arrays, added them pixel-wise modulo 256, and saved the result. The summed image displayed the flag text clearly.
+- Evidence / verification status: verified; observed_output: the pixel-wise sum image rendered the flag text, and the recovered value matched the challenge's expected flag
+- Generalizable rule and prerequisites: When given two same-size noise-like images, try pixel-wise addition modulo 256, subtraction, and XOR; text hidden across the pair may appear only in the combined image.
+- Confirmed helpful uses:
