@@ -19,3 +19,13 @@
 - Evidence / verification status: verified; observed_output: On a PHP practice level, a no-follow GET to the protected URL returned HTTP 302 with the protected credentials in the body; a follow-up request returned HTTP 200 without them.
 - Generalizable rule and prerequisites: When a PHP access check calls header('Location: ...') but does not exit, the protected code still runs and its output can be sent with the 302; request protected URLs with redirects disabled and read the 302 body, including any action parameter needed to trigger the protected branch.
 - Confirmed helpful uses:
+
+## ctf-web-2026-11-24-client-controlled-header-access-gate-bypass - Client-controlled header access gate bypass
+- Date: 2026-11-24
+- Challenge type: Access control based on a spoofable request header
+- Symptom / obstacle: The page denied access and stated that authorized users should arrive from a specific origin; the check used the Referer header.
+- What failed and why: Requesting the page directly, or with unrelated header values, kept the access-denied response because the expected origin was missing.
+- What worked: Set Referer to the exact origin named in the error and replay the request; the server treated the client-controlled header as proof of origin and returned the protected content.
+- Evidence / verification status: verified; observed_output: A direct request was denied; adding the Referer value named in the denial returned the protected page and the next credential. The studied writeup uses the same pattern with a User-Agent gate.
+- Generalizable rule and prerequisites: When an access decision depends on a client-controlled header, read the expected value from the error message or source and replay it; a plain request header is not authentication. Prerequisite: the decision is a header check, not a TLS or browser fingerprint.
+- Confirmed helpful uses:
