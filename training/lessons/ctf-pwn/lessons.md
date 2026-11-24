@@ -29,3 +29,13 @@
 - Evidence / verification status: verified; observed_output: A direct exploit died at the signal before returning; with the parent ignoring SIGTERM, the same payload survived the check and executed shellcode as the file owner, which read the protected credential.
 - Generalizable rule and prerequisites: If a binary calls raise(SIGTERM) after a copy or overflow check, set SIGTERM to SIG_IGN in the parent before exec; ignored dispositions survive exec and neutralize the check. Prerequisite: the check runs after the overflow and the signal is not blocked or reset by the program.
 - Confirmed helpful uses:
+
+## ctf-pwn-2026-11-24-self-referential-source-pointer-in-copy-loop-overflow - Self-referential source pointer in copy-loop overflow
+- Date: 2026-11-24
+- Challenge type: Setuid C helper with a byte-copy loop and an adjacent source pointer
+- Symptom / obstacle: The copy loop wrote into a 20-byte buffer and read from a source pointer stored immediately after it. Overflowing the buffer overwrote that pointer, so the loop began reading from an invalid address instead of the rest of the input.
+- What failed and why: Pointing the overwritten source pointer at a second-stage address did not work: the loop overwrites the pointer one byte at a time, so after the first byte subsequent reads use a partially corrupted pointer.
+- What worked: Set the four bytes at the pointer offset to the original source pointer, the address of the input string. Each partial byte write then leaves the pointer unchanged, so the loop continues reading the original payload and can copy over the saved return address and shellcode. The original stack address was brute-forced over a small range because it was not leaked.
+- Evidence / verification status: verified; observed_output: With the self-referential pointer, the copy completed and shellcode ran as the file owner; a second-stage pointer value produced a shell as the real user instead.
+- Generalizable rule and prerequisites: If a copy loop's source pointer is adjacent to the destination buffer, a linear overflow overwrites it byte by byte; set the overwritten pointer back to its original value so partial writes are idempotent, then continue the overflow with the saved return address and payload. Brute-force the original stack pointer if it is not leaked.
+- Confirmed helpful uses:
