@@ -29,3 +29,13 @@
 - Evidence / verification status: verified; observed_output: The concatenated approach produced a non-English target; realigning each message to key position 0 produced a readable key and plaintext, which authenticated to the next level.
 - Generalizable rule and prerequisites: For Vigenere or other repeating-key ciphers with multiple intercepted messages, align each message to key position 0 before combining frequency counts; concatenating messages whose lengths are not multiples of the key length shifts the key phase and corrupts the analysis.
 - Confirmed helpful uses:
+
+## ctf-crypto-2026-11-24-deterministic-stream-cipher-keystream-period-recovery - Deterministic stream cipher keystream period recovery
+- Date: 2026-11-24
+- Challenge type: Custom stream cipher with a deterministic encryption oracle
+- Symptom / obstacle: The keyfile was unreadable and the service claimed to add a random value, but identical plaintext produced identical ciphertext; the keystream period was unknown.
+- What failed and why: Assuming a full 8-bit LFSR period did not match the observed output, and the keyfile could not be read directly.
+- What worked: Encrypt a long run of one character, observe that the ciphertext repeats after a short period, and derive the additive keystream from the known plaintext. Encrypting a second repeated character confirmed a one-position shift per increment rather than XOR. Subtracting the recovered keystream decrypted the target.
+- Evidence / verification status: verified; observed_output: Repeated A and B plaintexts produced ciphertexts with a fixed short period and a one-letter shift; subtracting the recovered keystream decrypted the target to readable English.
+- Generalizable rule and prerequisites: If a stream-cipher oracle is deterministic, encrypt a long repeated plaintext and find the ciphertext period; the repeating pattern reveals the keystream, and a second plaintext distinguishes additive from XOR encryption.
+- Confirmed helpful uses:
