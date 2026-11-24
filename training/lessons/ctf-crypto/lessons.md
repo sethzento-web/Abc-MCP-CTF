@@ -19,3 +19,13 @@
 - Evidence / verification status: verified; observed_output: the direct phi computation decrypted the ciphertext to the challenge flag, and the discriminant check returned integer primes whose product equaled n
 - Generalizable rule and prerequisites: If an RSA challenge provides p+q along with n, compute phi(n)=n-(p+q)+1 directly, invert e modulo phi, and decrypt c; factoring is unnecessary. Verify with x^2-4n being a perfect square.
 - Confirmed helpful uses:
+
+## ctf-crypto-2026-11-24-vigenere-multi-message-key-alignment - Vigenere multi-message key alignment
+- Date: 2026-11-24
+- Challenge type: Vigenere cryptanalysis over multiple intercepted messages
+- Symptom / obstacle: The key length was known, but concatenating two intercepted ciphertexts before frequency analysis produced a wrong key and gibberish plaintext.
+- What failed and why: Treating the messages as one continuous stream shifted the key phase at the start of the second message; per-column frequency scoring then selected wrong shifts.
+- What worked: Reset the key alignment at the start of each message and combine column counts per key position across messages. The correct key emerged and decrypted the target to readable English. The exact key and plaintext are omitted.
+- Evidence / verification status: verified; observed_output: The concatenated approach produced a non-English target; realigning each message to key position 0 produced a readable key and plaintext, which authenticated to the next level.
+- Generalizable rule and prerequisites: For Vigenere or other repeating-key ciphers with multiple intercepted messages, align each message to key position 0 before combining frequency counts; concatenating messages whose lengths are not multiples of the key length shifts the key phase and corrupts the analysis.
+- Confirmed helpful uses:
