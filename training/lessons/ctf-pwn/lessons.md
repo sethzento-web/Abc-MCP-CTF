@@ -19,3 +19,13 @@
 - Evidence / verification status: verified; observed_output: After the helper's setuid call, shellcode calling setresuid with the file-owner UID succeeded and the shell read the protected credential; the same exploit without setresuid ran as the real user and was denied.
 - Generalizable rule and prerequisites: setuid(getuid()) in an unprivileged setuid helper may change only the effective UID while the saved setuid remains the file owner; try setresuid(owner,owner,owner) before assuming the privilege drop is complete. Prerequisite: the process lacks CAP_SETUID and the saved setuid still names the owner.
 - Confirmed helpful uses:
+
+## ctf-pwn-2026-11-24-inherited-sig-ign-defeats-post-overflow-raise-sigterm - Inherited SIG_IGN defeats post-overflow raise SIGTERM
+- Date: 2026-11-24
+- Challenge type: Setuid C helper with a post-copy length check that raises SIGTERM
+- Symptom / obstacle: Overflowing the buffer made strlen(buf) exceed the limit, and the program called raise(SIGTERM) before returning, so the overwritten return address was never used.
+- What failed and why: A direct overflow with a return address always produced a string length above the check threshold, so raise terminated the process before the return.
+- What worked: Set SIGTERM to SIG_IGN in the parent process before executing the helper. Ignored signal dispositions are inherited across exec, so raise(SIGTERM) became a no-op, the function returned, and the overwritten return address executed shellcode as the file owner.
+- Evidence / verification status: verified; observed_output: A direct exploit died at the signal before returning; with the parent ignoring SIGTERM, the same payload survived the check and executed shellcode as the file owner, which read the protected credential.
+- Generalizable rule and prerequisites: If a binary calls raise(SIGTERM) after a copy or overflow check, set SIGTERM to SIG_IGN in the parent before exec; ignored dispositions survive exec and neutralize the check. Prerequisite: the check runs after the overflow and the signal is not blocked or reset by the program.
+- Confirmed helpful uses:
