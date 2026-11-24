@@ -39,3 +39,13 @@
 - Evidence / verification status: verified; observed_output: With the self-referential pointer, the copy completed and shellcode ran as the file owner; a second-stage pointer value produced a shell as the real user instead.
 - Generalizable rule and prerequisites: If a copy loop's source pointer is adjacent to the destination buffer, a linear overflow overwrites it byte by byte; set the overwritten pointer back to its original value so partial writes are idempotent, then continue the overflow with the saved return address and payload. Brute-force the original stack pointer if it is not leaked.
 - Confirmed helpful uses:
+
+## ctf-pwn-2026-11-24-path-hijack-of-a-relative-command-in-a-setuid-helper - PATH hijack of a relative command in a setuid helper
+- Date: 2026-11-24
+- Challenge type: Setuid C helper calling system() with a relative command name
+- Symptom / obstacle: The helper built a command with system("touch <pid>") and then slept for a long time. The filename was predictable, but symlink races and waiting for the sleep were impractical.
+- What failed and why: Replacing the generated file with a symlink and waiting for the later cat was too slow; the helper also unlinked non-regular files before invoking the command.
+- What worked: Created a writable directory containing an executable script named touch that read the protected credential, prepended that directory to PATH, and ran the helper. The helper's system() call resolved touch from PATH and executed the script as the setuid file owner, printing the credential immediately. A timeout/kill stopped the subsequent sleep.
+- Evidence / verification status: verified; observed_output: With the writable directory prepended to PATH, the helper executed the injected touch script, which printed the next level credential; without the PATH change the helper created a normal file and slept.
+- Generalizable rule and prerequisites: When a setuid binary calls system() with a command name that is not an absolute path, prepend a writable directory containing a same-named executable to PATH; system() inherits PATH and executes the script as the file owner. Prerequisite: the environment is not sanitized and the helper does not use an absolute command path.
+- Confirmed helpful uses:
