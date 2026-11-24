@@ -29,3 +29,13 @@
 - Evidence / verification status: verified; observed_output: A direct request was denied; adding the Referer value named in the denial returned the protected page and the next credential. The studied writeup uses the same pattern with a User-Agent gate.
 - Generalizable rule and prerequisites: When an access decision depends on a client-controlled header, read the expected value from the error message or source and replay it; a plain request header is not authentication. Prerequisite: the decision is a header check, not a TLS or browser fingerprint.
 - Confirmed helpful uses:
+
+## ctf-web-2026-11-24-php-session-file-newline-injection - PHP session file newline injection
+- Date: 2026-11-24
+- Challenge type: Custom PHP session save handler with newline-delimited records
+- Symptom / obstacle: The application stored a submitted name in a session, and the admin flag was read from the same session; submitting admin as the name only changed the displayed name.
+- What failed and why: Posting an admin parameter did not set the session admin key because the form only accepted the name field and the handler wrote one key-value line per session entry.
+- What worked: Submit a name containing a newline followed by 'admin 1'. The custom handler wrote a name line, then the injected admin line; on the next request with the same session ID, the reader parsed the injected line as a separate session key and the admin check passed.
+- Evidence / verification status: verified; observed_output: After the newline injection, the next request with the same session ID reported an admin session and returned the next credential; the initial request reported a regular user.
+- Generalizable rule and prerequisites: If a custom PHP session handler serializes session data as newline-delimited 'key value' lines, a newline in a user-controlled session value can inject an extra key such as an admin flag; preserve the session ID and reload to make the handler parse the injected line.
+- Confirmed helpful uses:
