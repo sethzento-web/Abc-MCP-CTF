@@ -32,4 +32,4 @@ see AGENTS.md for completion and user-directed stopping conditions.
 Offline artifacts and localhost-only containers. The user has read each
 source's rules on AI assistance and automation. Anything not listed here is
 not cleared; the agent must not use it unattended.
-- <source name or URL> | AI/automation allowed: <yes/no> | checked: <date>
+- ~/ctf-archive/sunshinectf-2025-public | AI/automation allowed: yes | checked: <DATE you read the license> | basis: <LICENSE URL and what it says> | fetch-from: https://github.com/SunshineCTF/SunshineCTF-2025-Public | note: skip any challenge directory that has its own license or terms file
