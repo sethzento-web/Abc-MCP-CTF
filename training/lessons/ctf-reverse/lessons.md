@@ -29,3 +29,13 @@
 - Evidence / verification status: verified; observed_output: Running the checker with the row-major matrix passed all constraints and decrypted the flag; the constraint equations matched exactly.
 - Generalizable rule and prerequisites: When a grid key's row sums form an arithmetic progression, test the canonical row-major consecutive filling, or a simple shifted variant, before brute-force constraint solving; the intended key may be the ordered grid.
 - Confirmed helpful uses:
+
+## ctf-reverse-2026-11-25-sprintf-built-expected-string-uses-varargs-register-order - Sprintf-built expected string uses varargs register order
+- Date: 2026-11-25
+- Challenge type: Stripped PIE x86-64 ELF that builds the expected command at runtime with sprintf from separate .rodata string pieces and compares it with strcmp
+- Symptom / obstacle: The expected input was not a single stored string. Main passed a format string and three separate .rodata pointers to sprintf, so the user-visible pieces gave no reliable ordering by themselves.
+- What failed and why: Concatenating the .rodata pieces in ascending address order produced a candidate that the binary rejected with its failure message; the actual argument order was the reverse of the address order.
+- What worked: Located main from the entry point's __libc_start_main argument, read the sprintf call, and applied the SysV x86-64 call convention: rdi is the destination, rsi the format, then rdx, rcx, and r8 are the first varargs. Reading the three pieces in register order and applying the format reconstructed the accepted command. Replaying the candidate produced the success message.
+- Evidence / verification status: verified; observed_output: The register-order candidate produced Access Granted!, while the .rodata-address-order candidate produced Access Denied! in the same binary.
+- Generalizable rule and prerequisites: When a stripped binary sprintf-builds its expected input from separate .rodata pieces, order the pieces by the varargs registers (rdx, rcx, r8, r9 on SysV x86-64), not by their addresses, and replay the candidate against the checker. Adjacent constants may be stored in reverse order.
+- Confirmed helpful uses:
