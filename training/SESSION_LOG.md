@@ -81,3 +81,13 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Help: none
 - Rules: added 1; merged 0; rejected 0 (XORed marshal payload)
 - Uncertainty: sample not executed; dis failed on Python-version mismatch, constants verified.
+
+## Cycle 9
+- Date: 2026-11-25
+- Exercise: CyberApocalypse-2025-osint-The_Stone_That_Whispers
+- Category: ctf-osint
+- Level: L1
+- Result: solved
+- Help: 3 (full writeup; true name was Lia Fail, not the English epithet)
+- Rules: added 0; merged 0; rejected 1 (no independent verification)
+- Uncertainty: second full-writeup OSINT solve in a row; image-search prerequisite is weak.

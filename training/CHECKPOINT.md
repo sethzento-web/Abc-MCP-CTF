@@ -1,5 +1,5 @@
 # Training checkpoint
 
-Cycle: 8
+Cycle: 9
 Next target: ctf-osint
-Context: malware now 2 lessons; OSINT 1. Next: a quick OSINT name-identification challenge, then re-evaluate the weakest category.
+Context: two full-writeup OSINT solves in a row; next is The Mechanical Bird's Nest. If another full writeup is needed, demote OSINT to L0 and train image search before more challenges.
