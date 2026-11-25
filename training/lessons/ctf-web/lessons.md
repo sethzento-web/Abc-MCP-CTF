@@ -59,3 +59,13 @@
 - Evidence / verification status: verified; executed_payload: A custom ZIP with a MODULE ini and a PHP shell returned the module-install redirect, and the uploaded PHP then ran id as the web service account.
 - Generalizable rule and prerequisites: OpenSTAManager 2.9.x: with an admin session, upload a custom update ZIP whose folder holds a MODULE ini plus a PHP file; the updater copies the folder to modules/<directory> before validating the database, giving code execution as the web user. Prerequisites: update uploads enabled and module installation allowed.
 - Confirmed helpful uses:
+
+## ctf-web-2026-11-25-olivetin-password-argument-shell-injection-through-the-conne - OliveTin password argument shell injection through the Connect JSON API
+- Date: 2026-11-25
+- Challenge type: Root-run localhost automation service with guest action execution
+- Symptom / obstacle: A root-run automation service listened on loopback and its web UI let guests run predefined actions; the interesting action interpolated a password-type argument into a quoted shell command. Direct REST-style API paths returned 404, and connections from the web service account timed out while another local identity could connect.
+- What failed and why: Guessing REST routes such as /api/actions returned 404 because the UI uses a generated Connect/gRPC-web client, and the loopback connection failed for one uid because of a per-uid firewall rule.
+- What worked: Inspect the UI bundle and binary strings to learn the Connect service path. The single frontend rewrites any /api/<anything>/<Method> URL to /olivetin.api.v1.OliveTinApiService/<Method>. POST a JSON body with Content-Type application/json to StartActionAndWait containing the action id and arguments. A password-typed argument is not type-checked, so a value with a single quote, semicolon and comment escapes the surrounding quotes in the sh -c command and runs commands as the service user.
+- Evidence / verification status: verified; executed_payload: The action returned a log entry and its injected command ran id as uid 0, creating root-owned proof files.
+- Generalizable rule and prerequisites: For OliveTin 3000.x, the single frontend maps /api/<x>/<Method> onto its Connect service; POST JSON to StartActionAndWait with actionId and arguments, and treat password-type arguments as unvalidated shell injection because they are interpolated into sh -c. Prerequisites: the action interpolates that argument into a shell string, guests or a session may exec, and a local identity the firewall permits must make the request.
+- Confirmed helpful uses:
