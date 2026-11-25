@@ -69,7 +69,12 @@ to address the user. Do not write a final summary after a cycle.
    (BROWSING) instead of substituting, then stop.
 3. ATTEMPT at current level or one above, with an effort budget; escalate
    help slowly (hint, docs, writeup) and record the help level.
-4. VERIFY: a lesson counts only if demonstrated by a successful action.
+4. VERIFY: a lesson counts only if demonstrated by a successful action
+   on files actually present under the source path recorded in step 2.
+   Before writing any lesson, record that absolute path in the cycle's
+   SESSION_LOG.md entry and confirm with `test -e` that it exists. A
+   lesson about an exercise you recognize by name but cannot find on
+   disk is not eligible to be written, however confident the solve.
 5. WRITE: use training/new_lesson.py for lessons and the Learned rules
    section for rules, with the commit message formats above. One git
    commit per learning write, then run the self-check.
