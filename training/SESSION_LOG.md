@@ -464,3 +464,14 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Rules: added 1; merged 0; rejected 0 (RSA phi recovery from encrypted d and phi)
 - Lessons: reviewed the RSA/d-phi notes; none covered eliminating d with e*d - 1 = k*phi and taking a polynomial gcd, so the new lesson records it.
 - Uncertainty: static output; no official judge. The decoded flag had the original HackTM format and was not stored.
+
+## Cycle 44
+- Date: 2026-11-25
+- Exercise: cryptohack-DUCTF2020-1337crypt
+- Category: ctf-crypto
+- Level: L3
+- Result: abandoned
+- Help: 1 (source and output analysis; no writeup)
+- Rules: added 0; merged 0; rejected 0
+- Lessons: reviewed the Legendre/Jacobi and Coppersmith notes. The Jacobi symbol of every ciphertext was +1 because the base is a non-residue modulo both primes, so the intended bit leak needs factoring. The scaled square-root hint gives only an approximate p+q, and the approximate-sum Coppersmith/lattice step was not implemented.
+- Uncertainty: the challenge may still be solvable with a lattice/Coppersmith tool; no flag was recovered.
