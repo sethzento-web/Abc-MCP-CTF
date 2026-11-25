@@ -243,3 +243,14 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Discovery: appended two neutral candidate-source [PROPOSAL] lines (RPISEC/MBE and CyLabAcademy/picoCTF) after reading their README and LICENSE pages; no candidate was downloaded, installed, or executed.
 - Uncertainty: the new sources and the pending SunshineCTF LICENSE clarification require user approval; no exercise was attempted and no technical finding was produced.
 - Stop reason: no cleared source has a usable unused exercise; discovery proposals are pending, and the discovery cycle ends here per protocol.
+
+## Cycle 24
+- Date: 2026-11-25
+- Exercise: SunshineCTF-2025-misc-BigMak
+- Category: ctf-misc (lowest verified-lesson count at 1, now eligible after the approved SunshineCTF license clarification)
+- Level: L1
+- Result: solved
+- Help: none
+- Rules: added 1; merged 0; rejected 0 (keyboard-layout inverse mapping)
+- Lessons: reviewed the existing keyboard-shift note; this challenge was a full layout substitution, so the new lesson records the inverse-map method.
+- Uncertainty: local text decode; no official judge. The decoded prefix and readable body confirmed the layout mapping.
