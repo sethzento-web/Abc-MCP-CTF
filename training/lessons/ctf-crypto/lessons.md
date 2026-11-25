@@ -129,3 +129,13 @@
 - Evidence / verification status: verified; observed_output: The 479 Legendre symbols decoded to a readable flag-format string; the flag value was not stored.
 - Generalizable rule and prerequisites: If c = x to the power (odd + b) times r to an even power modulo n and x is a non-residue modulo a factor p, the Legendre symbol of c modulo p equals the parity of that exponent. Factor n, then use the symbol as a one-bit oracle.
 - Confirmed helpful uses:
+
+## ctf-crypto-2026-11-25-cfb-with-zero-plaintext-exposes-the-ofb-keystream - CFB with zero plaintext exposes the OFB keystream
+- Date: 2026-11-25
+- Challenge type: AES mode-picker service with a fixed key and IV, one query per mode, and a choice between chosen data and the flag
+- Symptom / obstacle: Five cipher modes shared one key and IV but each mode could be used only once. The flag was 80 bytes and no key material was revealed.
+- What failed and why: Choosing CBC or CTR for the flag without a matching oracle did not reveal the keystream. Reusing a mode was blocked, and ECB or CFB with arbitrary plaintext did not directly align with OFB.
+- What worked: Sent an 80-byte all-zero plaintext in CFB mode. Because CFB feeds the previous ciphertext block into AES and XORs the plaintext, zero plaintext makes each ciphertext block equal the AES chain applied to the IV, exactly the OFB keystream. Then encrypted the flag in OFB mode with the same key and IV and XORed the two ciphertexts to recover the flag.
+- Evidence / verification status: verified; observed_output: The CFB-zero ciphertext XORed with the OFB flag ciphertext produced the exact 80-byte local marker; the flag value was not stored.
+- Generalizable rule and prerequisites: When a service reuses a key and IV across AES modes, CFB encryption of all-zero plaintext produces the same AES chain as OFB. Use it as a keystream oracle for an OFB-encrypted secret.
+- Confirmed helpful uses:
