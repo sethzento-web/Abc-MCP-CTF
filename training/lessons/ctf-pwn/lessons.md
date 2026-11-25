@@ -69,3 +69,13 @@
 - Evidence / verification status: verified; observed_output: The 321n then imda suffix produced the execution message and the local marker after the sleep loop; the source-order suffix produced the invalid-permissions message.
 - Generalizable rule and prerequisites: In a movfuscated binary, adjacent authentication constants may be stored in reversed or byte-swapped order relative to the C source. Search the image for the constant byte sequences and test the arrangements at the overflow offset before assuming the source's little-endian declaration order.
 - Confirmed helpful uses:
+
+## ctf-pwn-2026-11-25-cve-2023-0386-overlayfs-fuse-copy-up-yields-suid-root - CVE-2023-0386 OverlayFS FUSE copy-up yields SUID root
+- Date: 2026-11-25
+- Challenge type: Linux kernel local privilege escalation via OverlayFS copy-up
+- Symptom / obstacle: The host ran a pre-fix mainline 5.15 kernel, the account had no sudo rights, and SUID and capability enumeration found no intended escalation path.
+- What failed and why: sudo required a password and the account was not in sudoers; the public PoC FUSE helper also failed when its mount parent did not exist.
+- What worked: With unprivileged user namespaces and FUSE available, pre-create the FUSE mount parent, run the FUSE helper serving a SUID root payload as the overlay lower layer in the background, then run the overlay trigger. Copy-up places the file in the upper layer owned by root, and executing it gives euid 0. Replace the interactive shell payload with a non-interactive one that copies /root contents and creates a SUID bash for remote sessions.
+- Evidence / verification status: verified; executed_payload: The copied-up payload ran with euid 0, wrote the root flag to a readable path, and created a SUID bash that confirmed euid=0(root).
+- Generalizable rule and prerequisites: On kernels before the CVE-2023-0386 fix with unprivileged user namespaces enabled, use the OverlayFS FUSE copy-up exploit: pre-create the FUSE mount parent, serve a SUID root payload through FUSE as the lower layer, trigger copy-up as an unprivileged user, and execute the copied-up file. Prerequisites: FUSE, overlayfs in user namespaces, and a build toolchain; use a non-interactive payload over remote exec.
+- Confirmed helpful uses:
