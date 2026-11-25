@@ -9,3 +9,6 @@
 - Evidence / verification status: verified; executed_payload: the restricted first line read the local flag from a second unrestricted line, while the same lambda without the assignment raised name 'exec' is not defined
 - Generalizable rule and prerequisites: When a pyjail replaces __builtins__, assign the real builtins module to __builtins__ and create a lambda after that assignment; Python 3.10+ functions capture globals __builtins__ at creation, so exec(input()) can pivot to an unrestricted second line.
 - Confirmed helpful uses:
+
+[CYCLE] 2026-11-25 | ctf-misc-pyjail-lambda-variation | ctf-misc | L1 | solved | help 0 | rules +0/merge0/reject1 | uncertainty: variation confirmed the existing lambda-capture rule, no new lesson.
+[STOP] 2026-11-25 | strict no-new-file rule leaves the lowest-count categories without an exercisable existing target; variation-only cycles cannot add verified lessons. Contradiction requires user guidance.
