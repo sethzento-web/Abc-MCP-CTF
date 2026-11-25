@@ -486,3 +486,14 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Rules: added 2; merged 0; rejected 0 (scaled sqrt-hint Coppersmith; Legendre parity bit leak)
 - Lessons: reviewed the Coppersmith and Legendre notes; the new lessons record the approximate-factor lattice and the square-mask parity oracle.
 - Uncertainty: static output; no official judge. The Coppersmith parameters were X=2^620, m=16, t=8; the flag value was not stored.
+
+## Cycle 46
+- Date: 2026-11-25
+- Exercise: cryptohack-hkcert2021-freedom
+- Category: ctf-crypto
+- Level: L2
+- Result: solved
+- Help: none (release source; no writeup)
+- Rules: added 1; merged 0; rejected 0 (CFB-zero equals OFB keystream)
+- Lessons: reviewed the AES mode notes; none covered cross-mode CFB/OFB keystream equivalence, so the new lesson records it.
+- Uncertainty: local server with a local 80-byte marker; no remote judge. The flag value was not stored.

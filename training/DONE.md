@@ -36,3 +36,4 @@ cryptohack-TETCTF2021-unimplemented
 cryptohack-firebird2022-lack-of-entropy
 cryptohack-HackTMCTF2023-d-phi-enc
 cryptohack-DUCTF2020-1337crypt
+cryptohack-hkcert2021-freedom
