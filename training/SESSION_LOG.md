@@ -105,3 +105,14 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 ## Stop
 - Date: 2026-11-25
 - Reason: deterministic target selection still points to ctf-osint, but the last three OSINT cycles required hint/full-writeup help and the available toolchain cannot upload a local image to a reverse-image engine. Continuing would force another writeup cycle, while switching categories would violate the target-selection rule. This is an unresolved training-protocol/tooling contradiction requiring user guidance.
+
+## Cycle 12
+- Date: 2026-11-25
+- Exercise: none; stopped before source selection
+- Category: ctf-misc (diagnostic selection only; lowest eligible verified-lesson count at 1)
+- Level: N/A
+- Result: stopped
+- Help: none
+- Rules: added 0; merged 0; rejected 0
+- Uncertainty: no exercise was attempted and no technical finding was produced.
+- Stop reason: training/ENGAGEMENT.md contains no pre-cleared source marked allowed: yes, and this cycle was restricted to existing repo files; evals and other repo fixtures are explicitly prohibited as exercises. No cleared unused exercise could be sourced.
