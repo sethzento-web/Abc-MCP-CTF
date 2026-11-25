@@ -59,3 +59,13 @@
 - Evidence / verification status: verified; observed_output: The overwritten strcmp executed the supplied cat command and printed the local marker; the same input without the GOT overwrite did not execute it.
 - Generalizable rule and prerequisites: When a failed realloc assigns NULL to a global array pointer and the fill loop writes ptr[i] fields at i*stride, the loop becomes an absolute write: set the pre-failure count to target/stride so the first post-failure write lands on the target, and corrupt the count to exit. Fields parsed as floats can act as raw 32-bit stores when decimal inputs are chosen so the post-conversion bits equal the target.
 - Confirmed helpful uses:
+
+## ctf-pwn-2026-11-25-movfuscated-auth-constants-use-a-different-byte-order - Movfuscated auth constants use a different byte order
+- Date: 2026-11-25
+- Challenge type: Movfuscated 32-bit binary with a 40-byte read into a 32-byte buffer and an authentication check on two adjacent constants
+- Symptom / obstacle: The C source declared two little-endian constants in one order, but the movfuscated binary's VM stack expected the two constants in reversed order and one of them byte-swapped. The source-order suffix failed authentication.
+- What failed and why: Sending the source-order suffix imda then n123 failed. Trying the reversed constant order with the source byte orders also failed; the binary reported invalid permissions and never reached the command execution.
+- What worked: Searched the movfuscated image for the constant byte sequences, found imda and 321n, and sent a 32-byte command followed by 321n then imda. The binary printed the execution message, slept through its dots, and ran the command, which printed the local marker.
+- Evidence / verification status: verified; observed_output: The 321n then imda suffix produced the execution message and the local marker after the sleep loop; the source-order suffix produced the invalid-permissions message.
+- Generalizable rule and prerequisites: In a movfuscated binary, adjacent authentication constants may be stored in reversed or byte-swapped order relative to the C source. Search the image for the constant byte sequences and test the arrangements at the overflow offset before assuming the source's little-endian declaration order.
+- Confirmed helpful uses:
