@@ -9,3 +9,13 @@
 - Evidence / verification status: verified; executed_payload: the reconstructed key passed check_key and the original script decrypted and executed the full version
 - Generalizable rule and prerequisites: For Python keygens, extract the static key parts and the exact hash-digest index order from check_key; compute the digest of the supplied username and select characters in that order. Replay the key against the original script because importing it may execute the interactive UI.
 - Confirmed helpful uses:
+
+## ctf-reverse-2026-11-25-overlapping-immediate-stores-when-reconstructing-stack-strin - Overlapping immediate stores when reconstructing stack strings
+- Date: 2026-11-25
+- Challenge type: PIE ELF with an embedded expected string built from 64-bit immediate stores
+- Symptom / obstacle: The expected input was not visible as one string. The compiler built it in stack slots with overlapping mov offsets, then subtracted one from each byte before strcmp.
+- What failed and why: Concatenating the immediates in source order produced a candidate containing s1mp13 instead of s1mpl3, because the third eight-byte store overlapped the last four bytes of the second store. The binary rejected it.
+- What worked: Read each store offset from the disassembly, mapped every immediate to its exact stack bytes, and dropped the bytes overwritten by the later store. After applying the subtract-one loop, the corrected string passed strcmp and the binary printed its success message.
+- Evidence / verification status: verified; observed_output: The corrected string produced the success message from the binary; the naive concatenation produced the failure message.
+- Generalizable rule and prerequisites: When reconstructing an embedded stack string from multiple immediate stores, map each store to its exact stack offset and check for overlaps; a later store can overwrite part of an earlier one, so naive concatenation may be wrong. Replay the candidate against the checker after accounting for any post-processing loop.
+- Confirmed helpful uses:
