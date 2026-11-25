@@ -39,3 +39,13 @@
 - Evidence / verification status: verified; observed_output: Repeated A and B plaintexts produced ciphertexts with a fixed short period and a one-letter shift; subtracting the recovered keystream decrypted the target to readable English.
 - Generalizable rule and prerequisites: If a stream-cipher oracle is deterministic, encrypt a long repeated plaintext and find the ciphertext period; the repeating pattern reveals the keystream, and a second plaintext distinguishes additive from XOR encryption.
 - Confirmed helpful uses:
+
+## ctf-crypto-2026-11-25-cbc-iv-delta-enumeration-for-an-unknown-first-block - CBC IV delta enumeration for an unknown first block
+- Date: 2026-11-25
+- Challenge type: AES-CBC token whose first plaintext block contains a device identifier and whose IV is attacker-controlled, with no MAC
+- Symptom / obstacle: The restricted branch required a specific first-block identifier, but the captured token belonged to an unknown member of a small set of valid identifiers; the usual IV bit-flip formula needs the original plaintext value.
+- What failed and why: Assuming one source identifier and applying a single delta only works when the assumption is correct; wrong assumptions produced unknown-identifier or original-identifier responses. Running the bundled client-facing relay copy as a local server also failed on binary input because it reads stdin as text; the server source reads the binary buffer.
+- What worked: For each candidate source identifier, computed delta = candidate XOR target, XORed the delta into the first four IV bytes, left the ciphertext unchanged, and submitted the forged token to a local server with a generated key and marker. Exactly the true source candidate reached the restricted branch.
+- Evidence / verification status: verified; observed_output: The true candidate produced the restricted-branch message and the local marker; the other three candidates produced unknown-identifier or original-identifier output.
+- Generalizable rule and prerequisites: For an unauthenticated CBC token whose block-0 plaintext must become a target value but whose original value is unknown, enumerate the small known candidate set: XOR the IV with candidate XOR target and test each token; only the true original produces the target. Keep the ciphertext and later plaintext blocks unchanged. This requires no MAC and a block-0 target.
+- Confirmed helpful uses:
