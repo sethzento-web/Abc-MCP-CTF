@@ -408,3 +408,15 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Rules: added 0; merged 0; rejected 0
 - Lessons: re-tested base64 encoding/concatenation and the length check; no new lesson was written.
 - Uncertainty: local binary; no official judge. The decoded input passed the binary's success branch.
+
+## Cycle 39
+- Date: 2026-11-25
+- Exercise: none; DISCOVERY cycle before source selection
+- Category: not selected (the remaining SunshineCTF local exercises are documented re-tests: webhook DNS rebinding and Lunar_Auth hardcoded credentials; the rest are external links or HeapX, which is blocked by the missing libc)
+- Level: N/A
+- Result: stopped
+- Help: none
+- Rules: added 0; merged 0; rejected 0
+- Discovery: reviewed the four pending source proposals and their repository sizes/licenses; no download or execution. Google CTF is about 740 MB, cryptohack about 21 MB, picoCTF about 9.5 MB, and RPISEC/MBE about 355 KB.
+- Uncertainty: no exercise was attempted; new source approval is pending. Google CTF exceeds the 200 MB single-fetch limit unless a partial checkout is approved.
+- Stop reason: no cleared source has an eligible novel unused exercise; pending source approvals are required to continue.
