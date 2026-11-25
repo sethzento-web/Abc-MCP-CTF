@@ -533,3 +533,15 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Lessons: reviewed the pwn lessons and rules; none covered passing arguments to a prologue-skipped win via the caller's leave;ret and a fake frame, so one lesson was added.
 - Substitution: ctf-pwn selected because the lower-count categories had no allowed offline exercise (forensics dumps and accounts unavailable, ai-ml and malware had no cleared exercise).
 - Uncertainty: compiled the provided source locally with gcc -fno-stack-protector -no-pie, not the remote binary; local shell proof, no remote judge; the challenge flag file was not read or stored.
+
+## Cycle 50
+- Date: 2026-11-25
+- Exercise: SunshineCTF-2025-pwn-Jupiter
+- Category: ctf-pwn
+- Level: L2
+- Result: solved
+- Help: none (source provided; no writeup read)
+- Rules: added 1; merged 0; rejected 0 (positional %hn half-writes to a global through an overlapping stack buffer)
+- Lessons: reviewed the pwn lessons and rules; none covered format-string writes through a buffer that overlaps the variadic stack slots, so one lesson was added.
+- Substitution: ctf-pwn retained because the lower-count categories still lack allowed offline exercises.
+- Uncertainty: locally compiled binary, not the remote build; local proof file, no remote judge; the challenge flag file was not read or stored.
