@@ -342,3 +342,14 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Rules: added 1; merged 0; rejected 0 (custom RC4-like protocol key schedule)
 - Lessons: reviewed the crypto stream-cipher and reverse-engineering notes; none covered this custom key expansion and table-driven RC4 variant, so the new lesson records it.
 - Uncertainty: local binary and pcap; no official judge. The decrypted chat contained the flag; captured credentials were not stored.
+
+## Cycle 33
+- Date: 2026-11-25
+- Exercise: SunshineCTF-2025-crypto-Plutonian
+- Category: ctf-crypto (count 6; the lower-count forensics and web categories had no usable local novel exercise, and this challenge was unlocked by the approved license clarification)
+- Level: L2
+- Result: solved
+- Help: 1 (the README described the counter shift; the collection and decryption were implemented independently)
+- Rules: added 1; merged 0; rejected 0 (CTR counter-shift keystream windows)
+- Lessons: reviewed the AES-GCM/CTR reuse notes; they covered static nonce reuse, not the incrementing-counter sliding-window variant, so the new lesson records it.
+- Uncertainty: local server with a generated key and a local message; no remote flag. Eighteen ciphertexts covered all 94 bytes.

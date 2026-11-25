@@ -25,3 +25,4 @@ SunshineCTF-2025-reverse-ExceLLM
 SunshineCTF-2025-web-WebForge
 SunshineCTF-2025-forensics-Pretty-Delicious-Food
 SunshineCTF-2025-reverse-PlutoChat
+SunshineCTF-2025-crypto-Plutonian
