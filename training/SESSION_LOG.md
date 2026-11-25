@@ -298,3 +298,14 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Rules: added 1; merged 0; rejected 0 (OLE package Ole10Native stream)
 - Lessons: reviewed the DOCX-as-ZIP and embedded-file notes; neither covered OLE package streams, so the new lesson records the Ole10Native path.
 - Uncertainty: local extraction; no official judge. Base64 decoding plus ROT13 produced a flag-format string.
+
+## Cycle 29
+- Date: 2026-11-25
+- Exercise: SunshineCTF-2025-reverse-ExceLLM
+- Category: ctf-reverse (count 5, tied with ctf-forensics at 5; selected reverse for diversity and the local xlsx artifact)
+- Level: L2
+- Result: solved
+- Help: none (the xlsx formulas and weights were parsed directly; generate.py and writeup were not read)
+- Rules: added 1; merged 0; rejected 0 (per-character Excel model enumeration)
+- Lessons: reviewed the ctf-reverse and ctf-ai-ml lessons; none covered spreadsheet neural-network reversal, so the new lesson records it.
+- Uncertainty: local xlsx evaluation; no official judge. High-byte false positives were filtered to printable ASCII, and all 27 positions passed.
