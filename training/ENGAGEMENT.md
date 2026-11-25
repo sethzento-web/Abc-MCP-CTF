@@ -27,3 +27,9 @@ the user's session.
 ## Completion
 Multi-flag targets finish at the final objective, not an intermediate flag;
 see AGENTS.md for completion and user-directed stopping conditions.
+
+## Pre-cleared sources (autonomous training)
+Offline artifacts and localhost-only containers. The user has read each
+source's rules on AI assistance and automation. Anything not listed here is
+not cleared; the agent must not use it unattended.
+- <source name or URL> | AI/automation allowed: <yes/no> | checked: <date>
