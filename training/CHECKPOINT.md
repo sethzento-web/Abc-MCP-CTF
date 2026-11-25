@@ -1,5 +1,5 @@
 # Training checkpoint
 
-Cycle: 2
+Cycle: 3
 Next target: ctf-osint
-Context: malware now has 1 verified lesson; OSINT has 0. Moving to OSINT at L1/L2; do not repeat malware more than 3 cycles.
+Context: Echoes in Stone solved by Commons candidate comparison; OSINT still has 0 verified lessons. Next: Ancient Citadel seven-image comparison at L2/L3.

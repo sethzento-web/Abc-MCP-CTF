@@ -21,3 +21,13 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Help: none
 - Rules: added 1; merged 0; rejected 0 (base64 + single-byte XOR config)
 - Uncertainty: static analysis only; sample was not executed.
+
+## Cycle 3
+- Date: 2026-11-25
+- Exercise: CyberApocalypse-2025-osint-Echoes_in_Stone
+- Category: ctf-osint
+- Level: L1
+- Result: solved
+- Help: 1 (self-derived visual identification; one targeted web confirmation)
+- Rules: added 0; merged 0; rejected 1 (reverse-image/Commons comparison is already covered)
+- Uncertainty: no official judge; flag confirmed by a public search snippet.
