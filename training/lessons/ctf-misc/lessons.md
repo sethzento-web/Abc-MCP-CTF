@@ -43,3 +43,13 @@
 - Evidence / verification status: verified; observed_output: The 8-bit presence/absence mapping produced a flag-format string with readable words, while the 7-bit-per-line gap mapping produced digits and punctuation.
 - Generalizable rule and prerequisites: When zero-width characters follow visible glyphs, treat each visible glyph as one bit and encode 1 by the presence of the following zero-width character (0 by absence). Group eight bits per byte across line breaks, not seven bits per line or per inter-glyph gap.
 - Confirmed helpful uses:
+
+## ctf-misc-2026-11-25-probe-signs-of-a-hidden-logistic-model-with-coordinate-pairs - Probe signs of a hidden logistic model with coordinate pairs
+- Date: 2026-11-25
+- Challenge type: Interactive scripting challenge with ten hidden weights, a sigmoid score, one hundred samples per generation, and a 0.95 average threshold
+- Symptom / obstacle: The weights were randomized per connection and hidden. Each generation returned only per-sample sigmoid scores, and the limit was one hundred generations.
+- What failed and why: Submitting all-ones, all-zeros, or random populations stayed below the threshold. Fitting the full weight vector from arbitrary samples was unnecessary and slower.
+- What worked: Used one generation of one hundred samples: for each coordinate, submitted a pair with that coordinate at zero and at one while the others stayed at 0.5, plus baseline fillers. The sigmoid is monotonic, so the score difference revealed the sign of each hidden weight. Submitted one hundred copies of the sign vector with one for positive weights and zero for negative weights; the average exceeded the threshold and the server returned the flag.
+- Evidence / verification status: verified; observed_output: The first generation's paired scores ordered every coordinate's zero and one probes, the second-generation average exceeded the threshold, and the success response contained the flag; the flag value was not stored.
+- Generalizable rule and prerequisites: For a hidden linear score behind a monotonic sigmoid, probe each coordinate at zero and one with the others fixed; the pairwise score order reveals the weight sign. The optimal corner is one for positive weights and zero for negative weights.
+- Confirmed helpful uses:
