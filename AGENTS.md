@@ -52,9 +52,13 @@ to address the user. Do not write a final summary after a cycle.
   only after the user changes its tag to [APPROVED].
 
 ### Cycle
-1. DIAGNOSE: pick the category with the fewest verified lessons (ties:
-   lowest level). Do not repeat a category more than 3 cycles in a row.
-   Log any substitution and its reason.
+1. DIAGNOSE: pick the eligible category with the fewest verified lessons
+   (ties: lowest level). Do not repeat a category more than 3 cycles in a
+   row. A category goes on cooldown after 3 consecutive cycles that needed
+   hint-level or full-writeup help, or after a tooling block: skip it for
+   the next 5 cycles. ctf-osint is supervised-only (it needs live web and
+   reverse-image tools) and is never selected autonomously. Log any
+   substitution and its reason.
 2. SOURCE: offline exercises only, meaning downloaded challenge artifacts or
    containers bound to 127.0.0.1, from sources listed under "Pre-cleared
    sources" in training/ENGAGEMENT.md. Never touch a live or remote target
