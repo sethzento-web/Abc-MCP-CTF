@@ -497,3 +497,15 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Rules: added 1; merged 0; rejected 0 (CFB-zero equals OFB keystream)
 - Lessons: reviewed the AES mode notes; none covered cross-mode CFB/OFB keystream equivalence, so the new lesson records it.
 - Uncertainty: local server with a local 80-byte marker; no remote judge. The flag value was not stored.
+
+## Cycle 47
+- Date: 2026-11-25
+- Exercise: google-ctf-2025-js-safe-6
+- Category: ctf-web
+- Level: L3
+- Result: solved
+- Help: writeup (CTFtime 40335) after independent static analysis and Node/CDP attempts; re-solved with an independent no-log leak variant
+- Rules: added 1; merged 0; rejected 0 (DevTools conditional-breakpoint source injection)
+- Lessons: reviewed the ctf-web lessons and learned rules; none covered DevTools breakpoint-condition source injection or U+FFA0/ASI assignment targeting, so two lessons were added.
+- Substitution: ctf-web was chosen by explicit user priority to improve web coverage rather than the fewest-lessons rule; Google CTF was approved and sparse-checked out for this cycle.
+- Uncertainty: headless Chromium 142 with a source-patched page; no remote judge. The 49-character leak matched the challenge metadata flag by SHA-256 and window.success was true; the flag value was not stored.
