@@ -49,3 +49,13 @@
 - Evidence / verification status: verified; observed_output: The forged fetch request returned the local marker read from the flag file; direct template payloads returned the blocklist or parser error instead.
 - Generalizable rule and prerequisites: When an SSTI filter checks only one request parameter, keep dots and underscores out of the template and smuggle forbidden attribute names or commands in other parameters. Access them with request bracket notation and attr filters, using set statements to sequence the calls.
 - Confirmed helpful uses:
+
+## ctf-web-2026-11-25-openstamanager-custom-update-zip-installs-php-into-webroot - OpenSTAManager custom update ZIP installs PHP into webroot
+- Date: 2026-11-25
+- Challenge type: Admin-authenticated PHP application module installer abused for code execution
+- Symptom / obstacle: The management application exposed no direct upload-to-webroot path, but its updates module accepted a custom ZIP from an administrator session.
+- What failed and why: Looking for an executable upload in the ordinary modules did not yield one; the install and import features stored data without dropping executable files in the webroot.
+- What worked: In the updates module, upload a ZIP containing a folder with a MODULE ini and a PHP file. The handler extracts to the application tmp directory, copies each directory containing a MODULE ini into modules/<directory> before any database validation, and only then registers the module, so the PHP file becomes web-accessible even if registration fails.
+- Evidence / verification status: verified; executed_payload: A custom ZIP with a MODULE ini and a PHP shell returned the module-install redirect, and the uploaded PHP then ran id as the web service account.
+- Generalizable rule and prerequisites: OpenSTAManager 2.9.x: with an admin session, upload a custom update ZIP whose folder holds a MODULE ini plus a PHP file; the updater copies the folder to modules/<directory> before validating the database, giving code execution as the web user. Prerequisites: update uploads enabled and module installation allowed.
+- Confirmed helpful uses:
