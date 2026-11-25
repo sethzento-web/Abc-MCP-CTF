@@ -186,3 +186,14 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Rules: added 1; merged 0; rejected 0 (CBC IV delta enumeration)
 - Lessons: applied ctf-crypto-2026-11-24-deterministic-stream-cipher-keystream-period-recovery as a contrasting mode; the new lesson records the unknown-source IV enumeration variant.
 - Uncertainty: local deployment with a generated key and marker; no remote submission or official judge. The attachment relay copy differs from the server source in stdin handling, so local reproduction used the server source.
+
+## Cycle 19
+- Date: 2026-11-25
+- Exercise: SunshineCTF-2025-reverse-NumbersGame
+- Category: ctf-reverse (lowest verified-lesson count with an accessible cleared exercise; the only other local ctf-reverse artifact, Warp, distributes its binary through a non-approved external link)
+- Level: L1
+- Result: solved
+- Help: none
+- Rules: added 1; merged 0; rejected 0 (packed PRNG outputs and destination-width truncation)
+- Lessons: applied ctf-crypto's documented ctypes srand/rand synchronization; the new lesson records the packed-value width pitfall.
+- Uncertainty: local compile with a local marker; no remote judge. The solve raced time(NULL) successfully on the first attempt.
