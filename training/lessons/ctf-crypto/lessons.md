@@ -79,3 +79,13 @@
 - Evidence / verification status: verified; observed_output: The public-key shared key divided the ciphertext to a flag-format string with readable words; no private key was recovered.
 - Generalizable rule and prerequisites: For a custom key exchange, write the shared secret algebraically in terms of the published values. If private keys appear only modulo p, substitute the public residue and check whether the secret reduces to a product of public values; then decrypt directly.
 - Confirmed helpful uses:
+
+## ctf-crypto-2026-11-25-decrypt-complex-rsa-with-the-unit-group-order - Decrypt complex RSA with the unit-group order
+- Date: 2026-11-25
+- Challenge type: Complex-number RSA over a modulus n equal to p squared times q squared, with a provided private key and an unimplemented decryption routine
+- Symptom / obstacle: The public modulus was a perfect square, the ciphertext was two large integers representing real and imaginary parts, and the source's decrypt function raised unimplemented. Encryption used complex multiplication modulo n.
+- What failed and why: Treating it as ordinary RSA with phi equal to (p-1)(q-1) or trying to factor n was wrong. The ring of Gaussian integers has a different unit-group order, and n already factors as p squared times q squared.
+- What worked: Computed the unit-group order for Z[i] modulo p squared and modulo q squared, multiplied them for the CRT product, inverted the exponent 65537 modulo that order, and applied the complex power map to the ciphertext. The recovered real and imaginary halves formed the padded plaintext; splitting at the zero separator produced the flag.
+- Evidence / verification status: verified; observed_output: The complex decryption produced a flag-format string with readable words; no private key recovery or factoring was needed beyond the provided p and q.
+- Generalizable rule and prerequisites: For RSA over Gaussian integers modulo n, compute the unit-group order of Z[i] modulo each prime power p^k: p^(2(k-1)) times (p^2-1) when p is 3 mod 4, or p^(2(k-1)) times (p-1)^2 when p is 1 mod 4. Multiply across factors, invert e modulo that order, and apply the complex power map.
+- Confirmed helpful uses:
