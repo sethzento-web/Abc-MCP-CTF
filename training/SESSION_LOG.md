@@ -453,3 +453,14 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Rules: added 1; merged 0; rejected 0 (binary-search factor with a monotonic digit transform)
 - Lessons: reviewed the RSA factoring notes; none covered a factor defined by a digit transformation of the other, so the new lesson records it.
 - Uncertainty: static output; no official judge. The decoded flag had the original Firebird format and was not stored.
+
+## Cycle 43
+- Date: 2026-11-25
+- Exercise: cryptohack-HackTMCTF2023-d-phi-enc
+- Category: ctf-crypto (count 10; cryptohack is crypto-only)
+- Level: L3
+- Result: solved
+- Help: none (release source and output; no writeup)
+- Rules: added 1; merged 0; rejected 0 (RSA phi recovery from encrypted d and phi)
+- Lessons: reviewed the RSA/d-phi notes; none covered eliminating d with e*d - 1 = k*phi and taking a polynomial gcd, so the new lesson records it.
+- Uncertainty: static output; no official judge. The decoded flag had the original HackTM format and was not stored.
