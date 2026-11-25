@@ -59,3 +59,13 @@
 - Evidence / verification status: verified; observed_output: The forged cookie parsed to the target count above the threshold and the response contained the local marker; a cookie without the separate padding block was rejected.
 - Generalizable rule and prerequisites: For an ECB-encrypted JSON cookie, align the target final-field value in a chosen name block, extract that ciphertext block, include the closing brace and trailing spaces in the same block, and append a separate full PKCS#7 padding block. Unpadding runs before JSON parsing, so the trailing spaces are safe.
 - Confirmed helpful uses:
+
+## ctf-crypto-2026-11-25-ctr-counter-increment-shifts-keystream-for-sliding-known-pla - CTR counter increment shifts keystream for sliding known plaintext
+- Date: 2026-11-25
+- Challenge type: AES-CTR service that encrypts the same message with a fixed nonce and an incrementing counter, sending one ciphertext per interval
+- Symptom / obstacle: Each ciphertext used the same plaintext but a different counter, so XORing two ciphertexts directly did not cancel a static keystream. Only the first 21 bytes of the message were known.
+- What failed and why: XORing two ciphertexts directly, or assuming the same keystream for every message, produced garbage. A single ciphertext left the later plaintext offsets unknown.
+- What worked: Collected successive ciphertexts. For message i, recovered the keystream window starting at offset 16i by XORing the known prefix with the first 21 ciphertext bytes. The overlapping windows covered the whole message; decrypting message zero byte by byte with the combined keystream map recovered the full plaintext.
+- Evidence / verification status: verified; observed_output: Eighteen collected ciphertexts covered all 94 bytes of the message, and the decrypted output matched the known plaintext and contained the local marker.
+- Generalizable rule and prerequisites: When a CTR service reuses a nonce but increments the counter per message, the keystream shifts by one block per message. Use a known prefix at the start of each ciphertext to recover successive keystream windows, then decrypt an earlier message with the overlapping map.
+- Confirmed helpful uses:
