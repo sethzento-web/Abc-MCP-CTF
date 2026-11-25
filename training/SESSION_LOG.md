@@ -140,3 +140,16 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Lessons: reviewed ctf-misc-2026-11-24-lambda-captures-replaced-builtins-in-pyjail; none applied because no exercise was attempted.
 - Uncertainty: no exercise was attempted and no technical finding was produced.
 - Stop reason: training/ENGAGEMENT.md lists no source with allowed: yes, so no cleared unused exercise can be sourced; repository fixtures remain prohibited as training exercises, and this cycle's existing-repo-files-only restriction also precludes discovery browsing.
+
+## Cycle 15
+- Date: 2026-11-25
+- Exercise: none; DISCOVERY cycle before source selection
+- Category: ctf-misc (diagnostic selection only; lowest eligible verified-lesson count at 1)
+- Level: N/A
+- Result: stopped
+- Help: none
+- Rules: added 0; merged 0; rejected 0
+- Lessons: reviewed ctf-misc-2026-11-24-lambda-captures-replaced-builtins-in-pyjail; none applied because no exercise was attempted.
+- Discovery: appended three neutral candidate-source [PROPOSAL] lines to training/PROPOSALS.md after reading each candidate's README and license; no candidate was downloaded, installed, or executed.
+- Uncertainty: no exercise was attempted and no technical finding was produced; the reviewed README/license pages contain no explicit AI/automation clause, so source clearance remains for user review.
+- Stop reason: training/ENGAGEMENT.md lists no source with allowed: yes, so Cycle step 2 required DISCOVERY instead of sourcing an exercise. Discovery proposals are pending approval, and the requested one-cycle limit is reached.
