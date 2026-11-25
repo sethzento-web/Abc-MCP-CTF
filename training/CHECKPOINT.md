@@ -1,5 +1,5 @@
 # Training checkpoint
 
-Cycle: 5
-Next target: ctf-malware
-Context: reverse now has 2 lessons; malware and OSINT have 1 each. Next: a self-contained malware static-analysis sample at L2; keep category runs under 3.
+Cycle: 6
+Next target: ctf-osint
+Context: malware and OSINT both have 1 verified lesson; reverse now 3. Next: Hillside Haven address/geolocation at L2; keep category runs under 3.

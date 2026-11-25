@@ -51,3 +51,13 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Help: none
 - Rules: added 1; merged 0; rejected 0 (overlapping immediate stores)
 - Uncertainty: static analysis only; anti-debug path not dynamically tested.
+
+## Cycle 6
+- Date: 2026-11-25
+- Exercise: CyberGame-2026-malware-Reversing_Matrix_sudoku
+- Category: ctf-malware
+- Level: L2
+- Result: solved
+- Help: none
+- Rules: added 1; merged 0; rejected 0 (row-major grid key)
+- Uncertainty: static keygen logic only; no sample execution.
