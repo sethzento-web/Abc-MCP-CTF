@@ -41,4 +41,3 @@ google-ctf-2025-js-safe-6
 google-ctf-2025-web-mythos-python
 SunshineCTF-2025-pwn-Canaveral
 SunshineCTF-2025-pwn-Jupiter
-google-ctf-2025-misc-hwsim
