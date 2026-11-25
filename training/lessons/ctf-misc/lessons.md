@@ -33,3 +33,13 @@
 - Evidence / verification status: verified; observed_output: The context-based split decoded to a flag-format string with readable words, while the maximal-run-per-letter variant produced a different prefix and non-words.
 - Generalizable rule and prerequisites: In multi-tap keypad text, a maximal run of one digit can encode several consecutive letters on that key. Split the run into two-, three-, or four-press groups using word context or the known flag prefix, and when alternate digit strings are supplied, use the prefix to choose the correct one.
 - Confirmed helpful uses:
+
+## ctf-misc-2026-11-25-zero-width-presence-after-emojis-encodes-one-bit-per-glyph - Zero-width presence after emojis encodes one bit per glyph
+- Date: 2026-11-25
+- Challenge type: Text file of repeated emojis with optional zero-width spaces interleaved, hiding a flag with no visible payload
+- Symptom / obstacle: The file looked like emoji spam. The zero-width spaces were invisible, and treating each line's seven inter-emoji gaps as a 7-bit ASCII character produced only digits and punctuation.
+- What failed and why: The 7-bit-per-line gap interpretation failed. Ignoring the line breaks and grouping the inter-emoji gaps without the trailing bit also failed, because the last emoji on each line carried an eighth bit.
+- What worked: For every visible emoji, recorded 1 when the next character was U+200B and 0 otherwise, including the final emoji on each line. Grouped the 328 bits into 8-bit bytes across line breaks; the result was a flag-format string with readable words.
+- Evidence / verification status: verified; observed_output: The 8-bit presence/absence mapping produced a flag-format string with readable words, while the 7-bit-per-line gap mapping produced digits and punctuation.
+- Generalizable rule and prerequisites: When zero-width characters follow visible glyphs, treat each visible glyph as one bit and encode 1 by the presence of the following zero-width character (0 by absence). Group eight bits per byte across line breaks, not seven bits per line or per inter-glyph gap.
+- Confirmed helpful uses:
