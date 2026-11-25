@@ -18,3 +18,4 @@ SunshineCTF-2025-crypto-MoonClicker
 SunshineCTF-2025-pwn-HAL9000
 SunshineCTF-2025-misc-BigMak
 SunshineCTF-2025-misc-t9
+SunshineCTF-2025-forensics-IntergalacticCopyrightInfringement

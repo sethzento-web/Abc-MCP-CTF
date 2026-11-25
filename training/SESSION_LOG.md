@@ -265,3 +265,14 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Rules: added 1; merged 0; rejected 0 (multi-tap run splitting)
 - Lessons: reviewed the existing multi-tap note; the new lesson records the no-pause ambiguity and alternate-string selection.
 - Uncertainty: local text decode; no official judge. The flag prefix selected the alternate string, and the decoded body was readable.
+
+## Cycle 26
+- Date: 2026-11-25
+- Exercise: SunshineCTF-2025-forensics-IntergalacticCopyrightInfringement
+- Category: ctf-forensics (count 3, tied with ctf-misc at 3; selected the less recently used category)
+- Level: L2
+- Result: solved
+- Help: 3 (the writeup indicated the flag was on page 2; the BitTorrent TCP and piece-message reassembly was implemented independently and matched the reference file byte-for-byte before that hint)
+- Rules: added 1; merged 0; rejected 0 (BitTorrent piece reassembly)
+- Lessons: no existing BitTorrent lesson; the new lesson records the piece-index/offset reassembly and the piece-length validation pitfall.
+- Uncertainty: local reconstruction and page render; no official judge. The first reconstruction used the wrong piece length and produced a corrupt PDF with a valid header.
