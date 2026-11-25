@@ -153,3 +153,14 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Discovery: appended three neutral candidate-source [PROPOSAL] lines to training/PROPOSALS.md after reading each candidate's README and license; no candidate was downloaded, installed, or executed.
 - Uncertainty: no exercise was attempted and no technical finding was produced; the reviewed README/license pages contain no explicit AI/automation clause, so source clearance remains for user review.
 - Stop reason: training/ENGAGEMENT.md lists no source with allowed: yes, so Cycle step 2 required DISCOVERY instead of sourcing an exercise. Discovery proposals are pending approval, and the requested one-cycle limit is reached.
+
+## Cycle 16
+- Date: 2026-11-25
+- Exercise: none; stopped before source selection
+- Category: not selected
+- Level: N/A
+- Result: stopped
+- Help: none
+- Rules: added 0; merged 0; rejected 0
+- Uncertainty: no exercise was attempted and no technical finding was produced.
+- Stop reason: mandatory dirty-worktree stop. training/ENGAGEMENT.md has an uncommitted SunshineCTF clearance edit with unfilled date/basis placeholders; it was not staged, committed, or modified.
