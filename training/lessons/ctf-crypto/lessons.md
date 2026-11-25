@@ -69,3 +69,13 @@
 - Evidence / verification status: verified; observed_output: Eighteen collected ciphertexts covered all 94 bytes of the message, and the decrypted output matched the known plaintext and contained the local marker.
 - Generalizable rule and prerequisites: When a CTR service reuses a nonce but increments the counter per message, the keystream shifts by one block per message. Use a known prefix at the start of each ciphertext to recover successive keystream windows, then decrypt an earlier message with the overlapping map.
 - Confirmed helpful uses:
+
+## ctf-crypto-2026-11-25-custom-key-exchange-shared-secret-collapses-to-public-values - Custom key exchange shared secret collapses to public values
+- Date: 2026-11-25
+- Challenge type: Custom key exchange over a 1024-bit prime where private keys are sums of random values reduced modulo p, and the shared secret multiplies the plaintext
+- Symptom / obstacle: The private keys were large sums of 1024 random 1024-bit values, and only their residues modulo p were published. The encryption was plaintext times a shared key without a modulus.
+- What failed and why: Recovering the private sums or factoring the 1024-bit prime was infeasible. Treating the shared key as an unknown that required a private-key exchange was unnecessary.
+- What worked: Substituted the public residues y_A and y_B into both sides of the exchange. Alice's side is y_A times y_B squared times S_A, and Bob's side is y_A squared times y_B times S_B; modulo p both reduce to (y_A times y_B) squared. Computed the shared key directly from the public keys, divided the ciphertext by it, and decoded the flag.
+- Evidence / verification status: verified; observed_output: The public-key shared key divided the ciphertext to a flag-format string with readable words; no private key was recovered.
+- Generalizable rule and prerequisites: For a custom key exchange, write the shared secret algebraically in terms of the published values. If private keys appear only modulo p, substitute the public residue and check whether the secret reduces to a product of public values; then decrypt directly.
+- Confirmed helpful uses:
