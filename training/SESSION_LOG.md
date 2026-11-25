@@ -116,3 +116,15 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Rules: added 0; merged 0; rejected 0
 - Uncertainty: no exercise was attempted and no technical finding was produced.
 - Stop reason: training/ENGAGEMENT.md contains no pre-cleared source marked allowed: yes, and this cycle was restricted to existing repo files; evals and other repo fixtures are explicitly prohibited as exercises. No cleared unused exercise could be sourced.
+
+## Cycle 13
+- Date: 2026-11-25
+- Exercise: none; stopped before source selection
+- Category: ctf-misc (diagnostic selection only; lowest eligible verified-lesson count at 1)
+- Level: N/A
+- Result: stopped
+- Help: none
+- Rules: added 0; merged 0; rejected 0
+- Lessons: reviewed ctf-misc-2026-11-24-lambda-captures-replaced-builtins-in-pyjail; none applied because no exercise was attempted.
+- Uncertainty: no exercise was attempted and no technical finding was produced.
+- Stop reason: training/ENGAGEMENT.md lists no source with allowed: yes, so no cleared unused exercise can be sourced; repository fixtures remain prohibited as training exercises.
