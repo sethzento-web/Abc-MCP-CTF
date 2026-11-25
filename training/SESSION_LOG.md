@@ -71,3 +71,13 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Help: 3 (full writeup after overcomplicating with architecture/Chile)
 - Rules: added 0; merged 0; rejected 1 (visible-address-fragment search is covered)
 - Uncertainty: flag came from the writeup, not an independent solve; address was 356 Coventry Road.
+
+## Cycle 8
+- Date: 2026-11-25
+- Exercise: CyberGame-2026-malware-To_True_or_Not_To_True
+- Category: ctf-malware
+- Level: L2
+- Result: solved
+- Help: none
+- Rules: added 1; merged 0; rejected 0 (XORed marshal payload)
+- Uncertainty: sample not executed; dis failed on Python-version mismatch, constants verified.

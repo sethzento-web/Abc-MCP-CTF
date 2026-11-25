@@ -7,3 +7,4 @@ CyberApocalypse-2025-osint-The_Ancient_Citadel
 CyberApocalypse-2025-rev-EncryptedScroll
 CyberGame-2026-malware-Reversing_Matrix_sudoku
 CyberApocalypse-2025-osint-The_Hillside_Haven
+CyberGame-2026-malware-To_True_or_Not_To_True
