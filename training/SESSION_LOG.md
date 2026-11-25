@@ -331,3 +331,14 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Rules: added 0; merged 0; rejected 0
 - Lessons: reviewed the PDF/binwalk and base64 notes; this cycle re-tested documented PDF embedded-file extraction and base64 decoding, so no new lesson was written.
 - Uncertainty: local extraction; no official judge. The embedded payload was a base64 assignment, and the decoded value had the flag format.
+
+## Cycle 32
+- Date: 2026-11-25
+- Exercise: SunshineCTF-2025-reverse-PlutoChat
+- Category: ctf-reverse (count 6; the lower-count forensics and web categories had only re-tests, unavailable links, or external services, so reverse was the lowest category with a novel local artifact)
+- Level: L3
+- Result: solved
+- Help: none (stripped binary and pcap were reversed directly; source and writeup were not read)
+- Rules: added 1; merged 0; rejected 0 (custom RC4-like protocol key schedule)
+- Lessons: reviewed the crypto stream-cipher and reverse-engineering notes; none covered this custom key expansion and table-driven RC4 variant, so the new lesson records it.
+- Uncertainty: local binary and pcap; no official judge. The decrypted chat contained the flag; captured credentials were not stored.
