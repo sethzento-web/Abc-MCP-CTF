@@ -33,3 +33,4 @@ SunshineCTF-2025-scripting-HailMary
 SunshineCTF-2025-reverse-BASEic
 cryptohack-hkcert2021-a-joke-cipher
 cryptohack-TETCTF2021-unimplemented
+cryptohack-firebird2022-lack-of-entropy

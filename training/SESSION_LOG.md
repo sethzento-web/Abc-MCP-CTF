@@ -442,3 +442,14 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Rules: added 1; merged 0; rejected 0 (Gaussian-integer RSA unit-group order)
 - Lessons: reviewed the RSA and advanced-math notes; none covered the unit-group order of Z[i] modulo prime powers, so the new lesson records it.
 - Uncertainty: static output; no official judge. The decoded flag had the original TETCTF format and was not stored.
+
+## Cycle 42
+- Date: 2026-11-25
+- Exercise: cryptohack-firebird2022-lack-of-entropy
+- Category: ctf-crypto (count 9; cryptohack is crypto-only and lower-count categories had no cleared novel local exercise)
+- Level: L2
+- Result: solved
+- Help: none (release source and output; no writeup)
+- Rules: added 1; merged 0; rejected 0 (binary-search factor with a monotonic digit transform)
+- Lessons: reviewed the RSA factoring notes; none covered a factor defined by a digit transformation of the other, so the new lesson records it.
+- Uncertainty: static output; no official judge. The decoded flag had the original Firebird format and was not stored.
