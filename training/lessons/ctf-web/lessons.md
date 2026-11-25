@@ -119,3 +119,13 @@
 - Evidence / verification status: verified; observed_output: The decoded 49-character pool was a permutation of the recovered password and passed the unlock character-class check; applying only ROT47 produced a non-matching multiset.
 - Generalizable rule and prerequisites: In obfuscated JavaScript, treat visually blank Unicode (U+2000-U+200A, U+202F, U+205F, U+FFA0) as significant. U+FFA0 is a valid identifier character, so a line that looks like window.k = function may actually assign a global named U+FFA0; after a // comment, a following = continues the assignment while a following identifier triggers ASI. Decode tagged template literals by applying the tag function to the cooked string before later transforms.
 - Confirmed helpful uses:
+
+## ctf-web-2026-11-25-python-object-graph-copy-pollutes-flask-secret-key - Python object graph copy pollutes Flask SECRET_KEY
+- Date: 2026-11-25
+- Challenge type: Flask web game with a recursive copy helper that walks attacker-controlled keys over an object graph
+- Symptom / obstacle: The session cookie was signed with a random SECRET_KEY, and the game server only accepted a valid session; no direct route exposed the key.
+- What failed and why: Trying to forge the Flask session with a guessed secret, or to reach the game server directly, failed; the score endpoint only looked like a way to set score fields.
+- What worked: POSTed a nested JSON object to /score. The copy helper recursed from ScoreSubmission.__init__ to __globals__ (the app module globals), then into the Flask app object and its config mapping, and set SECRET_KEY to a chosen value. A session cookie signed with that value then passed the game_session gate and reached /play.
+- Evidence / verification status: verified; observed_output: In the challenge's Flask app, the POST changed app.config['SECRET_KEY'] to the chosen value (checked in-process), and a cookie forged with that value received HTTP 200 from /play instead of the unauthenticated redirect.
+- Generalizable rule and prerequisites: When a recursive merge or copy walks attacker keys over an object graph, look for a path from a function to its __globals__, then to framework singletons such as app.config; a write into config can replace a signing key, after which you can forge a session cookie. Prerequisites: the copy reaches attributes and dict entries without a key allowlist, and the target config value is writable.
+- Confirmed helpful uses:
