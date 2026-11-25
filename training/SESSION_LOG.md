@@ -219,3 +219,15 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Rules: added 1; merged 0; rejected 0 (ECB final-field splice and separate padding block)
 - Lessons: applied the documented AES-ECB cut-and-paste technique; the new lesson records the final-field closing-brace and padding-block variant.
 - Uncertainty: local Flask test client with the challenge source and a local marker; no remote submission or official judge.
+
+## Cycle 22
+- Date: 2026-11-25
+- Exercise: SunshineCTF-2025-pwn-HAL9000
+- Category: ctf-pwn (lowest accessible category after the ctf-crypto and ctf-reverse sources were exhausted; ctf-crypto had no unused local artifact and ctf-reverse had no usable binary)
+- Level: L2
+- Result: solved
+- Help: 1 (C source and README; the movfuscated order was found by searching the binary, no writeup used)
+- Rules: added 1; merged 0; rejected 0 (movfuscated auth constant byte order)
+- Lessons: reviewed the existing movfuscation instruction-count note; it did not cover the stack-layout/constant-order difference, so the new lesson records it.
+- Abandoned sub-attempt: HeapX was analyzed and its writeup was read (help 3), but the published libc 2.41 was not present; no HeapX lesson or rule was written.
+- Uncertainty: local run of the actual movfuscated binary with a local marker; no remote judge. The binary's expected suffix was 321n then imda, unlike the source order.
