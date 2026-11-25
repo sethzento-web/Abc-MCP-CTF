@@ -287,3 +287,14 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Rules: added 1; merged 0; rejected 0 (zero-width presence bits)
 - Lessons: reviewed the whitespace/zero-width detection notes; none covered one-bit-per-visible-glyph presence encoding, so the new lesson records it.
 - Uncertainty: local decode; no official judge. The 8-bit mapping produced a flag-format string, while the 7-bit gap mapping did not.
+
+## Cycle 28
+- Date: 2026-11-25
+- Exercise: SunshineCTF-2025-forensics-t0let0le
+- Category: ctf-forensics (count 4, tied with ctf-misc and ctf-web at 4; selected the lower-level category with a local artifact)
+- Level: L1
+- Result: solved
+- Help: 1 (README only; no writeup used)
+- Rules: added 1; merged 0; rejected 0 (OLE package Ole10Native stream)
+- Lessons: reviewed the DOCX-as-ZIP and embedded-file notes; neither covered OLE package streams, so the new lesson records the Ole10Native path.
+- Uncertainty: local extraction; no official judge. Base64 decoding plus ROT13 produced a flag-format string.

@@ -20,3 +20,4 @@ SunshineCTF-2025-misc-BigMak
 SunshineCTF-2025-misc-t9
 SunshineCTF-2025-forensics-IntergalacticCopyrightInfringement
 SunshineCTF-2025-misc-Poop-Challenge
+SunshineCTF-2025-forensics-t0let0le
