@@ -276,3 +276,14 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Rules: added 1; merged 0; rejected 0 (BitTorrent piece reassembly)
 - Lessons: no existing BitTorrent lesson; the new lesson records the piece-index/offset reassembly and the piece-length validation pitfall.
 - Uncertainty: local reconstruction and page render; no official judge. The first reconstruction used the wrong piece length and produced a corrupt PDF with a valid header.
+
+## Cycle 27
+- Date: 2026-11-25
+- Exercise: SunshineCTF-2025-misc-Poop-Challenge
+- Category: ctf-misc (lowest verified-lesson count at 3; the remaining Misc challenge required an external Minecraft skin fetch)
+- Level: L2
+- Result: solved
+- Help: 3 (the provided solve.py was read after the 7-bit-per-line attempt failed; its bit rule was then reimplemented independently)
+- Rules: added 1; merged 0; rejected 0 (zero-width presence bits)
+- Lessons: reviewed the whitespace/zero-width detection notes; none covered one-bit-per-visible-glyph presence encoding, so the new lesson records it.
+- Uncertainty: local decode; no official judge. The 8-bit mapping produced a flag-format string, while the 7-bit gap mapping did not.
