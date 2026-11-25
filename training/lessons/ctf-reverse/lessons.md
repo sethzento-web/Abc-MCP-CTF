@@ -89,3 +89,13 @@
 - Evidence / verification status: verified; observed_output: Three inverse passes reduced 296 bytes to 148, 74, and 37 bytes, and the final inverse XOR/NOT produced a flag-format string with readable words; the flag value was not stored.
 - Generalizable rule and prerequisites: When a packer expands each byte into two output bytes by splitting its nibbles and inserting key nibbles, invert it by recovering the preserved nibble from each output pair; the inserted key nibbles are not needed. Apply the inverse in reverse layer order, then undo the outer XOR/NOT layer.
 - Confirmed helpful uses:
+
+## ctf-reverse-2026-11-25-godot-net-exports-keep-game-logic-in-the-managed-dll - Godot .NET exports keep game logic in the managed DLL
+- Date: 2026-11-25
+- Challenge type: Godot 4 .NET game client reverse engineering
+- Symptom / obstacle: The game export was a Godot runtime plus an opaque resource pack; strings from the pack and binary did not expose the network protocol or keys.
+- What failed and why: Searching the resource pack and the native runtime strings only produced asset names and engine symbols; the pack directory format also yielded no useful files.
+- What worked: The export's data_* directory contains the game's managed DLL and GodotSharp. Decompiled the game DLL with an ilspycmd version compatible with the installed runtime, then read the HTTP client and crypto helper classes to recover the API endpoints, the HMAC key, the signature message format, the rotated-token handling, and unused derivation helpers.
+- Evidence / verification status: verified; executed_payload: The decompiled client gave the exact signing key and request format; a replayed API session authenticated and returned server-side flags.
+- Generalizable rule and prerequisites: For Godot 4 .NET exports, decompile data_*/<GAME>.dll rather than the .pck: the managed assembly holds networking, keys, and protocol logic, while the pack holds assets. Install an ilspycmd version that matches the local .NET runtime, and treat unused crypto or derivation helpers as hints to hidden server behavior.
+- Confirmed helpful uses:
