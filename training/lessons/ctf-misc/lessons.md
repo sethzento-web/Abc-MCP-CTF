@@ -12,4 +12,4 @@
 
 [CYCLE] 2026-11-25 | ctf-misc-pyjail-lambda-variation | ctf-misc | L1 | solved | help 0 | rules +0/merge0/reject1 | uncertainty: variation confirmed the existing lambda-capture rule, no new lesson.
 [STOP] 2026-11-25 | strict no-new-file rule leaves the lowest-count categories without an exercisable existing target; variation-only cycles cannot add verified lessons. Contradiction requires user guidance.
-[PROPOSAL] 2026-11-25 | Permit one ephemeral challenge directory under /tmp/ctf per cycle, deleted at cycle end; state remains in lessons.md. Exact change: allow temporary exercise artifacts without adding repo files.
+[APPROVED] 2026-11-25 | Permit one ephemeral challenge directory under /tmp/ctf per cycle, deleted at cycle end; state remains in lessons.md. Exact change: allow temporary exercise artifacts without adding repo files.
