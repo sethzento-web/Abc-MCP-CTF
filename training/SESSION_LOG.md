@@ -509,3 +509,15 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Lessons: reviewed the ctf-web lessons and learned rules; none covered DevTools breakpoint-condition source injection or U+FFA0/ASI assignment targeting, so two lessons were added.
 - Substitution: ctf-web was chosen by explicit user priority to improve web coverage rather than the fewest-lessons rule; Google CTF was approved and sparse-checked out for this cycle.
 - Uncertainty: headless Chromium 142 with a source-patched page; no remote judge. The 49-character leak matched the challenge metadata flag by SHA-256 and window.success was true; the flag value was not stored.
+
+## Cycle 48
+- Date: 2026-11-25
+- Exercise: google-ctf-2025-web-mythos-python
+- Category: ctf-web
+- Level: L3
+- Result: solved
+- Help: official solution (solution/solve.py) after independent code analysis; each stage and the Flask-to-Perl chain re-verified locally
+- Rules: added 2; merged 0; rejected 0 (Python object-graph copy to Flask SECRET_KEY; Perl glob assignment to UNIVERSAL::can file read)
+- Lessons: reviewed the ctf-web lessons and rules; none covered recursive object-graph pollution of framework config or Perl symbol-table pollution, so two lessons were added.
+- Substitution: ctf-web retained per explicit user priority; the archive's official solution was used as a hint after initial analysis.
+- Uncertainty: no Docker or Dancer2; used the actual Flask app and the challenge's Perl copyItems/setAttribute/item_delegate code in a local harness. The chain returned the local proof file content, not a remote flag; the flag value was not stored.

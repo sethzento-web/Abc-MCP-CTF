@@ -38,3 +38,4 @@ cryptohack-HackTMCTF2023-d-phi-enc
 cryptohack-DUCTF2020-1337crypt
 cryptohack-hkcert2021-freedom
 google-ctf-2025-js-safe-6
+google-ctf-2025-web-mythos-python
