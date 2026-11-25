@@ -69,3 +69,13 @@
 - Evidence / verification status: verified; executed_payload: The action returned a log entry and its injected command ran id as uid 0, creating root-owned proof files.
 - Generalizable rule and prerequisites: For OliveTin 3000.x, the single frontend maps /api/<x>/<Method> onto its Connect service; POST JSON to StartActionAndWait with actionId and arguments, and treat password-type arguments as unvalidated shell injection because they are interpolated into sh -c. Prerequisites: the action interpolates that argument into a shell string, guests or a session may exec, and a local identity the firewall permits must make the request.
 - Confirmed helpful uses:
+
+## ctf-web-2026-11-25-mass-assignment-sets-is-admin-through-a-settings-update - Mass assignment sets is_admin through a settings update
+- Date: 2026-11-25
+- Challenge type: REST API mass-assignment privilege escalation
+- Symptom / obstacle: Admin-only API routes rejected the session, but the profile and settings update route accepted a whole object for a normal account.
+- What failed and why: Requesting the admin routes directly returned 401, and POST to the settings route returned 405, so the accepted method had to be discovered.
+- What worked: An HTTP method matrix showed the settings update route accepted PUT. Sending JSON with the account email plus the privileged field is_admin=1 updated the record; the admin auth endpoint changed from false to true and the admin-only routes became usable.
+- Evidence / verification status: verified; observed_output: The admin auth endpoint returned false before the PUT and true after it, and the same session then passed the admin-only route check.
+- Generalizable rule and prerequisites: When a profile or settings API accepts a whole object, try adding privileged fields such as is_admin or role to your own update request and re-check an admin-gated endpoint. Discover the accepted method first with a GET/POST/PUT/PATCH/DELETE matrix, because 405 often means the route exists with another verb.
+- Confirmed helpful uses:
