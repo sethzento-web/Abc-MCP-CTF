@@ -29,3 +29,13 @@
 - Evidence / verification status: verified; observed_output: the pixel-wise sum image rendered the flag text, and the recovered value matched the challenge's expected flag
 - Generalizable rule and prerequisites: When given two same-size noise-like images, try pixel-wise addition modulo 256, subtraction, and XOR; text hidden across the pair may appear only in the combined image.
 - Confirmed helpful uses:
+
+## ctf-forensics-2026-11-25-reassemble-bittorrent-piece-messages-by-index-and-begin - Reassemble BitTorrent piece messages by index and begin
+- Date: 2026-11-25
+- Challenge type: Packet capture of a BitTorrent peer-wire download of a single large PDF, with piece blocks out of capture order
+- Symptom / obstacle: The file had to be rebuilt from length-prefixed peer-wire messages. Each block carried a piece index and byte offset, but the piece length was not present in the tracker or Web API traffic, and capture order was not file order.
+- What failed and why: Concatenating piece payloads in capture order produced the wrong file. Trying the first candidate piece length that yielded a valid percent-PDF header also failed: only piece zero was placed correctly, while the xref and later streams were corrupt.
+- What worked: Reassembled the server-to-client TCP stream by sequence number, skipped the 68-byte handshake, and parsed each four-byte length plus message type. For type-7 messages, placed the payload at index times piece length plus begin. Inferred the piece length from full-piece block coverage and the total file size, wrote the blocks into a zero-filled buffer, and validated the whole document rather than only its magic header.
+- Evidence / verification status: verified; observed_output: The reconstruction matched the reference PDF byte-for-byte, rendered 484 pages, and the page-two image contained the flag; the capture-order and wrong-piece-length attempts produced corrupt documents.
+- Generalizable rule and prerequisites: To rebuild a BitTorrent download from a pcap, reassemble the server-to-client TCP stream, skip the handshake, parse length-prefixed messages, and place type-7 piece payloads at index times piece length plus begin. Infer the piece length from full-piece coverage and file size, and verify internal structure, not just the file header.
+- Confirmed helpful uses:
