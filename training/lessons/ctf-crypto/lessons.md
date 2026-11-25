@@ -119,3 +119,13 @@
 - Evidence / verification status: verified; observed_output: The LLL run returned a root delta whose corresponding q divided the modulus exactly; the factor was 1337 bits and the remaining ciphertext analysis produced a readable flag.
 - Generalizable rule and prerequisites: When a hint gives a high-precision approximation to sqrt(p)+sqrt(q), derive an approximate q, treat delta = q_approx - q as a small root of a linear polynomial modulo q, and use Howgrave-Graham/Coppersmith with beta = 0.5 to recover delta. Then factor n.
 - Confirmed helpful uses:
+
+## ctf-crypto-2026-11-25-legendre-parity-leaks-a-flag-bit-behind-a-square-mask - Legendre parity leaks a flag bit behind a square mask
+- Date: 2026-11-25
+- Challenge type: RSA ciphertext list where each entry is x to the power odd-plus-bit times r to an even power modulo n, with x a non-residue modulo both primes
+- Symptom / obstacle: Every ciphertext had Jacobi symbol plus one, so the obvious Jacobi test could not distinguish the embedded bits. The mask r squared to an even power and vanished from the Legendre symbol.
+- What failed and why: Computing the Jacobi symbol modulo n gave plus one for all ciphertexts. Trying to read the bits without factoring n or assuming the wrong exponent parity produced no readable message.
+- What worked: After factoring n, computed the Legendre symbol of each ciphertext modulo one prime. Because x is a non-residue modulo both primes and the exponent is odd plus the flag bit, the Legendre symbol is minus one for bit zero and plus one for bit one. The r term has an even exponent and is a square, so it does not change the symbol. Reconstructed the flag bits most-significant first.
+- Evidence / verification status: verified; observed_output: The 479 Legendre symbols decoded to a readable flag-format string; the flag value was not stored.
+- Generalizable rule and prerequisites: If c = x to the power (odd + b) times r to an even power modulo n and x is a non-residue modulo a factor p, the Legendre symbol of c modulo p equals the parity of that exponent. Factor n, then use the symbol as a one-bit oracle.
+- Confirmed helpful uses:
