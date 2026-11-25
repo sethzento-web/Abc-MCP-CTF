@@ -353,3 +353,14 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Rules: added 1; merged 0; rejected 0 (CTR counter-shift keystream windows)
 - Lessons: reviewed the AES-GCM/CTR reuse notes; they covered static nonce reuse, not the incrementing-counter sliding-window variant, so the new lesson records it.
 - Uncertainty: local server with a generated key and a local message; no remote flag. Eighteen ciphertexts covered all 94 bytes.
+
+## Cycle 34
+- Date: 2026-11-25
+- Exercise: SunshineCTF-2025-reverse-RomanRomance
+- Category: ctf-reverse (count 7; the lower-count categories had no remaining local novel exercise)
+- Level: L1
+- Result: solved
+- Help: none
+- Rules: added 0; merged 0; rejected 0
+- Lessons: reviewed the Caesar/substitution notes; the binary adds a constant 1 to every byte, and the known prefix revealed the shift. This re-tested documented Caesar analysis, so no new lesson was written.
+- Uncertainty: local `enc.txt` decode; no official judge. The trailing newline also shifted and was ignored.
