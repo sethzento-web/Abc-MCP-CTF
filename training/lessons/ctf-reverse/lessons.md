@@ -79,3 +79,13 @@
 - Evidence / verification status: verified; observed_output: Telemetry status became finished and the flag field was non-null after the control loop; the flag value was not stored.
 - Generalizable rule and prerequisites: For a CAN-over-JSON simulation, encode each frame as a two-byte big-endian arbitration ID, one DLC byte, and data. Map the IDs from the binary, then steer using the telemetry's obstacle ahead-distance and lateral position toward the side with the most clearance.
 - Confirmed helpful uses:
+
+## ctf-reverse-2026-11-25-invert-a-nibble-expansion-packer-by-pairing-output-bytes - Invert a nibble-expansion packer by pairing output bytes
+- Date: 2026-11-25
+- Challenge type: Custom packer that reads a plaintext flag, applies an alternating NOT/XOR layer and three nibble-expansion layers, then writes an encrypted blob
+- Symptom / obstacle: The binary was a packer with anti-debugging and several decoy switch states. The encrypted file was eight times the plaintext length, and each expansion inserted key nibbles alongside the original data nibbles.
+- What failed and why: Treating the expansion as a simple XOR or brute-forcing a password failed. The commented de-expansion helper used a different key schedule and did not recover the input directly.
+- What worked: Reversed the expansion: each input byte is preserved as the low nibble of one output byte and the high nibble of the next, with an alternating shift deciding which side. Recovered the original nibbles from every output pair, repeated the inverse three times, then undid the alternating NOT/XOR layer. The result was the plaintext flag.
+- Evidence / verification status: verified; observed_output: Three inverse passes reduced 296 bytes to 148, 74, and 37 bytes, and the final inverse XOR/NOT produced a flag-format string with readable words; the flag value was not stored.
+- Generalizable rule and prerequisites: When a packer expands each byte into two output bytes by splitting its nibbles and inserting key nibbles, invert it by recovering the preserved nibble from each output pair; the inserted key nibbles are not needed. Apply the inverse in reverse layer order, then undo the outer XOR/NOT layer.
+- Confirmed helpful uses:
