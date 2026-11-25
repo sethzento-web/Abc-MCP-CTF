@@ -23,3 +23,13 @@
 - Evidence / verification status: verified; observed_output: The inverse Colemak map produced a string starting with the flag prefix and containing readable words; Caesar and adjacent-key mappings did not.
 - Generalizable rule and prerequisites: For a keyboard-layout mismatch, build the target layout's character map from the US QWERTY physical positions, invert it to map each output character back to the QWERTY key, and apply it to the full text. The hint may name the layout in wordplay; verify the result against the known flag prefix.
 - Confirmed helpful uses:
+
+## ctf-misc-2026-11-25-multi-tap-keypad-runs-split-by-word-context - Multi-tap keypad runs split by word context
+- Date: 2026-11-25
+- Challenge type: Text-based T9/multi-tap keypad encoding with no pause markers and two slightly different digit strings
+- Symptom / obstacle: Consecutive letters on the same key merged into one digit run, so a maximal-run-per-letter decoder produced the wrong prefix and non-words. The challenge supplied two similar strings with different run lengths.
+- What failed and why: Treating every maximal digit run as exactly one letter decoded the prefix to the wrong word. Choosing the first listed string also gave the wrong prefix; the alternate string was the valid encoding.
+- What worked: Used the known flag prefix to select the alternate string, then split each same-key run into letter groups of two, three, or four presses using the word boundaries and readable words. Verified every group against the keypad letter table; the result had the flag format and readable words.
+- Evidence / verification status: verified; observed_output: The context-based split decoded to a flag-format string with readable words, while the maximal-run-per-letter variant produced a different prefix and non-words.
+- Generalizable rule and prerequisites: In multi-tap keypad text, a maximal run of one digit can encode several consecutive letters on that key. Split the run into two-, three-, or four-press groups using word context or the known flag prefix, and when alternate digit strings are supplied, use the prefix to choose the correct one.
+- Confirmed helpful uses:
