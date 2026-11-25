@@ -61,3 +61,13 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Help: none
 - Rules: added 1; merged 0; rejected 0 (row-major grid key)
 - Uncertainty: static keygen logic only; no sample execution.
+
+## Cycle 7
+- Date: 2026-11-25
+- Exercise: CyberApocalypse-2025-osint-The_Hillside_Haven
+- Category: ctf-osint
+- Level: L2
+- Result: solved
+- Help: 3 (full writeup after overcomplicating with architecture/Chile)
+- Rules: added 0; merged 0; rejected 1 (visible-address-fragment search is covered)
+- Uncertainty: flag came from the writeup, not an independent solve; address was 356 Coventry Road.
