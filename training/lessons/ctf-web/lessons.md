@@ -39,3 +39,13 @@
 - Evidence / verification status: verified; observed_output: After the newline injection, the next request with the same session ID reported an admin session and returned the next credential; the initial request reported a regular user.
 - Generalizable rule and prerequisites: If a custom PHP session handler serializes session data as newline-delimited 'key value' lines, a newline in a user-controlled session value can inject an extra key such as an admin flag; preserve the session ID and reload to make the handler parse the injected line.
 - Confirmed helpful uses:
+
+## ctf-web-2026-11-25-ssti-blocklist-bypass-by-smuggling-attribute-names-in-query - SSTI blocklist bypass by smuggling attribute names in query args
+- Date: 2026-11-25
+- Challenge type: Flask SSRF to a localhost-only admin route that renders a template with a dot and underscore blocklist
+- Symptom / obstacle: The admin route trusted only the loopback address and rejected any template containing a dot or underscore, blocking the usual globals and popen payload. The fetch route allowed unrestricted SSRF but required a special request header.
+- What failed and why: Direct SSTI payloads with dots and underscores were rejected. URL-encoding the forbidden characters did not help because Flask decoded the template before the check. A bracket-only payload also failed with a Jinja parser error when a filter result was subscripted without parentheses.
+- What worked: Used the unrestricted fetch route with the required access header to reach the admin route over loopback. The template parameter contained only request bracket access, attr filters, and set statements; the forbidden strings for globals, getitem, os, popen, read, and the command were passed as separate query parameters. The blocklist inspected only the template value, so the chain executed and returned the local flag file.
+- Evidence / verification status: verified; observed_output: The forged fetch request returned the local marker read from the flag file; direct template payloads returned the blocklist or parser error instead.
+- Generalizable rule and prerequisites: When an SSTI filter checks only one request parameter, keep dots and underscores out of the template and smuggle forbidden attribute names or commands in other parameters. Access them with request bracket notation and attr filters, using set statements to sequence the calls.
+- Confirmed helpful uses:
