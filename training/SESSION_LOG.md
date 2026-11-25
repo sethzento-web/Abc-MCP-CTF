@@ -41,3 +41,13 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Help: 1 (targeted building/address searches; no official submit)
 - Rules: added 1; merged 0; rejected 0 (exact address verification)
 - Uncertainty: no official judge; postal code confirmed by local listing.
+
+## Cycle 5
+- Date: 2026-11-25
+- Exercise: CyberApocalypse-2025-rev-EncryptedScroll
+- Category: ctf-reverse
+- Level: L1
+- Result: solved
+- Help: none
+- Rules: added 1; merged 0; rejected 0 (overlapping immediate stores)
+- Uncertainty: static analysis only; anti-debug path not dynamically tested.
