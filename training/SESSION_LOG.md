@@ -397,3 +397,14 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Rules: added 1; merged 0; rejected 0 (coordinate-sign probing of a hidden logistic model)
 - Lessons: reviewed the ctf-misc and ctf-ai-ml notes; none covered black-box coordinate sign probing, so the new lesson records it.
 - Uncertainty: local server; the flag was hardcoded and was not stored. No remote judge.
+
+## Cycle 38
+- Date: 2026-11-25
+- Exercise: SunshineCTF-2025-reverse-BASEic
+- Category: ctf-reverse (count 9; lower-count categories had no remaining local novel exercise)
+- Level: L1
+- Result: solved
+- Help: 3 (the author-side source was read after binary triage; the base64 concatenation was reproduced against the binary)
+- Rules: added 0; merged 0; rejected 0
+- Lessons: re-tested base64 encoding/concatenation and the length check; no new lesson was written.
+- Uncertainty: local binary; no official judge. The decoded input passed the binary's success branch.
