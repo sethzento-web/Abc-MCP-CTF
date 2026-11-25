@@ -254,3 +254,14 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Rules: added 1; merged 0; rejected 0 (keyboard-layout inverse mapping)
 - Lessons: reviewed the existing keyboard-shift note; this challenge was a full layout substitution, so the new lesson records the inverse-map method.
 - Uncertainty: local text decode; no official judge. The decoded prefix and readable body confirmed the layout mapping.
+
+## Cycle 25
+- Date: 2026-11-25
+- Exercise: SunshineCTF-2025-misc-t9
+- Category: ctf-misc (lowest verified-lesson count at 2; the other count-two categories had no SunshineCTF challenges)
+- Level: L1
+- Result: solved
+- Help: none
+- Rules: added 1; merged 0; rejected 0 (multi-tap run splitting)
+- Lessons: reviewed the existing multi-tap note; the new lesson records the no-pause ambiguity and alternate-string selection.
+- Uncertainty: local text decode; no official judge. The flag prefix selected the alternate string, and the decoded body was readable.
