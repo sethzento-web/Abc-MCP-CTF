@@ -109,12 +109,13 @@ Run only when the prompt says "UPGRADE PHASE". Never during a training cycle.
    git worktree add /tmp/upgrade-wt -b upgrade/<YYYYMMDD>
    Never edit the main worktree or switch its branch. If an unmerged upgrade/*
    branch already exists, stop.
-4. May change: category reference .md files, non-Learned sections of
-   ctf-*/SKILL.md, training/drills.py, training/reference_solvers.py.
+4. May change: category reference .md files, and the body (never the
+   frontmatter) of ctf-*/SKILL.md outside Learned rules.
    Must not change: AGENTS.md, training/ENGAGEMENT.md, training/LESSONS.md,
+   training/drills.py, training/reference_solvers.py (these are the tests),
    redaction or pattern checks in training/new_lesson.py, anything under
    evals/, git hooks, tool permissions or config, or this section. Create no
-   new files.
+   new files. Propose new or changed tests as a [PROPOSAL] instead.
 5. Run the test before and after each change and run the evals regression
    described in evals/README.md. Record both results in the commit message.
    If any case regresses, discard the change.
