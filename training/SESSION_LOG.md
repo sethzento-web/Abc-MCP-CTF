@@ -375,3 +375,14 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Rules: added 1; merged 0; rejected 0 (CAN-over-JSON frame and steering loop)
 - Lessons: reviewed the standard CAN-bus note; it did not cover the JSON wrapper or telemetry control loop, so the new lesson records them.
 - Uncertainty: local server; the flag field was present after the finish but its value was not stored. No remote judge.
+
+## Cycle 36
+- Date: 2026-11-25
+- Exercise: SunshineCTF-2025-reverse-PalatinePack
+- Category: ctf-reverse (count 8; the lower-count categories had no remaining local novel exercise)
+- Level: L3
+- Result: solved
+- Help: 3 (the author-side packer source was read after binary triage; the inverse was implemented independently against the encrypted file)
+- Rules: added 1; merged 0; rejected 0 (nibble-expansion inverse)
+- Lessons: reviewed the custom-cipher/packer notes; none covered split-nibble expansion, so the new lesson records it.
+- Uncertainty: local encrypted flag; the plaintext flag value was not stored. No remote judge.

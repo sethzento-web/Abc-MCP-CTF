@@ -28,3 +28,4 @@ SunshineCTF-2025-reverse-PlutoChat
 SunshineCTF-2025-crypto-Plutonian
 SunshineCTF-2025-reverse-RomanRomance
 SunshineCTF-2025-reverse-SpaceRace
+SunshineCTF-2025-reverse-PalatinePack
