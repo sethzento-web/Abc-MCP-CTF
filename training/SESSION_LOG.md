@@ -431,3 +431,14 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Rules: added 1; merged 0; rejected 0 (public-value collapse of a custom key exchange)
 - Lessons: reviewed the custom-cipher/key-exchange notes; none covered a shared secret that reduces to a product of public values, so the new lesson records it.
 - Uncertainty: static output; no official judge. The decoded flag had the original event format, not the Sunshine format, and was not stored.
+
+## Cycle 41
+- Date: 2026-11-25
+- Exercise: cryptohack-TETCTF2021-unimplemented
+- Category: ctf-crypto (count 8; the cryptohack archive is crypto-only and the lower-count categories had no cleared source with a novel local exercise)
+- Level: L3
+- Result: solved
+- Help: none (the release source and output were used; no writeup)
+- Rules: added 1; merged 0; rejected 0 (Gaussian-integer RSA unit-group order)
+- Lessons: reviewed the RSA and advanced-math notes; none covered the unit-group order of Z[i] modulo prime powers, so the new lesson records it.
+- Uncertainty: static output; no official judge. The decoded flag had the original TETCTF format and was not stored.
