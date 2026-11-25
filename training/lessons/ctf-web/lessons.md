@@ -79,3 +79,13 @@
 - Evidence / verification status: verified; observed_output: The admin auth endpoint returned false before the PUT and true after it, and the same session then passed the admin-only route check.
 - Generalizable rule and prerequisites: When a profile or settings API accepts a whole object, try adding privileged fields such as is_admin or role to your own update request and re-check an admin-gated endpoint. Discover the accepted method first with a GET/POST/PUT/PATCH/DELETE matrix, because 405 often means the route exists with another verb.
 - Confirmed helpful uses:
+
+## ctf-web-2026-11-25-blind-api-command-injection-exfiltrated-through-base64-url-c - Blind API command injection exfiltrated through base64 URL callbacks
+- Date: 2026-11-25
+- Challenge type: Authenticated API command injection whose response is a generated file
+- Symptom / obstacle: A profile and VPN generator interpolated a username parameter into a shell command; injected commands executed, but the endpoint returned a generated file so direct output was empty.
+- What failed and why: Semicolon and substitution payloads returned HTTP 200 with empty bodies, and writing marker files to guessed webroot paths produced no accessible file.
+- What worked: A listener confirmed execution: semicolon, dollar-parenthesis, backtick, and pipe payloads all reached it. To read output, embed a whole command group in a URL path with $( (cmd group) | base64 -w0 | tr '+/' '-_') and decode the received path. Wrapping in a subshell makes the pipeline apply to the entire group rather than only the last command.
+- Evidence / verification status: verified; executed_payload: Callbacks arrived from the target for several metacharacters, and the base64 URL leak returned command output such as id and directory listings.
+- Generalizable rule and prerequisites: For blind command injection in an API that returns a generated file, confirm execution with a listener and multiple metacharacters, then exfiltrate output by embedding base64 of a full command group in the callback URL path; wrap the group in a subshell and use base64 -w0 plus tr '+/' '-_'.
+- Confirmed helpful uses:
