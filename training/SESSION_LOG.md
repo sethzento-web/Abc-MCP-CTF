@@ -208,3 +208,14 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Rules: added 1; merged 0; rejected 0 (realloc-failure absolute write and float bit-pattern stores)
 - Lessons: reviewed the existing ctf-pwn lessons; none covered the failed-realloc absolute-write pattern, so the new lesson records it.
 - Uncertainty: local build with the system libc, a 512 MiB address-space limit, and a local marker; no remote judge or official libc. The first maps read raced the exec and selected the shell's libc base; reading after startup fixed it.
+
+## Cycle 21
+- Date: 2026-11-25
+- Exercise: SunshineCTF-2025-crypto-MoonClicker
+- Category: ctf-crypto (lowest accessible verified-lesson count at 5; ctf-reverse also had 5 but its remaining local artifact was unavailable, and ctf-pwn was at 6)
+- Level: L2
+- Result: solved
+- Help: none
+- Rules: added 1; merged 0; rejected 0 (ECB final-field splice and separate padding block)
+- Lessons: applied the documented AES-ECB cut-and-paste technique; the new lesson records the final-field closing-brace and padding-block variant.
+- Uncertainty: local Flask test client with the challenge source and a local marker; no remote submission or official judge.
