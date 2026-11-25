@@ -109,3 +109,13 @@
 - Evidence / verification status: verified; observed_output: The k=2 case produced a phi candidate that satisfied the quadratic, its discriminant factored n, and RSA decryption produced a readable flag; the flag value was not stored.
 - Generalizable rule and prerequisites: When RSA exposes small-exponent encryptions of d and phi, use e*d - 1 = k*phi with small k to write d in terms of phi, substitute into the encrypted-d equation, and take the polynomial gcd with the encrypted-phi equation modulo n to recover phi. Then factor n from p+q = n - phi + 1.
 - Confirmed helpful uses:
+
+## ctf-crypto-2026-11-25-coppersmith-recovers-a-factor-from-a-scaled-square-root-hint - Coppersmith recovers a factor from a scaled square-root hint
+- Date: 2026-11-25
+- Challenge type: RSA with a public scaled integer hint of sqrt(p) plus sqrt(q), where the factors are 1337-bit primes
+- Symptom / obstacle: The hint was precise enough to approximate sqrt(p)+sqrt(q), but the induced error in p+q was several hundred bits, far too large to round. The modulus was 2674 bits and the factors were 1337 bits.
+- What failed and why: Rounding the hint to p+q, Fermat/close-prime search, and direct factoring failed because the approximation error was much larger than one. The raw ciphertext Jacobi symbols were all +1.
+- What worked: Derived an approximation A to p+q from the hint and n, computed q_approx from the quadratic, and treated delta = q_approx - q as a small root of f(x) = q_approx - x modulo q. Built a Howgrave-Graham lattice with X = 2^620, m = 16, t = 8, reduced it with fpylll, recovered delta and q, and verified q divides n.
+- Evidence / verification status: verified; observed_output: The LLL run returned a root delta whose corresponding q divided the modulus exactly; the factor was 1337 bits and the remaining ciphertext analysis produced a readable flag.
+- Generalizable rule and prerequisites: When a hint gives a high-precision approximation to sqrt(p)+sqrt(q), derive an approximate q, treat delta = q_approx - q as a small root of a linear polynomial modulo q, and use Howgrave-Graham/Coppersmith with beta = 0.5 to recover delta. Then factor n.
+- Confirmed helpful uses:
