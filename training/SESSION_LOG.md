@@ -521,3 +521,15 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Lessons: reviewed the ctf-web lessons and rules; none covered recursive object-graph pollution of framework config or Perl symbol-table pollution, so two lessons were added.
 - Substitution: ctf-web retained per explicit user priority; the archive's official solution was used as a hint after initial analysis.
 - Uncertainty: no Docker or Dancer2; used the actual Flask app and the challenge's Perl copyItems/setAttribute/item_delegate code in a local harness. The chain returned the local proof file content, not a remote flag; the flag value was not stored.
+
+## Cycle 49
+- Date: 2026-11-25
+- Exercise: SunshineCTF-2025-pwn-Canaveral
+- Category: ctf-pwn
+- Level: L2
+- Result: solved
+- Help: none (source provided; no writeup read)
+- Rules: added 1; merged 0; rejected 0 (reuse leave;ret to pass win arguments from a fake frame)
+- Lessons: reviewed the pwn lessons and rules; none covered passing arguments to a prologue-skipped win via the caller's leave;ret and a fake frame, so one lesson was added.
+- Substitution: ctf-pwn selected because the lower-count categories had no allowed offline exercise (forensics dumps and accounts unavailable, ai-ml and malware had no cleared exercise).
+- Uncertainty: compiled the provided source locally with gcc -fno-stack-protector -no-pie, not the remote binary; local shell proof, no remote judge; the challenge flag file was not read or stored.
