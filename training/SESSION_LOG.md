@@ -164,3 +164,14 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Rules: added 0; merged 0; rejected 0
 - Uncertainty: no exercise was attempted and no technical finding was produced.
 - Stop reason: mandatory dirty-worktree stop. training/ENGAGEMENT.md has an uncommitted SunshineCTF clearance edit with unfilled date/basis placeholders; it was not staged, committed, or modified.
+
+## Cycle 17
+- Date: 2026-11-25
+- Exercise: SunshineCTF-2025-reverse-missioncritical1
+- Category: ctf-reverse (lowest-count category with a usable cleared exercise; ctf-misc=1 had no directory free of an individual LICENSE, ctf-ai-ml=2 and ctf-malware=2 are absent from the source, ctf-forensics=3 also had no LICENSE-free directory)
+- Level: L1
+- Result: solved
+- Help: none
+- Rules: added 1; merged 0; rejected 0 (sprintf varargs register order)
+- Lessons: applied ctf-reverse-2026-11-25-overlapping-immediate-stores-when-reconstructing-stack-strin as a related string-reconstruction pattern; the new lesson records the distinct sprintf varargs ordering pitfall.
+- Uncertainty: local success message only; no official judge or remote submission.
