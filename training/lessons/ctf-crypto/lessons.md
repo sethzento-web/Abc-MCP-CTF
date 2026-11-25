@@ -99,3 +99,13 @@
 - Evidence / verification status: verified; observed_output: The binary search found a factor whose product equaled the modulus and whose digit transform matched the other factor; RSA decryption produced a flag-format string with readable words, and the flag value was not stored.
 - Generalizable rule and prerequisites: If one RSA factor is a deterministic nondecreasing digit transformation of the other factor, binary-search the original factor over its bit range using the product n as the monotonic comparator. Verify the digit relation, then decrypt normally with phi.
 - Confirmed helpful uses:
+
+## ctf-crypto-2026-11-25-recover-rsa-phi-from-encrypted-d-and-phi-with-a-small-expone - Recover RSA phi from encrypted d and phi with a small exponent
+- Date: 2026-11-25
+- Challenge type: RSA with e equal to three and public modular cubes of d, phi, and the flag under a 2048-bit modulus
+- Symptom / obstacle: The private exponent d and phi were published only as cubes modulo n. Direct cube-root extraction was infeasible, and the modulus had no factoring weakness.
+- What failed and why: Trying to take cube roots of the encrypted d or phi, or factoring n directly, failed. Treating the two ciphertexts as unrelated modular cubes left no usable equation.
+- What worked: Used the relation e*d - 1 = k*phi for small k, so d equals (k*phi+1)/3. Substituted that into enc_d = d cubed mod n and used enc_phi = phi cubed mod n to obtain a quadratic in phi. Combined the quadratic with the cubic via polynomial division and a gcd modulo n, recovered phi, factored n from p+q = n - phi + 1, and decrypted the flag with d = 3 inverse mod phi.
+- Evidence / verification status: verified; observed_output: The k=2 case produced a phi candidate that satisfied the quadratic, its discriminant factored n, and RSA decryption produced a readable flag; the flag value was not stored.
+- Generalizable rule and prerequisites: When RSA exposes small-exponent encryptions of d and phi, use e*d - 1 = k*phi with small k to write d in terms of phi, substitute into the encrypted-d equation, and take the polynomial gcd with the encrypted-phi equation modulo n to recover phi. Then factor n from p+q = n - phi + 1.
+- Confirmed helpful uses:
