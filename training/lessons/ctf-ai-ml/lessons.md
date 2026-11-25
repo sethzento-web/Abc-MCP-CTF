@@ -9,3 +9,13 @@
 - Evidence / verification status: verified; observed_output: the raw-byte decoder extracted a 334-byte payload whose SHA-256 matched the embedded checksum; the payload contained the fake pwn script and the hidden flag, and a scan of every tensor found no other payload
 - Generalizable rule and prerequisites: Treat untrusted .pth/.pt files as ZIP archives plus pickles: disassemble data.pkl with pickletools instead of unpickling, and extract LSB payloads directly from data/* raw bytes using the float32 item size as the bit stride rather than loading the model.
 - Confirmed helpful uses:
+
+## ctf-ai-ml-2026-11-25-tensor-diagonal-ascii-encoding-in-a-pth-artifact - Tensor diagonal ASCII encoding in a pth artifact
+- Date: 2026-11-25
+- Challenge type: PyTorch .pth artifact with a flag encoded directly in tensor values
+- Symptom / obstacle: The artifact was a zip/pickle model, and loading it could execute embedded code. The tensor was mostly zeros, so strings and generic bit-plane scans found nothing.
+- What failed and why: Treating the artifact as a pickle string search or as LSB stego failed; the stored values were ordinary small integers rather than randomized weights.
+- What worked: Listed the zip entries and read data/0 as raw little-endian float32 without unpickling. The 1600 values were mostly zero; the 40 nonzero values lay on a 40x40 diagonal. Decoding those values as ASCII produced the flag directly, with the remaining diagonal values acting as padding.
+- Evidence / verification status: verified; observed_output: The diagonal nonzero values decoded to the challenge flag, and every other tensor entry was zero.
+- Generalizable rule and prerequisites: For a .pth or tensor artifact with a structured nonzero pattern, map the coordinates and reinterpret the nonzero values as ASCII or bytes before trying bit-plane stego; read data/0 raw as float32 without unpickling. A diagonal of small integers is a strong signal.
+- Confirmed helpful uses:
