@@ -364,3 +364,14 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Rules: added 0; merged 0; rejected 0
 - Lessons: reviewed the Caesar/substitution notes; the binary adds a constant 1 to every byte, and the known prefix revealed the shift. This re-tested documented Caesar analysis, so no new lesson was written.
 - Uncertainty: local `enc.txt` decode; no official judge. The trailing newline also shifted and was ignored.
+
+## Cycle 35
+- Date: 2026-11-25
+- Exercise: SunshineCTF-2025-reverse-SpaceRace
+- Category: ctf-reverse (count 7; the lower-count categories had no remaining local novel exercise)
+- Level: L2
+- Result: solved
+- Help: 2 (the Go server source and symbols exposed the CAN IDs; the telemetry-driven controller was implemented and tested)
+- Rules: added 1; merged 0; rejected 0 (CAN-over-JSON frame and steering loop)
+- Lessons: reviewed the standard CAN-bus note; it did not cover the JSON wrapper or telemetry control loop, so the new lesson records them.
+- Uncertainty: local server; the flag field was present after the finish but its value was not stored. No remote judge.
