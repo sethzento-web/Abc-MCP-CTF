@@ -32,5 +32,4 @@ see AGENTS.md for completion and user-directed stopping conditions.
 Offline artifacts and localhost-only containers. The user has read each
 source's rules on AI assistance and automation. Anything not listed here is
 not cleared; the agent must not use it unattended.
-- CyberApocalypse-2025 archive (downloaded artifacts) | AI/automation allowed: <yes/no> | checked: 2026-11-25
-- CyberGame-2026 archive (downloaded artifacts) | AI/automation allowed: <yes/no> | checked: 2026-11-25
+- <source name or URL> | AI/automation allowed: <yes/no> | checked: <date>
