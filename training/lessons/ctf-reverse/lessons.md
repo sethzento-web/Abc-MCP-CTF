@@ -49,3 +49,13 @@
 - Evidence / verification status: verified; observed_output: The ctypes-composed candidate for the launch second printed the local marker, while a fixed guess printed the failure message from the same binary.
 - Generalizable rule and prerequisites: When reproducing a C expression that packs PRNG outputs into a fixed-width integer with shifts, mirror each shift and mask the final value to the C destination width; a shift near the width discards that output's high bits. Seed the same libc and consume the calls in the same order.
 - Confirmed helpful uses:
+
+## ctf-reverse-2026-11-25-excel-per-character-neural-net-recovered-by-256-input-enumer - Excel per-character neural net recovered by 256-input enumeration
+- Date: 2026-11-25
+- Challenge type: XLSX flag checker with hidden BITS, WEIGHTS, and VERIFY sheets implementing a per-character 8-bit classifier
+- Symptom / obstacle: The visible sheet only returned Correct or Incorrect. The bit extraction, weights, and verification formulas were hidden in other sheets, and brute-forcing the 27-character flag was infeasible.
+- What failed and why: Treating the workbook as one monolithic model or trying to invert the full 27-character network was unnecessary. Several high-byte values also passed each position because the model was trained only on ASCII.
+- What worked: Parsed the VERIFY formulas to map each character position to its 26-row weight block: eight input weights for each of eight hidden units, eight hidden biases, eight output weights, and one output bias. Reproduced the ReLU hidden layer and the step output, then evaluated all 256 byte values per position. The unique printable ASCII candidates formed a readable flag.
+- Evidence / verification status: verified; observed_output: All 27 recovered printable characters produced output 1, the visible Z1 sum matched 27, and the resulting string was a coherent flag-format value.
+- Generalizable rule and prerequisites: When a spreadsheet flag checker scores each character position independently, parse the formula blocks, extract the per-position weights and biases, and enumerate all 256 byte inputs per position. Keep printable ASCII candidates and use word structure to resolve false positives.
+- Confirmed helpful uses:
