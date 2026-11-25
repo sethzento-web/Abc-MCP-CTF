@@ -211,3 +211,4 @@ Lookup usernames across gaming platforms (Steam, Xbox, PSN, MMOs) for character 
 
 Before a matching task, read `../training/lessons/ctf-osint/lessons.md` if present.
 Append only eligible evidence-linked rules under the [learning protocol](../training/LESSONS.md); this entire section is limited to 40 lines.
+- For an address-format OSINT flag, verify street number, exact postal code, city, and region from local listings after identifying the building; do not stop at the building name or a generic city postal code. [Evidence](../training/lessons/ctf-osint/lessons.md#ctf-osint-2026-11-25-exact-address-verification-for-osint-flags---exact-address-verification-for-osint-flags)
