@@ -39,3 +39,13 @@
 - Evidence / verification status: verified; observed_output: The reconstruction matched the reference PDF byte-for-byte, rendered 484 pages, and the page-two image contained the flag; the capture-order and wrong-piece-length attempts produced corrupt documents.
 - Generalizable rule and prerequisites: To rebuild a BitTorrent download from a pcap, reassemble the server-to-client TCP stream, skip the handshake, parse length-prefixed messages, and place type-7 piece payloads at index times piece length plus begin. Infer the piece length from full-piece coverage and file size, and verify internal structure, not just the file header.
 - Confirmed helpful uses:
+
+## ctf-forensics-2026-11-25-ole-package-in-docx-exposes-the-payload-via-ole10native - OLE package in DOCX exposes the payload via Ole10Native
+- Date: 2026-11-25
+- Challenge type: DOCX with an embedded OLE package object; the flag is encoded in the package payload
+- Symptom / obstacle: The document looked normal and its document XML and media images contained no flag. The embedded object was an OLE Compound File with named streams, not a plain text or executable attachment.
+- What failed and why: Reading the document XML and extracting the media images did not reveal the flag. Treating the embedded object as a PE or ELF also failed because it is a Compound File with an Ole10Native stream.
+- What worked: Unzipped the DOCX, extracted word/embeddings/oleObject1.bin, listed its streams with 7z, and located the Ole10Native stream. Its printable payload was base64; decoding it and applying ROT13 produced a flag-format string.
+- Evidence / verification status: verified; observed_output: The Ole10Native stream contained a base64 value; base64 decoding followed by ROT13 produced a flag-format string with readable words.
+- Generalizable rule and prerequisites: For an OOXML document with an embedded OLE object, unzip it and inspect word/embeddings/*.bin as a Compound File. The Ole10Native stream contains the original path and embedded payload, which may have base64 or ROT13 layers.
+- Confirmed helpful uses:
