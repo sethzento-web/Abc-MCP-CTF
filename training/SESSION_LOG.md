@@ -70,7 +70,7 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Result: solved
 - Help: 3 (full writeup after overcomplicating with architecture/Chile)
 - Rules: added 0; merged 0; rejected 1 (visible-address-fragment search is covered)
-- Uncertainty: flag came from the writeup, not an independent solve; address was 356 Coventry Road.
+- Uncertainty: flag came from the writeup, not an independent solve; address was confirmed from a local listing.
 
 ## Cycle 8
 - Date: 2026-11-25
@@ -88,6 +88,20 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Category: ctf-osint
 - Level: L1
 - Result: solved
-- Help: 3 (full writeup; true name was Lia Fail, not the English epithet)
+- Help: 3 (full writeup; the expected name was the local/original name, not the English epithet)
 - Rules: added 0; merged 0; rejected 1 (no independent verification)
 - Uncertainty: second full-writeup OSINT solve in a row; image-search prerequisite is weak.
+
+## Cycle 10
+- Date: 2026-11-25
+- Exercise: CyberApocalypse-2025-osint-The_Mechanical_Birds_Nest
+- Category: ctf-osint
+- Level: L2
+- Result: solved
+- Help: 3 (full writeup; coordinates)
+- Rules: added 0; merged 0; rejected 1 (writeup-assisted, no independent verification)
+- Uncertainty: third consecutive full-writeup OSINT solve; independent image-search workflow unavailable.
+
+## Stop
+- Date: 2026-11-25
+- Reason: deterministic target selection still points to ctf-osint, but the last three OSINT cycles required hint/full-writeup help and the available toolchain cannot upload a local image to a reverse-image engine. Continuing would force another writeup cycle, while switching categories would violate the target-selection rule. This is an unresolved training-protocol/tooling contradiction requiring user guidance.

@@ -9,3 +9,4 @@ CyberGame-2026-malware-Reversing_Matrix_sudoku
 CyberApocalypse-2025-osint-The_Hillside_Haven
 CyberGame-2026-malware-To_True_or_Not_To_True
 CyberApocalypse-2025-osint-The_Stone_That_Whispers
+CyberApocalypse-2025-osint-The_Mechanical_Birds_Nest
