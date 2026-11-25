@@ -475,3 +475,14 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Rules: added 0; merged 0; rejected 0
 - Lessons: reviewed the Legendre/Jacobi and Coppersmith notes. The Jacobi symbol of every ciphertext was +1 because the base is a non-residue modulo both primes, so the intended bit leak needs factoring. The scaled square-root hint gives only an approximate p+q, and the approximate-sum Coppersmith/lattice step was not implemented.
 - Uncertainty: the challenge may still be solvable with a lattice/Coppersmith tool; no flag was recovered.
+
+## Cycle 45
+- Date: 2026-11-25
+- Exercise: cryptohack-DUCTF2020-1337crypt (retry of the Cycle 44 abandoned attempt)
+- Category: ctf-crypto
+- Level: L3
+- Result: solved
+- Help: 1 (release source/hint; no writeup; used the newly installed fpylll lattice tooling)
+- Rules: added 2; merged 0; rejected 0 (scaled sqrt-hint Coppersmith; Legendre parity bit leak)
+- Lessons: reviewed the Coppersmith and Legendre notes; the new lessons record the approximate-factor lattice and the square-mask parity oracle.
+- Uncertainty: static output; no official judge. The Coppersmith parameters were X=2^620, m=16, t=8; the flag value was not stored.
