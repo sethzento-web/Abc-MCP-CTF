@@ -79,3 +79,13 @@
 - Evidence / verification status: verified; executed_payload: The copied-up payload ran with euid 0, wrote the root flag to a readable path, and created a SUID bash that confirmed euid=0(root).
 - Generalizable rule and prerequisites: On kernels before the CVE-2023-0386 fix with unprivileged user namespaces enabled, use the OverlayFS FUSE copy-up exploit: pre-create the FUSE mount parent, serve a SUID root payload through FUSE as the lower layer, trigger copy-up as an unprivileged user, and execute the copied-up file. Prerequisites: FUSE, overlayfs in user namespaces, and a build toolchain; use a non-interactive payload over remote exec.
 - Confirmed helpful uses:
+
+## ctf-pwn-2026-11-25-reuse-leave-ret-to-pass-win-arguments-from-a-fake-frame - Reuse leave ret to pass win arguments from a fake frame
+- Date: 2026-11-25
+- Challenge type: 64-bit non-PIE stack overflow with a two-argument win function and no usable pop rdi or pop rsi gadgets
+- Symptom / obstacle: The win function required edi=0x31337 and rsi pointing to '/bin/sh'. The binary had no pop rdi or pop rsi gadget, NX blocked shellcode, and the 100-byte read limit made a long ROP chain impractical.
+- What failed and why: A plain ret2win only controls RIP, so stack arguments after the return address never reached edi or rsi. Adding a pop rbp gadget plus a separate ret for alignment pushed the chain over the 100-byte read, and the truncated chain crashed.
+- What worked: Overwrote the saved RBP at offset 64 with a pointer to a fake frame inside the buffer and the saved RIP at offset 72 with the win comparison after its prologue. The vulnerable function's own leave;ret loaded the fake RBP and returned into win, which read the first argument from [rbp-4] and the second from [rbp-0x10]. The fake frame held 0x31337, a pointer to the .rodata '/bin/sh' string, a dummy RBP, and a return address, all within an 80-byte payload.
+- Evidence / verification status: verified; executed_payload: The local binary compiled from the provided source spawned /bin/sh through the fake-frame chain; sending a cat command returned the local proof file marker and the DONE sentinel, confirming command execution without reading the challenge flag file.
+- Generalizable rule and prerequisites: When a ret2win target takes arguments but the binary lacks pop rdi and pop rsi gadgets, check whether the vulnerable function ends in leave;ret: overwrite the saved rbp with a fake frame inside the buffer, return to the target just after its prologue, and place the arguments at [rbp-4] and [rbp-0x10] with a dummy rbp and return address at [rbp] and [rbp+8]. Keep the payload within the read length and use a .rodata string pointer instead of a second stack address when possible.
+- Confirmed helpful uses:
