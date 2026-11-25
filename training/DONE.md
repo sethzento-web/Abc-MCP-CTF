@@ -29,3 +29,4 @@ SunshineCTF-2025-crypto-Plutonian
 SunshineCTF-2025-reverse-RomanRomance
 SunshineCTF-2025-reverse-SpaceRace
 SunshineCTF-2025-reverse-PalatinePack
+SunshineCTF-2025-scripting-HailMary

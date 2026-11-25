@@ -386,3 +386,14 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Rules: added 1; merged 0; rejected 0 (nibble-expansion inverse)
 - Lessons: reviewed the custom-cipher/packer notes; none covered split-nibble expansion, so the new lesson records it.
 - Uncertainty: local encrypted flag; the plaintext flag value was not stored. No remote judge.
+
+## Cycle 37
+- Date: 2026-11-25
+- Exercise: SunshineCTF-2025-scripting-HailMary
+- Category: ctf-misc (count 4; lowest verified-lesson count with a local artifact)
+- Level: L2
+- Result: solved
+- Help: 1 (the server source described the sigmoid and weight generation; the probing optimizer was implemented independently)
+- Rules: added 1; merged 0; rejected 0 (coordinate-sign probing of a hidden logistic model)
+- Lessons: reviewed the ctf-misc and ctf-ai-ml notes; none covered black-box coordinate sign probing, so the new lesson records it.
+- Uncertainty: local server; the flag was hardcoded and was not stored. No remote judge.
