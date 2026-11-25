@@ -1,5 +1,5 @@
 # Training checkpoint
 
-Cycle: 1
-Next target: ctf-malware
-Context: sanity check solved by reading plaintext source; escalating to DamCTF danceparty-1 static config analysis.
+Cycle: 2
+Next target: ctf-osint
+Context: malware now has 1 verified lesson; OSINT has 0. Moving to OSINT at L1/L2; do not repeat malware more than 3 cycles.
