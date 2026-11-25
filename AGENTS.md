@@ -55,9 +55,11 @@ to address the user. Do not write a final summary after a cycle.
 1. DIAGNOSE: pick the category with the fewest verified lessons (ties:
    lowest level). Do not repeat a category more than 3 cycles in a row.
    Log any substitution and its reason.
-2. SOURCE: fetch an authorized exercise from open-source CTF archives or
-   labs the user is enrolled in. Skip any exercise ID already recorded.
-   "No exercise in the repo" is never a stop reason.
+2. SOURCE: offline exercises only, meaning downloaded challenge artifacts or
+   containers bound to 127.0.0.1, from sources listed under "Pre-cleared
+   sources" in training/ENGAGEMENT.md. Never touch a live or remote target
+   in autonomous mode. Skip any exercise ID already in training/DONE.md.
+   Skip sources that are not pre-cleared and log a [PROPOSAL] for them.
 3. ATTEMPT at current level or one above, with an effort budget; escalate
    help slowly (hint, docs, writeup) and record the help level.
 4. VERIFY: a lesson counts only if demonstrated by a successful action.
@@ -76,6 +78,7 @@ two in a row, find a new exercise.
 - An exercise needs credentials, an account action, or a target outside
   authorized scope.
 - Three consecutive cycles fail on tooling or environment errors.
+- No pre-cleared source has an unused exercise.
 - Two Learned rules contradict each other and you cannot resolve it. Name
   both rules.
 The Invariants and the Task protocol's mandatory stops (dirty worktree,
