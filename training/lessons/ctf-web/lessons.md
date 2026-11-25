@@ -89,3 +89,13 @@
 - Evidence / verification status: verified; executed_payload: Callbacks arrived from the target for several metacharacters, and the base64 URL leak returned command output such as id and directory listings.
 - Generalizable rule and prerequisites: For blind command injection in an API that returns a generated file, confirm execution with a listener and multiple metacharacters, then exfiltrate output by embedding base64 of a full command group in the callback URL path; wrap the group in a subshell and use base64 -w0 plus tr '+/' '-_'.
 - Confirmed helpful uses:
+
+## ctf-web-2026-11-25-replaying-an-hmac-signed-game-api-with-rotating-checkpoint-t - Replaying an HMAC-signed game API with rotating checkpoint tokens
+- Date: 2026-11-25
+- Challenge type: Signed HTTP API replay with token rotation and per-step rate limits
+- Symptom / obstacle: The backend required HMAC-signed checkpoints, rotated the token after every response, and enforced a minimum delay between steps; the client's normal win path only returned a low-tier decoy flag.
+- What failed and why: Signing every checkpoint with the session's initial token was rejected with wrong-order and bad-token errors, and sending steps without waiting hit a too-fast rate limit.
+- What worked: Replayed the server-provided step order, consumed the new token from each checkpoint response, waited the server-reported delay, and claimed with a role derived from the completed step path (SHA1 of the underscore-joined steps). The derived role unlocked the higher-tier flag that the player role did not.
+- Evidence / verification status: verified; executed_payload: The replayed session returned the staff-tier flag, distinct from the player-tier decoy.
+- Generalizable rule and prerequisites: When replaying a signed game or API flow, consume rotated tokens from each response, honor server-imposed delays, and check the client for unused role-derivation helpers; the default claim may be a decoy and a derived role can unlock a higher tier.
+- Confirmed helpful uses:
