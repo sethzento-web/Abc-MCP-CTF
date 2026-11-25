@@ -1,5 +1,5 @@
 # Training checkpoint
 
-Cycle: 0
+Cycle: 1
 Next target: ctf-malware
-Context: continuous mode initialized; weakest verified-lesson count is ctf-malware (0), then ctf-osint (0).
+Context: sanity check solved by reading plaintext source; escalating to DamCTF danceparty-1 static config analysis.
