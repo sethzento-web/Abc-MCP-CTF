@@ -129,3 +129,9 @@ You cannot ask questions in autonomous mode; the question tool is cancelled
 with an instruction to make assumptions. Treat that as a stop signal. Every
 "stop and ask" rule means: stop, record the reason, and end. Never make
 assumptions in order to continue past a protocol rule.
+
+### Unattended runs
+You cannot ask questions in autonomous mode; the question tool is cancelled
+with an instruction to make assumptions. Treat that as a stop signal. Every
+"stop and ask" rule means: stop, record the reason, and end. Never make
+assumptions in order to continue past a protocol rule.
