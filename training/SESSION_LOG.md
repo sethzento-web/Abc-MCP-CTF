@@ -197,3 +197,14 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Rules: added 1; merged 0; rejected 0 (packed PRNG outputs and destination-width truncation)
 - Lessons: applied ctf-crypto's documented ctypes srand/rand synchronization; the new lesson records the packed-value width pitfall.
 - Uncertainty: local compile with a local marker; no remote judge. The solve raced time(NULL) successfully on the first attempt.
+
+## Cycle 20
+- Date: 2026-11-25
+- Exercise: SunshineCTF-2025-pwn-CloneArmy
+- Category: ctf-pwn (tie at 5 verified lessons with ctf-crypto and ctf-reverse; ctf-reverse had no accessible local binary, ctf-crypto's remaining exercise re-tested documented ECB block splicing, so ctf-pwn was selected for its novel realloc-failure write primitive)
+- Level: L3
+- Result: solved
+- Help: 2 (the published challenge source comments described the realloc-failure and float-field primitives; no writeup used)
+- Rules: added 1; merged 0; rejected 0 (realloc-failure absolute write and float bit-pattern stores)
+- Lessons: reviewed the existing ctf-pwn lessons; none covered the failed-realloc absolute-write pattern, so the new lesson records it.
+- Uncertainty: local build with the system libc, a 512 MiB address-space limit, and a local marker; no remote judge or official libc. The first maps read raced the exec and selected the shell's libc base; reading after startup fixed it.

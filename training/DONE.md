@@ -13,3 +13,4 @@ CyberApocalypse-2025-osint-The_Mechanical_Birds_Nest
 SunshineCTF-2025-reverse-missioncritical1
 SunshineCTF-2025-crypto-BitsOfSpace
 SunshineCTF-2025-reverse-NumbersGame
+SunshineCTF-2025-pwn-CloneArmy
