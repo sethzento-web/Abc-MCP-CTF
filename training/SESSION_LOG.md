@@ -320,3 +320,14 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Rules: added 1; merged 0; rejected 0 (SSTI parameter-smuggling blocklist bypass)
 - Lessons: reviewed the SSTI and SSRF notes; the new lesson records smuggling forbidden attribute names in unchecked query parameters.
 - Uncertainty: local Flask run with a local marker; the production flag path differs, and no remote judge was used.
+
+## Cycle 31
+- Date: 2026-11-25
+- Exercise: SunshineCTF-2025-forensics-Pretty-Delicious-Food
+- Category: ctf-forensics (count 5, tied with ctf-web at 5; selected the lower-level local artifact)
+- Level: L1
+- Result: solved
+- Help: none
+- Rules: added 0; merged 0; rejected 0
+- Lessons: reviewed the PDF/binwalk and base64 notes; this cycle re-tested documented PDF embedded-file extraction and base64 decoding, so no new lesson was written.
+- Uncertainty: local extraction; no official judge. The embedded payload was a base64 assignment, and the decoded value had the flag format.
