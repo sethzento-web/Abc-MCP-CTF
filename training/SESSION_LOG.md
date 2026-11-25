@@ -31,3 +31,13 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Help: 1 (self-derived visual identification; one targeted web confirmation)
 - Rules: added 0; merged 0; rejected 1 (reverse-image/Commons comparison is already covered)
 - Uncertainty: no official judge; flag confirmed by a public search snippet.
+
+## Cycle 4
+- Date: 2026-11-25
+- Exercise: CyberApocalypse-2025-osint-The_Ancient_Citadel
+- Category: ctf-osint
+- Level: L2
+- Result: solved
+- Help: 1 (targeted building/address searches; no official submit)
+- Rules: added 1; merged 0; rejected 0 (exact address verification)
+- Uncertainty: no official judge; postal code confirmed by local listing.
