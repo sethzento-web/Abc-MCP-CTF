@@ -69,3 +69,13 @@
 - Evidence / verification status: verified; observed_output: Decrypting the captured login and chat payloads produced readable usernames, passwords, and chat text; one chat message contained the flag.
 - Generalizable rule and prerequisites: When a binary protocol sends a plaintext per-packet key and an encrypted payload, reverse the key schedule from the send path, extract its constant tables, and reproduce the stream cipher to decrypt the capture. If the code is RC4-like, implement KSA and PRGA with the expanded key and XOR the ciphertext.
 - Confirmed helpful uses:
+
+## ctf-reverse-2026-11-25-can-over-json-telemetry-control-for-a-rover-simulation - CAN-over-JSON telemetry control for a rover simulation
+- Date: 2026-11-25
+- Challenge type: Go rover simulation exposing JSON telemetry and accepting CAN frames as hex over stdin, with a client control loop left unimplemented
+- Symptom / obstacle: The client skeleton had no controls. The frame format and arbitration IDs were only in the server binary, and driving straight at full throttle crashed into the first obstacle.
+- What failed and why: Sending high-level JSON commands or keyboard-like values was ignored because the parser required a raw CAN frame. Full throttle with neutral steering crashed at the first obstacle.
+- What worked: Reversed the frame parser to two-byte big-endian arbitration ID, one DLC byte, and data, then mapped the throttle, steering, brake, stabilize, and reset IDs. Implemented a loop that keeps throttle at 100, reads the nearest obstacle distance and lateral position from telemetry, and steers toward the side with more clearance; on a crash it sent reset and resumed. The rover reached the finish and the server returned the flag field.
+- Evidence / verification status: verified; observed_output: Telemetry status became finished and the flag field was non-null after the control loop; the flag value was not stored.
+- Generalizable rule and prerequisites: For a CAN-over-JSON simulation, encode each frame as a two-byte big-endian arbitration ID, one DLC byte, and data. Map the IDs from the binary, then steer using the telemetry's obstacle ahead-distance and lateral position toward the side with the most clearance.
+- Confirmed helpful uses:
