@@ -309,3 +309,14 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Rules: added 1; merged 0; rejected 0 (per-character Excel model enumeration)
 - Lessons: reviewed the ctf-reverse and ctf-ai-ml lessons; none covered spreadsheet neural-network reversal, so the new lesson records it.
 - Uncertainty: local xlsx evaluation; no official judge. High-byte false positives were filtered to printable ASCII, and all 27 positions passed.
+
+## Cycle 30
+- Date: 2026-11-25
+- Exercise: SunshineCTF-2025-web-WebForge
+- Category: ctf-web (count 4, tied with ctf-misc at 4; ctf-misc had no remaining local artifact, so ctf-web was the lowest usable category)
+- Level: L2
+- Result: solved
+- Help: none (source provided; no writeup used)
+- Rules: added 1; merged 0; rejected 0 (SSTI parameter-smuggling blocklist bypass)
+- Lessons: reviewed the SSTI and SSRF notes; the new lesson records smuggling forbidden attribute names in unchecked query parameters.
+- Uncertainty: local Flask run with a local marker; the production flag path differs, and no remote judge was used.
