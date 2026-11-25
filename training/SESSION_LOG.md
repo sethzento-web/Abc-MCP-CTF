@@ -175,3 +175,14 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Rules: added 1; merged 0; rejected 0 (sprintf varargs register order)
 - Lessons: applied ctf-reverse-2026-11-25-overlapping-immediate-stores-when-reconstructing-stack-strin as a related string-reconstruction pattern; the new lesson records the distinct sprintf varargs ordering pitfall.
 - Uncertainty: local success message only; no official judge or remote submission.
+
+## Cycle 18
+- Date: 2026-11-25
+- Exercise: SunshineCTF-2025-crypto-BitsOfSpace
+- Category: ctf-crypto (tie at 4 verified lessons with ctf-reverse; no approved level file, so selected the category whose cleared exercise offered an unrecorded variation, while ctf-reverse's remaining local exercise re-tested the documented ctypes srand/rand technique)
+- Level: L2
+- Result: solved
+- Help: none
+- Rules: added 1; merged 0; rejected 0 (CBC IV delta enumeration)
+- Lessons: applied ctf-crypto-2026-11-24-deterministic-stream-cipher-keystream-period-recovery as a contrasting mode; the new lesson records the unknown-source IV enumeration variant.
+- Uncertainty: local deployment with a generated key and marker; no remote submission or official judge. The attachment relay copy differs from the server source in stdin handling, so local reproduction used the server source.
