@@ -420,3 +420,14 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Discovery: reviewed the four pending source proposals and their repository sizes/licenses; no download or execution. Google CTF is about 740 MB, cryptohack about 21 MB, picoCTF about 9.5 MB, and RPISEC/MBE about 355 KB.
 - Uncertainty: no exercise was attempted; new source approval is pending. Google CTF exceeds the 200 MB single-fetch limit unless a partial checkout is approved.
 - Stop reason: no cleared source has an eligible novel unused exercise; pending source approvals are required to continue.
+
+## Cycle 40
+- Date: 2026-11-25
+- Exercise: cryptohack-hkcert2021-a-joke-cipher
+- Category: ctf-crypto (count 7; the cryptohack archive is crypto-only, while the lower-count categories had no cleared source with a novel local exercise)
+- Level: L2
+- Result: solved
+- Help: none (the release challenge script and output were used; no writeup)
+- Rules: added 1; merged 0; rejected 0 (public-value collapse of a custom key exchange)
+- Lessons: reviewed the custom-cipher/key-exchange notes; none covered a shared secret that reduces to a product of public values, so the new lesson records it.
+- Uncertainty: static output; no official judge. The decoded flag had the original event format, not the Sunshine format, and was not stored.
