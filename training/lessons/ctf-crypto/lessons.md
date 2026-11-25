@@ -89,3 +89,13 @@
 - Evidence / verification status: verified; observed_output: The complex decryption produced a flag-format string with readable words; no private key recovery or factoring was needed beyond the provided p and q.
 - Generalizable rule and prerequisites: For RSA over Gaussian integers modulo n, compute the unit-group order of Z[i] modulo each prime power p^k: p^(2(k-1)) times (p^2-1) when p is 3 mod 4, or p^(2(k-1)) times (p-1)^2 when p is 1 mod 4. Multiply across factors, invert e modulo that order, and apply the complex power map.
 - Confirmed helpful uses:
+
+## ctf-crypto-2026-11-25-binary-search-a-factor-derived-by-a-monotonic-digit-transfor - Binary-search a factor derived by a monotonic digit transform
+- Date: 2026-11-25
+- Challenge type: RSA where one prime is the base-3 digit string of the other prime reinterpreted as a decimal integer
+- Symptom / obstacle: The public modulus had no obvious shared-prime or close-prime weakness. The second factor was not independent of the first; it was a digit-level transformation, so standard factoring checks failed.
+- What failed and why: Fermat and close-prime tests, shared-prime gcd, and direct factoring did not apply. The transformed factor was much larger than the original and did not behave like a normal RSA prime.
+- What worked: Observed that the transformed factor is nondecreasing in the original factor, so the product with the modulus is monotonic. Binary-searched the 256-bit original factor, computed the digit transformation for each midpoint, and compared the product to the modulus. The exact factor satisfied the relation; standard RSA decryption with phi then recovered the flag.
+- Evidence / verification status: verified; observed_output: The binary search found a factor whose product equaled the modulus and whose digit transform matched the other factor; RSA decryption produced a flag-format string with readable words, and the flag value was not stored.
+- Generalizable rule and prerequisites: If one RSA factor is a deterministic nondecreasing digit transformation of the other factor, binary-search the original factor over its bit range using the product n as the monotonic comparator. Verify the digit relation, then decrypt normally with phi.
+- Confirmed helpful uses:
