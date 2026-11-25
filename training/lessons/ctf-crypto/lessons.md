@@ -49,3 +49,13 @@
 - Evidence / verification status: verified; observed_output: The true candidate produced the restricted-branch message and the local marker; the other three candidates produced unknown-identifier or original-identifier output.
 - Generalizable rule and prerequisites: For an unauthenticated CBC token whose block-0 plaintext must become a target value but whose original value is unknown, enumerate the small known candidate set: XOR the IV with candidate XOR target and test each token; only the true original produces the target. Keep the ciphertext and later plaintext blocks unchanged. This requires no MAC and a block-0 target.
 - Confirmed helpful uses:
+
+## ctf-crypto-2026-11-25-ecb-final-field-splice-needs-a-separate-padding-block - ECB final-field splice needs a separate padding block
+- Date: 2026-11-25
+- Challenge type: AES-ECB JSON cookie with a numeric count in the final field and no MAC
+- Symptom / obstacle: The count threshold was far above the increment limit, and the count occupied the final JSON field. A simple block copy either left the closing brace outside the spliced block or produced invalid PKCS#7 padding.
+- What failed and why: Reusing the original last block kept its padding attached to the old plaintext length, so the forged cookie failed unpadding or JSON parsing. A count block without the closing brace also failed parsing.
+- What worked: Created three cookies: a prefix cookie whose name length placed the count field on a block boundary; a count-block cookie whose name placed the target decimal digits, a closing brace, and trailing spaces at a block boundary; and a pad cookie with a full 0x10 padding block. Concatenated the prefix blocks, the count block, and the padding block. The server removed the padding block, JSON parsing ignored the trailing spaces, and the parsed count exceeded the threshold.
+- Evidence / verification status: verified; observed_output: The forged cookie parsed to the target count above the threshold and the response contained the local marker; a cookie without the separate padding block was rejected.
+- Generalizable rule and prerequisites: For an ECB-encrypted JSON cookie, align the target final-field value in a chosen name block, extract that ciphertext block, include the closing brace and trailing spaces in the same block, and append a separate full PKCS#7 padding block. Unpadding runs before JSON parsing, so the trailing spaces are safe.
+- Confirmed helpful uses:
