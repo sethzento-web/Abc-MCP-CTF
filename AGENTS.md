@@ -72,6 +72,12 @@ to address the user. Do not write a final summary after a cycle.
 4. VERIFY: a lesson counts only if demonstrated by a successful action
    on files actually present under the source path recorded in step 2.
    Before writing any lesson, record that absolute path in the cycle's
+   SESSION_LOG.md entry and confirm with `test -e` that it exists. If the
+   source path does not exist, this is not a valid exercise: do not solve
+   it, do not mark it done, record the missing-path finding as the cycle's
+   stop reason, and end the cycle without a DONE.md entry.
+   on files actually present under the source path recorded in step 2.
+   Before writing any lesson, record that absolute path in the cycle's
    SESSION_LOG.md entry and confirm with `test -e` that it exists. A
    lesson about an exercise you recognize by name but cannot find on
    disk is not eligible to be written, however confident the solve.
