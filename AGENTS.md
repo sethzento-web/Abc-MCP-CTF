@@ -61,10 +61,12 @@ to address the user. Do not write a final summary after a cycle.
 3. ATTEMPT at current level or one above, with an effort budget; escalate
    help slowly (hint, docs, writeup) and record the help level.
 4. VERIFY: a lesson counts only if demonstrated by a successful action.
-5. WRITE: append the lesson and, if general, a one-line rule to the
-   existing Learned rules section. One git commit per learning write.
-6. Append a one-line cycle record (exercise ID, category, level, result,
-   help level, uncertainty) to that category's lessons.md.
+5. WRITE: use training/new_lesson.py for lessons and the Learned rules
+   section for rules, with the commit message formats above. One git
+   commit per learning write, then run the self-check.
+6. Record the cycle in training/SESSION_LOG.md and the exercise ID in
+   training/DONE.md, following the format already used in those files,
+   as a separate commit. Never put cycle records in category lessons.md.
 7. Delete /tmp/ctf and start the next cycle.
 A cycle that only re-tests an existing rule is not a training cycle. After
 two in a row, find a new exercise.
@@ -76,8 +78,11 @@ two in a row, find a new exercise.
 - Three consecutive cycles fail on tooling or environment errors.
 - Two Learned rules contradict each other and you cannot resolve it. Name
   both rules.
-If your reason is not on this list, do not stop: log a [PROPOSAL] and
-continue. Before stopping, record the reason in the category lessons.md.
+The Invariants and the Task protocol's mandatory stops (dirty worktree,
+failed self-check, line caps) always take precedence and are valid stop
+reasons. For any other reason not on this list, do not stop: log a
+[PROPOSAL] and continue. Before stopping, record the reason in
+training/SESSION_LOG.md.
 
 ### Safety
 - Never store credentials, target IPs, or flags.
