@@ -13,3 +13,13 @@
 [CYCLE] 2026-11-25 | ctf-misc-pyjail-lambda-variation | ctf-misc | L1 | solved | help 0 | rules +0/merge0/reject1 | uncertainty: variation confirmed the existing lambda-capture rule, no new lesson.
 [STOP] 2026-11-25 | strict no-new-file rule leaves the lowest-count categories without an exercisable existing target; variation-only cycles cannot add verified lessons. Contradiction requires user guidance.
 [APPROVED] 2026-11-25 | Permit one ephemeral challenge directory under /tmp/ctf per cycle, deleted at cycle end; state remains in lessons.md. Exact change: allow temporary exercise artifacts without adding repo files.
+
+## ctf-misc-2026-11-25-colemak-output-maps-back-to-qwerty-physical-keys - Colemak output maps back to QWERTY physical keys
+- Date: 2026-11-25
+- Challenge type: Text challenge with a flag-shaped string produced under a mismatched keyboard layout, hinted by Colemak wordplay
+- Symptom / obstacle: The ciphertext looked like a flag with substituted letters, but the substitution was not a Caesar shift or an adjacent-key shift. The hint pointed to a named keyboard layout instead.
+- What failed and why: Applying Caesar shifts and simple left/right keyboard shifts did not produce readable text; the mapping required the full Colemak key table, not a per-character offset.
+- What worked: Built the QWERTY-to-Colemak character map from the physical key positions, inverted it so each Colemak output character mapped back to its QWERTY key, and applied that inverse map to the whole string. The prefix became the expected flag format and the body decoded to readable words.
+- Evidence / verification status: verified; observed_output: The inverse Colemak map produced a string starting with the flag prefix and containing readable words; Caesar and adjacent-key mappings did not.
+- Generalizable rule and prerequisites: For a keyboard-layout mismatch, build the target layout's character map from the US QWERTY physical positions, invert it to map each output character back to the QWERTY key, and apply it to the full text. The hint may name the layout in wordplay; verify the result against the known flag prefix.
+- Confirmed helpful uses:
