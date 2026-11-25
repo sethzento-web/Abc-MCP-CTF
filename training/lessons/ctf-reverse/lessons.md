@@ -99,3 +99,13 @@
 - Evidence / verification status: verified; executed_payload: The decompiled client gave the exact signing key and request format; a replayed API session authenticated and returned server-side flags.
 - Generalizable rule and prerequisites: For Godot 4 .NET exports, decompile data_*/<GAME>.dll rather than the .pck: the managed assembly holds networking, keys, and protocol logic, while the pack holds assets. Install an ilspycmd version that matches the local .NET runtime, and treat unused crypto or derivation helpers as hints to hidden server behavior.
 - Confirmed helpful uses:
+
+## ctf-reverse-2026-11-25-can-key-fob-rolling-code-leaks-its-key-and-window-counter - CAN key-fob rolling code leaks its key and window counter
+- Date: 2026-11-25
+- Challenge type: Automotive CAN bus key-fob rolling-code forgery
+- Symptom / obstacle: The fob frame carried a rolling code and an anti-replay counter; the vehicle rejected replayed frames and frames with only the counter advanced, and the fob had no unlock button.
+- What failed and why: Replaying a captured frame, bumping only the sequence or counter, and sweeping command bytes with a stale or replayed frame all failed because the frame check byte and rolling code were bound to a live window.
+- What worked: A separate periodic CAN ID broadcast the rolling window value; its low counter byte incremented about once per second. Grouping fob frames by that value showed a constant code pair and a check byte satisfying check = counter XOR key XOR command, so key = check XOR counter XOR command falls out of one sniffed press. Forging a frame with the current code pair, a recomputed check byte, and a chosen command was accepted; sweeping all 256 command bytes with incrementing counters inside the same roughly one-second window hit the hidden unlock and released the flag on the bus.
+- Evidence / verification status: verified; executed_payload: A forged immobiliser-disarm frame flipped the dashboard state, and the 256-command sweep unlocked the vehicle; the bus-fed flag field then contained the room flag.
+- Generalizable rule and prerequisites: For CAN key-fob rolling codes, check periodic frames for the window value; if the fob check byte equals counter XOR key XOR command, derive the key from one captured frame and forge any command, including a missing unlock, with the current code pair, recomputed check byte, and incrementing counters inside the same window; sweep command bytes when the opcode is unknown.
+- Confirmed helpful uses:
