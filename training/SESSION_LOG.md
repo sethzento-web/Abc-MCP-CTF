@@ -231,3 +231,15 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Lessons: reviewed the existing movfuscation instruction-count note; it did not cover the stack-layout/constant-order difference, so the new lesson records it.
 - Abandoned sub-attempt: HeapX was analyzed and its writeup was read (help 3), but the published libc 2.41 was not present; no HeapX lesson or rule was written.
 - Uncertainty: local run of the actual movfuscated binary with a local marker; no remote judge. The binary's expected suffix was 321n then imda, unlike the source order.
+
+## Cycle 23
+- Date: 2026-11-25
+- Exercise: none; DISCOVERY cycle before source selection
+- Category: not selected (the cleared SunshineCTF source has no usable unused exercise: HeapX needs the missing libc 2.41 for its largebin/printf exploit, and the remaining directories are skipped by the per-directory LICENSE note)
+- Level: N/A
+- Result: stopped
+- Help: none
+- Rules: added 0; merged 0; rejected 0
+- Discovery: appended two neutral candidate-source [PROPOSAL] lines (RPISEC/MBE and CyLabAcademy/picoCTF) after reading their README and LICENSE pages; no candidate was downloaded, installed, or executed.
+- Uncertainty: the new sources and the pending SunshineCTF LICENSE clarification require user approval; no exercise was attempted and no technical finding was produced.
+- Stop reason: no cleared source has a usable unused exercise; discovery proposals are pending, and the discovery cycle ends here per protocol.
