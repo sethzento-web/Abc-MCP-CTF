@@ -545,3 +545,17 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Lessons: reviewed the pwn lessons and rules; none covered format-string writes through a buffer that overlaps the variadic stack slots, so one lesson was added.
 - Substitution: ctf-pwn retained because the lower-count categories still lack allowed offline exercises.
 - Uncertainty: locally compiled binary, not the remote build; local proof file, no remote judge; the challenge flag file was not read or stored.
+
+## Cycle 51
+- Date: 2026-11-25
+- Exercise: google-ctf-2025-misc-hwsim
+- Category: ctf-misc
+- Level: L3
+- Result: solved
+- Help: official solution.md hint (inconsistent circuit only for reads) after reading chal.py and README; implemented the 115-gate design and verified locally
+- Rules: added 1; merged 0; rejected 0 (contradictory circuit hides selected decoder inputs from Z3)
+- Lessons: reviewed the misc lessons and rules; none covered excluding an input class from Z3 verification with a contradictory gate, so one lesson was added.
+- Substitution: ctf-misc selected as the lowest-count category with an allowed offline exercise; hwsim is self-contained Python/Z3.
+- Uncertainty: local proof flag in flag.py, no remote service; z3 5.4.1 in the venv; the real challenge flag was not read or stored.
+
+[STOP] 2026-11-25 | ctf-web lessons are at 141/150 lines, so further web lessons require consolidation approval; the lower-count categories with allowed offline exercises are exhausted for now (forensics dumps and accounts unavailable, ai-ml and malware have no cleared exercise).
