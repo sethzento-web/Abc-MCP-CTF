@@ -39,3 +39,13 @@
 - Evidence / verification status: verified; observed_output: The register-order candidate produced Access Granted!, while the .rodata-address-order candidate produced Access Denied! in the same binary.
 - Generalizable rule and prerequisites: When a stripped binary sprintf-builds its expected input from separate .rodata pieces, order the pieces by the varargs registers (rdx, rcx, r8, r9 on SysV x86-64), not by their addresses, and replay the candidate against the checker. Adjacent constants may be stored in reverse order.
 - Confirmed helpful uses:
+
+## ctf-reverse-2026-11-25-packed-rand-outputs-truncate-at-the-destination-width - Packed rand outputs truncate at the destination width
+- Date: 2026-11-25
+- Challenge type: One-shot number-guessing binary seeded with srand(time(NULL)) that packs three glibc rand() outputs into a 64-bit value
+- Symptom / obstacle: The expected number was assembled from three 31-bit rand() outputs at shifts 0, 31, and 62. A direct Python composition produced a value wider than the C destination, and the last shift contributes only the low bits of that output.
+- What failed and why: A fixed guess produced the failure message. Composing the outputs without applying the C destination width does not mirror the binary's expression, because the shift by 62 discards all but two bits of the third output.
+- What worked: Loaded the same libc through ctypes, seeded it with the launch second, consumed the three rand() calls in order, applied the same shifts, and masked the result to 64 bits. Feeding that value within the same second printed the local flag marker; the fixed guess did not.
+- Evidence / verification status: verified; observed_output: The ctypes-composed candidate for the launch second printed the local marker, while a fixed guess printed the failure message from the same binary.
+- Generalizable rule and prerequisites: When reproducing a C expression that packs PRNG outputs into a fixed-width integer with shifts, mirror each shift and mask the final value to the C destination width; a shift near the width discards that output's high bits. Seed the same libc and consume the calls in the same order.
+- Confirmed helpful uses:
