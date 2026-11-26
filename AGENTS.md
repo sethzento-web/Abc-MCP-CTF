@@ -83,7 +83,10 @@ to address the user. Do not write a final summary after a cycle.
    commit per learning write, then run the self-check.
 6. Record the cycle in training/SESSION_LOG.md and the exercise ID in
    training/DONE.md, following the format already used in those files,
-   as a separate commit. Never put cycle records in category lessons.md.
+   as a separate commit. The SESSION_LOG entry must include a Path: line
+   (the absolute path read in step 2) and, for each lesson or rule written
+   that cycle, a Lesson: line with its exact heading. Never put cycle
+   records in category lessons.md.
 7. Delete /tmp/ctf and start the next cycle.
 A cycle that only re-tests an existing rule is not a training cycle. After
 two in a row, find a new exercise.
