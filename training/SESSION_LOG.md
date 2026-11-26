@@ -559,3 +559,15 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Uncertainty: local proof flag in flag.py, no remote service; z3 5.4.1 in the venv; the real challenge flag was not read or stored.
 
 [STOP] 2026-11-25 | ctf-web lessons are at 141/150 lines, so further web lessons require consolidation approval; the lower-count categories with allowed offline exercises are exhausted for now (forensics dumps and accounts unavailable, ai-ml and malware have no cleared exercise).
+## Cycle 52
+- Date: 2026-11-26
+- Exercise: SunshineCTF-2025-pwn-Daytona
+- Category: ctf-pwn (lowest verified-lesson count at 10 among eligible categories with a cleared unused exercise; ctf-ai-ml=2 and ctf-malware=2 are tied-lower but have no pre-cleared offline source, so two gap [PROPOSAL] lines were logged; substitution recorded per protocol; checkpoint reset honored by re-running AGENTS.md step 1)
+- Level: L2
+- Result: solved
+- Help: none (provided source and README only; no hint, no writeup read, no external help)
+- Source path: /home/neo/ctf-archive/sunshinectf-2025-public/i95/Daytona (confirmed present with test -e; per-directory MIT license substantively matches repository MIT; not in training/DONE.md; exercise copied to /tmp/ctf and deleted at cycle end; working copy artifacts outside the repo)
+- Rules: added 0; merged 0; rejected 0
+- Lessons: applied ctf-pwn-2026-11-24-return-address-leak-finds-the-overflow-offset (leak-to-find-offset concept) and no-NX shellcode guidance; reviewed ctf-pwn lessons and Learned rules plus pwnable-tw ret-to-stack-shellcode references; no matching lesson for a leaked buffer address printed as buf minus a constant, so one verified lesson was added.
+- Evidence: shipped artifact is statically linked aarch64; host cannot run it (no qemu-aarch64, no root to install, no container runtime); verified on a locally built x86-64 clone from provided source: no canary, executable stack, non-PIE; buf=rbp-0x40; saved return at buf+72; printed leak = buf-0x75; 47-byte x86-64 shellcode + pad + saved-return=buf; marker SHELLCODE_RAN printed; 3/3 reproducible; local proof only; shipped flag file not read or stored; no remote judge.
+- Uncertainty: shipped aarch64 artifact not executed in this environment; aarch64 shellcode bytes would differ; saved-frame-pointer slot size and offset are architecture-specific (verified only for x86-64); no official judge.
