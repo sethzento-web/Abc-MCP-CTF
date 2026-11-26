@@ -233,8 +233,10 @@ Run only when the prompt says "UPGRADE PHASE". Never during a training cycle.
    lessons. Find recurring failures: a category needing hint or writeup help in
    3+ cycles, repeated tooling blocks, or repeated [PROPOSAL] lines.
 2. Pick at most 2 candidates. Each must cite its evidence (cycle numbers) and
-   name a test: a drill in training/drills.py, a case under evals/, or a command
-   whose output changes. No evidence or no test means no change.
+   name a test: an existing drill in training/drills.py or an existing case
+   under evals/. A command or check you write yourself is not a test. No
+   evidence or no existing test means no change; propose a test as a
+   [PROPOSAL] instead.
 3. Work only in a separate worktree:
    git worktree add /tmp/upgrade-wt -b upgrade/<YYYYMMDD>
    Never edit the main worktree or switch its branch. If an unmerged upgrade/*
