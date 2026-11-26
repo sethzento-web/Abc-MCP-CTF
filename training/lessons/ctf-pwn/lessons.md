@@ -109,3 +109,13 @@
 - Evidence / verification status: verified; executed_payload: local x86-64 clone built from provided source printed SHELLCODE_RAN after exploit; three consecutive runs reproduced; leaked value plus 0x75 recovered buf and buf+72 recovered saved return slot; shipped aarch64 binary statically inspected but not executed.
 - Generalizable rule and prerequisites: When a no-canary non-PIE target with executable stack prints a stack address as buf +/- K before an unbounded read into buf, recover buf by inverting K, compute saved-return as buf + buffer_size + saved_frame_pointer (8 on x86-64; confirm per architecture), place shellcode in buf, pad to the saved-return offset, and return to buf; architecture-specific shellcode bytes are required (x86-64 vs aarch64).
 - Confirmed helpful uses:
+
+## ctf-pwn-2026-11-26-preserve-strcmp-gate-substring-while-overflowing-to-ret2win - Preserve strcmp gate substring while overflowing to ret2win
+- Date: 2026-11-26
+- Challenge type: 64-bit non-PIE stack overflow via gets with a strcmp check on a subbuffer before return
+- Symptom / obstacle: A strcmp gate runs after the unbounded read but before returning; padding that overwrites the required substring or its NUL terminator makes the target unreachable.
+- What failed and why: Padding with a non-NUL byte immediately after the required substring makes strcmp compare a longer string and exit; a plain ret2win without satisfying the gate never returns.
+- What worked: Place the required substring at its exact checked offset, put a NUL byte at the substring end, pad to the saved-return offset, then overwrite saved RIP with an optional ret gadget for 16-byte stack alignment followed by the win address. Verified on a locally built no-canary no-PIE clone from provided source: a shell spawned and printed a marker; 3/3 reproducible; no challenge flag read or stored; no remote judge.
+- Evidence / verification status: verified; executed_payload: Local executed payload preserved strcmp(buf+6, "Jaguars") plus its NUL, used saved-return offset 104 on x86-64, returned through a ret gadget to win, spawned /bin/sh, and printed PWNED_MARKER; three consecutive runs reproduced; compiled from provided source with -fno-stack-protector -no-pie; no target IP, credential, or flag stored.
+- Generalizable rule and prerequisites: If an unbounded read is checked by strcmp(subbuf, literal) before return, keep literal plus a NUL at the exact checked offset while padding to saved RIP; then overwrite saved RIP with [optional ret gadget] + <WIN>; verify no canary and known win address.
+- Confirmed helpful uses:
