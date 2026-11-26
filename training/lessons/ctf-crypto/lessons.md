@@ -127,7 +127,7 @@
 - What failed and why: Computing the Jacobi symbol modulo n gave plus one for all ciphertexts. Trying to read the bits without factoring n or assuming the wrong exponent parity produced no readable message.
 - What worked: After factoring n, computed the Legendre symbol of each ciphertext modulo one prime. Because x is a non-residue modulo both primes and the exponent is odd plus the flag bit, the Legendre symbol is minus one for bit zero and plus one for bit one. The r term has an even exponent and is a square, so it does not change the symbol. Reconstructed the flag bits most-significant first.
 - Evidence / verification status: verified; observed_output: The 479 Legendre symbols decoded to a readable flag-format string; the flag value was not stored.
-- Generalizable rule and prerequisites: If c = x to the power (odd + b) times r to an even power modulo n and x is a non-residue modulo a factor p, the Legendre symbol of c modulo p equals the parity of that exponent. Factor n, then use the symbol as a one-bit oracle.
+- Generalizable rule and prerequisites: If c = x to the power (odd + b) times r to an even power modulo n, x is a non-residue modulo a factor p, and r is coprime to p, the Legendre symbol of c modulo p equals the parity of that exponent. Factor n, then use the symbol as a one-bit oracle.
 - Confirmed helpful uses:
 
 ## ctf-crypto-2026-11-25-cfb-with-zero-plaintext-exposes-the-ofb-keystream - CFB with zero plaintext exposes the OFB keystream
