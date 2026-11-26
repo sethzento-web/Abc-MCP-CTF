@@ -584,3 +584,17 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Lessons: applied saved-return-overwrite reasoning and 64-bit stack-alignment ret-gadget notes from ctf-pwn lessons and Learned rules; no exact lesson covered preserving a strcmp literal plus NUL at a fixed checked offset while overflowing to ret2win, so one verified lesson was added. Stated before attempt which lessons would apply.
 - Evidence: provided C source read; locally built x86-64 no-canary no-PIE clone in /tmp/ctf with gcc -std=gnu89 -O0 -fno-stack-protector -no-pie; win address resolved with nm; objdump showed buf at rbp-0x60 and saved return at buf+104; payload kept strcmp(buf+6, "Jaguars") plus NUL at offset 6/13, padded to offset 104, overwrote saved RIP with ret gadget then win; inner /bin/sh printed PWNED_MARKER; 3/3 reproducible; challenge flag file not read; no flag stored.
 - Uncertainty: shipped binary not present in source checkout; verified on locally built clone, not remote service; exact saved-return offset and win/ret addresses are build-specific; no official judge. No source path missing. No suspected injection in read files.
+
+## Cycle 52
+- Date: 2026-11-26
+- Exercise: none; DISCOVERY cycle before source selection
+- Category: ctf-ai-ml, ctf-forensics, ctf-malware (source discovery only)
+- Level: N/A
+- Result: stopped
+- Help: none
+- Rules: added 0; merged 0; rejected 0
+- Path: none (DISCOVERY; no exercise sourced)
+- Lessons: none (no lesson or rule written)
+- Discovery: appended three candidate-source [PROPOSAL] lines to training/PROPOSALS.md after reading each candidate's README, LICENSE, and file tree; no candidate was downloaded, installed, or executed.
+- Uncertainty: no exercise was attempted and no technical finding was produced; source clearance and per-challenge terms remain for user review.
+- Stop reason: DISCOVERY cycle ends after appending proposals, per the BROWSING rules; approvals are pending.
