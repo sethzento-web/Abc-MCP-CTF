@@ -16,7 +16,7 @@
 - Symptom / obstacle: The expected input was not visible as one string. The compiler built it in stack slots with overlapping mov offsets, then subtracted one from each byte before strcmp.
 - What failed and why: Concatenating the immediates in source order produced a candidate containing s1mp13 instead of s1mpl3, because the third eight-byte store overlapped the last four bytes of the second store. The binary rejected it.
 - What worked: Read each store offset from the disassembly, mapped every immediate to its exact stack bytes, and dropped the bytes overwritten by the later store. After applying the subtract-one loop, the corrected string passed strcmp and the binary printed its success message.
-- Evidence / verification status: verified; observed_output: The corrected string produced the success message from the binary; the naive concatenation produced the failure message.
+- Evidence / verification status: unverified; source files not retained, not re-checked (pre-provenance cycle, audited 2026-11-26); observed_output: The corrected string produced the success message from the binary; the naive concatenation produced the failure message.
 - Generalizable rule and prerequisites: When reconstructing an embedded stack string from multiple immediate stores, map each store to its exact stack offset and check for overlaps; a later store can overwrite part of an earlier one, so naive concatenation may be wrong. Replay the candidate against the checker after accounting for any post-processing loop.
 - Confirmed helpful uses:
 
@@ -26,7 +26,7 @@
 - Symptom / obstacle: A 5x5 grid key had several sum constraints and seemed to allow many permutations; brute-forcing the grid was infeasible.
 - What failed and why: Assuming a complex magic square or enumerating row permutations did not produce the key.
 - What worked: The row sums 15, 40, 65, 90, and 115 are an arithmetic progression matching five consecutive blocks of 1..25. The canonical row-major matrix passed every constraint, and its SHA-256 key decrypted the AES-CBC payload to the flag.
-- Evidence / verification status: verified; observed_output: Running the checker with the row-major matrix passed all constraints and decrypted the flag; the constraint equations matched exactly.
+- Evidence / verification status: unverified; source files not retained, not re-checked (pre-provenance cycle, audited 2026-11-26); observed_output: Running the checker with the row-major matrix passed all constraints and decrypted the flag; the constraint equations matched exactly.
 - Generalizable rule and prerequisites: When a grid key's row sums form an arithmetic progression, test the canonical row-major consecutive filling, or a simple shifted variant, before brute-force constraint solving; the intended key may be the ordered grid.
 - Confirmed helpful uses:
 
