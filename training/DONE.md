@@ -42,3 +42,4 @@ google-ctf-2025-web-mythos-python
 SunshineCTF-2025-pwn-Canaveral
 SunshineCTF-2025-pwn-Jupiter
 SunshineCTF-2025-pwn-Daytona
+SunshineCTF-2025-pwn-Jacksonville
