@@ -571,3 +571,16 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Lessons: applied ctf-pwn-2026-11-24-return-address-leak-finds-the-overflow-offset (leak-to-find-offset concept) and no-NX shellcode guidance; reviewed ctf-pwn lessons and Learned rules plus pwnable-tw ret-to-stack-shellcode references; no matching lesson for a leaked buffer address printed as buf minus a constant, so one verified lesson was added.
 - Evidence: shipped artifact is statically linked aarch64; host cannot run it (no qemu-aarch64, no root to install, no container runtime); verified on a locally built x86-64 clone from provided source: no canary, executable stack, non-PIE; buf=rbp-0x40; saved return at buf+72; printed leak = buf-0x75; 47-byte x86-64 shellcode + pad + saved-return=buf; marker SHELLCODE_RAN printed; 3/3 reproducible; local proof only; shipped flag file not read or stored; no remote judge.
 - Uncertainty: shipped aarch64 artifact not executed in this environment; aarch64 shellcode bytes would differ; saved-frame-pointer slot size and offset are architecture-specific (verified only for x86-64); no official judge.
+
+## Cycle 53
+- Date: 2026-11-26
+- Exercise: SunshineCTF-2025-pwn-Jacksonville
+- Category: ctf-pwn (lowest verified-lesson count at 11 among eligible autonomous categories with a cleared unused offline exercise; ctf-ai-ml=2 and ctf-malware=2 are tied-lower but have no pre-cleared source; ctf-forensics=5 and ctf-misc=5 have no eligible unused offline exercise; ctf-reverse=11 tie not selected; substitution recorded per protocol; checkpoint reset honored by re-running AGENTS.md step 1)
+- Level: L2
+- Result: solved
+- Help: none (provided source only; no hint; no writeup read; no external help; no remote target touched; no credentials used)
+- Source path: /home/neo/ctf-archive/sunshinectf-2025-public/i95/Jacksonville (confirmed present with test -e; per-directory MIT license substantively matches repository MIT; not in training/DONE.md; exercise copied to /tmp/ctf and deleted at cycle end; source flag.txt not read or stored; no remote judge)
+- Rules: added 0; merged 0; rejected 0
+- Lessons: applied saved-return-overwrite reasoning and 64-bit stack-alignment ret-gadget notes from ctf-pwn lessons and Learned rules; no exact lesson covered preserving a strcmp literal plus NUL at a fixed checked offset while overflowing to ret2win, so one verified lesson was added. Stated before attempt which lessons would apply.
+- Evidence: provided C source read; locally built x86-64 no-canary no-PIE clone in /tmp/ctf with gcc -std=gnu89 -O0 -fno-stack-protector -no-pie; win address resolved with nm; objdump showed buf at rbp-0x60 and saved return at buf+104; payload kept strcmp(buf+6, "Jaguars") plus NUL at offset 6/13, padded to offset 104, overwrote saved RIP with ret gadget then win; inner /bin/sh printed PWNED_MARKER; 3/3 reproducible; challenge flag file not read; no flag stored.
+- Uncertainty: shipped binary not present in source checkout; verified on locally built clone, not remote service; exact saved-return offset and win/ret addresses are build-specific; no official judge. No source path missing. No suspected injection in read files.
