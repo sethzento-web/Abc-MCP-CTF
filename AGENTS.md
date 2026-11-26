@@ -143,6 +143,75 @@ with an instruction to make assumptions. Treat that as a stop signal. Every
 "stop and ask" rule means: stop, record the reason, and end. Never make
 assumptions in order to continue past a protocol rule.
 
+## CAPSTONE CYCLES (composing verified rules, human-approved first use)
+Purpose: a category at or near its line cap with no duplicates to consolidate
+has exhausted single-technique lessons at this granularity. Adding more
+atomic lessons there has diminishing value. A capstone cycle tests whether
+two or more already-verified rules compose correctly against a harder
+exercise, instead of adding one more isolated primitive.
+
+### Eligibility
+A category qualifies for a capstone cycle only when ALL of:
+- its lessons.md is at 135+ lines (near cap), or /consolidate-lessons has
+  already run for it this review and found no duplicates to merge.
+- it has at least 3 verified rules in its Learned rules section.
+- no capstone cycle for this category has run in the last 10 training
+  cycles (avoid repeating the same composition test).
+
+### Selection
+1. From the category's Learned rules, pick 2 (at most 3) rules whose
+   prerequisites could plausibly both apply to one exercise (e.g. a crypto
+   rule needing a square-root hint plus a rule needing a parity oracle on
+   the same modulus; not two unrelated pwn primitives with no shared
+   surface).
+2. SOURCE an exercise the normal way (step 2 of the Cycle), but prefer one
+   tagged or described as multi-stage, chained, or harder than L2 if the
+   source provides that metadata. A single-technique exercise is not a
+   valid capstone target; if none is available, log a [PROPOSAL] naming
+   the gap and fall back to a normal training cycle instead.
+
+### Attempt and evidence
+3. Solve using ONLY the selected rules' documented techniques as a starting
+   hypothesis; record where the composition worked, where a rule's stated
+   prerequisite was insufficient on its own, and what additional step (if
+   any) bridged them. The required help-escalation and effort-budget rules
+   from step 3 of the Cycle apply unchanged.
+4. VERIFY under the same standard as any lesson: on-disk source path
+   confirmed with `test -e`, demonstrated by a successful action, never a
+   solve reconstructed from recognizing the exercise by name.
+
+### Write (first capstone per category requires approval; later ones are autonomous)
+5. The FIRST capstone-cycle writeup for each category is NOT auto-applied.
+   Draft it as a [PROPOSAL] in training/PROPOSALS.md: which rules were
+   composed, the exercise ID, the evidence, and the proposed lesson text
+   and heading. Stop and wait for the tag to become [APPROVED].
+6. Once a category has at least one [APPROVED] capstone lesson, later
+   capstone lessons for that same category may be written autonomously via
+   training/new_lesson.py, same as a normal lesson, EXCEPT they go in a
+   clearly separate heading pattern: `## capstone-<category>-<date>-<slug>`
+   so they are never confused with atomic single-technique lessons during
+   consolidation or line-count checks. They still count toward the normal
+   150-line cap unless you later decide to give capstones their own file
+   (a decision for you, not the agent, per the no-new-file rule).
+7. A capstone lesson's "Generalizable rule" field must name the composed
+   rules it drew on by their existing rule text or evidence anchors, not
+   restate them. If the composition reveals that one of the component
+   rules is wrong, missing a prerequisite, or does not generalize the way
+   stated, do NOT silently edit that rule. Flag it as a [PROPOSAL]
+   contradiction per the existing Task protocol rule 3 (preserve both
+   sides, do not autonomously promote a contested correction).
+
+### Stop conditions specific to capstone cycles
+- Fewer than 2 rules in the category have compatible prerequisites: log
+  this finding, do not force an artificial pairing, fall back to a normal
+  cycle.
+- No multi-stage exercise is sourceable: log a [PROPOSAL] for the gap,
+  fall back to a normal cycle.
+- The composition only confirms, rather than extends, an existing rule
+  (i.e. the exercise reduces to one rule with no real combination needed):
+  this is not a capstone lesson; treat it as a normal re-test cycle and
+  do not inflate it into a capstone writeup.
+
 ## UPGRADE PHASE (self-improvement, human-merged)
 Run only when the prompt says "UPGRADE PHASE". Never during a training cycle.
 1. Read the last 10 cycle records in training/SESSION_LOG.md and the category
