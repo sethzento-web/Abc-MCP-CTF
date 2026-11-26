@@ -598,3 +598,17 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Discovery: appended three candidate-source [PROPOSAL] lines to training/PROPOSALS.md after reading each candidate's README, LICENSE, and file tree; no candidate was downloaded, installed, or executed.
 - Uncertainty: no exercise was attempted and no technical finding was produced; source clearance and per-challenge terms remain for user review.
 - Stop reason: DISCOVERY cycle ends after appending proposals, per the BROWSING rules; approvals are pending.
+## Cycle 54
+- Date: 2026-11-26
+- Exercise: SunshineCTF-2025-pwn-Miami
+- Category: ctf-pwn (lowest verified-lesson count among eligible autonomous categories: ctf-ai-ml=2 and ctf-malware=2 tied-lower but have no pre-cleared source, gap proposals already logged; ctf-misc=5 and ctf-forensics=5 have no eligible unused offline exercise, two gap [PROPOSAL] lines appended; ctf-reverse=11 lacks a runnable offline artifact (Warp source-only, external binary link, no cargo/rustc); ctf-pwn=12 has i95/Miami; not in training/DONE.md; per-directory MIT matches repository MIT; third consecutive ctf-pwn is allowed, not more than 3; no cooldown since no hint/writeup and no tooling block; exercise copied source-only to /tmp/ctf, challenge flag.txt/solve.py/writeup.md not read; artifacts deleted at cycle end)
+- Level: L1
+- Result: solved
+- Help: none (provided miami.c source + README + Build.mk only; no hint; no writeup read; no external help; no remote target touched; no credentials used; source-only; no web search)
+- Path: /home/neo/ctf-archive/sunshinectf-2025-public/i95/Miami
+- Source path check: `test -e /home/neo/ctf-archive/sunshinectf-2025-public/i95/Miami/miami.c` returned OK before writing any lesson; absolute path above read in step 2
+- Rules: added 0; merged 0; rejected 0
+- Lessons applied: ctf-pwn-2026-11-24-return-address-leak-finds-the-overflow-offset (empirical marker/oracle offset scan; here a behavioral 'Access granted' oracle locates the checked int, verified against disassembly) plus general gets() unbounded linear-overflow reasoning; dedup-checked existing ctf-pwn lessons + Learned rules + overflow-basics.md ret2win magic check + advanced-exploits.md Canary-Aware Partial Overflow + struct pointer overwrite + signed integer bypass; the specific no-canary exact-magic in-frame checked-int no-ROP no-address variant was not already covered, so one verified lesson was added.
+- Lesson: ## ctf-pwn-2026-11-26-overwrite-adjacent-checked-int-to-bypass-magic-gate - Overwrite adjacent checked int to bypass magic gate
+- Evidence: dispatched ctf-pwn subagent; verified observed output; locally built x86-64 clone of provided miami.c with gcc -O0 + separate gets() shim (glibc 2.43 removed gets; unmodified gcc -O0 build fails on implicit declaration); own local marker flag in /tmp/ctf read by read_flag; no challenge flag read or stored; no remote judge.
+- Uncertainty: local proof only, not the shipped binary nor remote service; source ships no binary and a remote nc target that is not contacted in autonomous mode; offset 76 and protections (PIE + NX + partial RELRO + no canary) are toolchain-specific on this clone, re-scan empirically on target; no official judge. No suspected injection in read files; challenge-source flag.txt/solve.py/writeup.md not read. Clean worktree before; nothing in live/competition stored.
