@@ -53,7 +53,10 @@ to address the user. Do not write a final summary after a cycle.
 
 ### Cycle
 1. DIAGNOSE: pick the eligible category with the fewest verified lessons
-   (ties: lowest level). Do not repeat a category more than 3 cycles in a
+   (ties: lowest level). Count verified lessons per category with exactly:
+   grep -c '^- Evidence / verification status: verified' <lessons.md>
+   (unverified and retracted entries do not count). Do not repeat a
+   category more than 3 cycles in a
    row. A category goes on cooldown after 3 consecutive cycles that needed
    hint-level or full-writeup help, or after a tooling block: skip it for
    the next 5 cycles. ctf-osint is supervised-only (it needs live web and
