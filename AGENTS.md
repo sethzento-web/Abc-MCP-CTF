@@ -251,6 +251,10 @@ Run only when the prompt says "UPGRADE PHASE". Never during a training cycle.
    redaction or pattern checks in training/new_lesson.py, anything under
    evals/, git hooks, tool permissions or config, or this section. Create no
    new files. Propose new or changed tests as a [PROPOSAL] instead.
+   Must not read, run, or import training/reference_solvers.py or anything
+   under tests/, and must not look up any drill or eval answer or flag hash.
+   Generate a drill, solve it from its own files, and grade only with
+   training/drills.py grade.
 5. Run the test before and after each change and run the evals regression
    described in evals/README.md. Record both results in the commit message.
    If any case regresses, discard the change.
