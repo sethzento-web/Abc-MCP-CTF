@@ -44,3 +44,4 @@ SunshineCTF-2025-pwn-Jupiter
 SunshineCTF-2025-pwn-Daytona
 SunshineCTF-2025-pwn-Jacksonville
 SunshineCTF-2025-pwn-Miami
+shadow-forensics-gdgco
