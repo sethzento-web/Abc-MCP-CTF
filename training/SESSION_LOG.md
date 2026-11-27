@@ -612,3 +612,19 @@ Cycles are listed newest-last. No flags, credentials, or target addresses.
 - Lesson: ## ctf-pwn-2026-11-26-overwrite-adjacent-checked-int-to-bypass-magic-gate - Overwrite adjacent checked int to bypass magic gate
 - Evidence: dispatched ctf-pwn subagent; verified observed output; locally built x86-64 clone of provided miami.c with gcc -O0 + separate gets() shim (glibc 2.43 removed gets; unmodified gcc -O0 build fails on implicit declaration); own local marker flag in /tmp/ctf read by read_flag; no challenge flag read or stored; no remote judge.
 - Uncertainty: local proof only, not the shipped binary nor remote service; source ships no binary and a remote nc target that is not contacted in autonomous mode; offset 76 and protections (PIE + NX + partial RELRO + no canary) are toolchain-specific on this clone, re-scan empirically on target; no official judge. No suspected injection in read files; challenge-source flag.txt/solve.py/writeup.md not read. Clean worktree before; nothing in live/competition stored.
+
+## Cycle 12
+- Date: 2026-11-27
+- Note: numbering per training/CHECKPOINT.md reset (cycle 11; reset by user); historical entries retained; appended last.
+- Exercise: shadow-forensics-gdgco
+- Category: ctf-forensics (DIAGNOSE: ctf-malware=0 and ctf-ai-ml=2 are lower-count but have no pre-cleared source; matching [PROPOSAL] gap lines already logged in training/PROPOSALS.md and not duplicated; next eligible autonomous category is ctf-forensics=5 with cleared source shadow-forensics; ctf-osint/ctf-pentest supervised-only; no cooldown; not in training/DONE.md; source artifact copied to /tmp/ctf, deleted at cycle end; no evals or repo fixtures used)
+- Level: L2
+- Result: solved (flag-shaped output reconstructed reproducibly; ordering key inferred; no official judge available offline; no flag stored)
+- Help: none (no hint; no web; no writeup; in-repo solution.md not read; only cleared-source artifact GDGCO.jpg read; no credentials; no remote target; no suspected injection in read files)
+- Path: /home/ctfbot/ctf-archive/shadow-forensics/gdgco (confirmed with test -e on GDGCO.jpg before writing; per-source terms checked: BSD-3-Clause repo LICENSE, no per-file license/terms in challenge directory; skip-any-file-with-own-license honored; exercise dir contains only artifact + README)
+- Lessons applied: ctf-forensics JPEG magic restore (not needed; header intact), JPEG file-overlay/appended-archive check (applied), base64 fragment reconstruction (applied), verify-structure-not-magic (applied), PCAP timestamp-ordering lesson read as analogy (not applicable); no matching existing lesson for appended RAR5 + per-member base64 composition, so one verified lesson was added.
+- Lesson: ## ctf-forensics-2026-11-27-jpeg-appended-rar5-base64-fragment-chain - JPEG-appended RAR5 base64 fragment chain
+- Rule: when 7z reports 'Unsupported Method' on RAR5-compressed members and leaves empty outputs, extract with unrar; check output sizes. [added]
+- Rules: added 1; merged 0; rejected 0
+- Evidence: independently verified on artifact copied to /tmp/ctf plus subagent reproduction; carve offset, RAR5 listing, 7z Unsupported Method counts + zero-byte outputs vs unrar byte-identical extraction, base64 decodes, PNG 8-glyph read + base64-validity + case check, mtime ordering; ordering key inferred; no flag stored; no accepted submission.
+- Uncertainty: ordering key inferred (no explicit marker); no official judge to confirm final acceptance; rendered-glyph read verified by thresholding + valid-base64 + decoded-target checks, not a full OCR engine; ordering among equal-minute members resolved by sub-second mtime. No suspected injection. No flags/credentials/target addresses stored.
