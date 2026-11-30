@@ -530,7 +530,7 @@ Oracle returns edit distance between guess and secret. Determine length from emp
 ## Learned rules (agent-maintained)
 
 Before a matching task, read `../training/lessons/ctf-misc/lessons.md` if present.
-Append only eligible evidence-linked rules under the [learning protocol](../training/LESSONS.md); this entire section is limited to 40 lines.
+Append only eligible evidence-linked rules under the [learning protocol](../training/LESSONS.md); this entire section is limited to 60 lines.
 - When a pyjail replaces __builtins__, assign the real builtins module to __builtins__ and create a lambda after that assignment; Python 3.10+ captures it, so exec(input()) pivots to an unrestricted second line. [Evidence](../training/lessons/ctf-misc/lessons.md#ctf-misc-2026-11-24-lambda-captures-replaced-builtins-in-pyjail---lambda-captures-replaced-builtins-in-pyjail)
 - When text looks like a flag typed under a different keyboard layout, build the QWERTY-to-layout key map and invert it to recover the physical keys; do not treat it as a Caesar or adjacent-key shift. [Evidence](../training/lessons/ctf-misc/lessons.md#ctf-misc-2026-11-25-colemak-output-maps-back-to-qwerty-physical-keys---colemak-output-maps-back-to-qwerty-physical-keys)
 - For multi-tap keypad text, split same-key digit runs by word context instead of mapping each maximal run to one letter; use the flag prefix to choose between alternate encodings. [Evidence](../training/lessons/ctf-misc/lessons.md#ctf-misc-2026-11-25-multi-tap-keypad-runs-split-by-word-context---multi-tap-keypad-runs-split-by-word-context)

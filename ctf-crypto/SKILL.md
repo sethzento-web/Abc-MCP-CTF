@@ -341,7 +341,7 @@ Divide-and-conquer SPN key recovery: attack each S-box position independently, i
 ## Learned rules (agent-maintained)
 
 Before a matching task, read `../training/lessons/ctf-crypto/lessons.md` if present.
-Append only eligible evidence-linked rules under the [learning protocol](../training/LESSONS.md); this entire section is limited to 40 lines.
+Append only eligible evidence-linked rules under the [learning protocol](../training/LESSONS.md); this entire section is limited to 60 lines.
 - For RSA with a small exponent and a padded plaintext only a few multiples above n, iterate k and take the exact e-th root of c + k*n instead of factoring n. [Evidence](../training/lessons/ctf-crypto/lessons.md#ctf-crypto-2026-11-24-rsa-small-exponent-with-a-few-modulus-wraps---rsa-small-exponent-with-a-few-modulus-wraps)
 - If RSA gives p+q and n, compute phi=n-(p+q)+1, invert e modulo phi, and decrypt c; factoring is unnecessary. [Evidence](../training/lessons/ctf-crypto/lessons.md#ctf-crypto-2026-11-24-rsa-decryption-from-the-sum-of-the-primes---rsa-decryption-from-the-sum-of-the-primes)
 - For repeating-key ciphers with multiple intercepted messages, align each message to key position 0 before combining column statistics; concatenating them shifts the key phase. [Evidence](../training/lessons/ctf-crypto/lessons.md#ctf-crypto-2026-11-24-vigenere-multi-message-key-alignment---vigenere-multi-message-key-alignment)

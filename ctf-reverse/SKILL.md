@@ -195,7 +195,7 @@ Use [field-notes.md](field-notes.md) after the first round of triage when you kn
 ## Learned rules (agent-maintained)
 
 Before a matching task, read `../training/lessons/ctf-reverse/lessons.md` if present.
-Append only eligible evidence-linked rules under the [learning protocol](../training/LESSONS.md); this entire section is limited to 40 lines.
+Append only eligible evidence-linked rules under the [learning protocol](../training/LESSONS.md); this entire section is limited to 60 lines.
 - For Python keygen checkers, extract static key parts and the exact hash-digest index order, compute the digest, and replay the key against the original script; importing may execute the UI. [Evidence](../training/lessons/ctf-reverse/lessons.md#ctf-reverse-2026-11-24-python-keygen-with-sha-256-index-selection---python-keygen-with-sha-256-index-selection)
 - Reconstruct stack strings from exact immediate-store offsets, not naive concatenation; later stores can overlap and overwrite earlier bytes. [Evidence](../training/lessons/ctf-reverse/lessons.md#ctf-reverse-2026-11-25-overlapping-immediate-stores-when-reconstructing-stack-strin---overlapping-immediate-stores-when-reconstructing-stack-strings)
 - If a grid key's row sums form an arithmetic progression, test the row-major consecutive filling before brute-force constraint solving. [Evidence](../training/lessons/ctf-reverse/lessons.md#ctf-reverse-2026-11-25-arithmetic-row-sums-reveal-row-major-grid-key---arithmetic-row-sums-reveal-row-major-grid-key)
