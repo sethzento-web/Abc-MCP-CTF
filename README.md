@@ -9,7 +9,7 @@
 This checkout includes an evidence-driven [competition playbook](COMPETITION.md)
 linked from 13 of 14 skills, corrected technique prerequisites, and repeatable
 [offline practice drills](training/README.md). See
-[the local audit report](training/AUDIT.md) for verified coverage and remaining
+[the local audit report](training/archive/AUDIT.md) for verified coverage and remaining
 tooling gaps. These additions improve reusable guidance; they do not retrain
 the underlying language model.
 
