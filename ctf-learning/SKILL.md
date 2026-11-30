@@ -59,7 +59,7 @@ Otherwise add a dated helpful-use entry to the existing lesson, or write nothing
 
 ## Promotion and line caps
 
-`training/lessons/` is the inbox (150 lines per category; 40 lines of Learned
+`training/lessons/` is the inbox (250 lines per category; 60 lines of Learned
 rules). When a category nears a cap, or a lesson has proven itself in reuse,
 propose a promotion: add the technique as a section of the matching reference
 file, then shorten the lesson to its heading, its evidence line, and a

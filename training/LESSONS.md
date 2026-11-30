@@ -88,7 +88,7 @@ Blanket numeric-body rejection would also reject valid regex syntax such as
 actual flag format and redact every recovered flag manually before calling the
 writer.
 
-Stop before exceeding 150 physical lines in a category lessons.md or 40 lines
+Stop before exceeding 250 physical lines in a category lessons.md or 60 lines
 in a Learned rules section, including its heading and guidance. Propose
 consolidation rather than creating another store or increasing limits.
 

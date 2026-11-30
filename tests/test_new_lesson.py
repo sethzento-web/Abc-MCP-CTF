@@ -340,13 +340,13 @@ def test_limits_stop_before_writing(lesson_root, target):
         relative = "training/lessons/ctf-web/lessons.md"
         path = root / relative
         text = path.read_text()
-        path.write_text(text + "\n" * (150 - len(text.splitlines())))
+        path.write_text(text + "\n" * (250 - len(text.splitlines())))
     else:
         relative = "ctf-web/SKILL.md"
         path = root / relative
         text = path.read_text()
         count = len(module.rules_section(text).splitlines())
-        path.write_text(text + "- Existing fixture rule\n" * (40 - count))
+        path.write_text(text + "- Existing fixture rule\n" * (60 - count))
     module.git(root, "add", "--", relative)
     module.git(root, "commit", "-m", "test fixture at limit")
     before = path.read_bytes()

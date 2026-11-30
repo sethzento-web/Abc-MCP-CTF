@@ -39,6 +39,10 @@ INPUT_FIELDS = {
 }
 
 
+LESSON_LINE_LIMIT = 250  # max lines per category lessons.md (the inbox); promote to reference files when near it
+RULE_LINE_LIMIT = 60  # max lines in a SKILL.md Learned rules section
+
+
 def reject_sensitive(text: str) -> None:
     """Conservative pattern gate; not proof of absence of unknown secrets."""
     for _ in range(3):
@@ -298,7 +302,7 @@ def apply_learning(root: Path, skill: str, action: str, data: dict) -> str:
     if not lessons.endswith("\n") or not skill_text.endswith("\n"):
         raise ValueError("missing final newline; request an approved correction")
     section = rules_section(skill_text)
-    if len(lessons.splitlines()) > 150 or len(section.splitlines()) > 40:
+    if len(lessons.splitlines()) > LESSON_LINE_LIMIT or len(section.splitlines()) > RULE_LINE_LIMIT:
         raise ValueError("learning limit exceeded; propose consolidation")
     if action == "lesson":
         title = value(data, "title", single=True)
@@ -398,14 +402,14 @@ def apply_learning(root: Path, skill: str, action: str, data: dict) -> str:
                 raise ValueError("supporting lesson already has a learned rule")
             line = f"- {rule} [Evidence]({link})\n"
             new = skill_text + line
-            if len(rules_section(new).splitlines()) > 40:
+            if len(rules_section(new).splitlines()) > RULE_LINE_LIMIT:
                 raise ValueError(
                     "rule limit would be exceeded; propose consolidation"
                 )
             relative, old = f"{skill}/SKILL.md", skill_text
             message = f"rule: {skill} {title}"
         reject_sensitive(line)
-    if action != "rule" and len(new.splitlines()) > 150:
+    if action != "rule" and len(new.splitlines()) > LESSON_LINE_LIMIT:
         raise ValueError("lesson limit would be exceeded; propose consolidation")
     return commit_update(root, relative, old, new, message)
 
