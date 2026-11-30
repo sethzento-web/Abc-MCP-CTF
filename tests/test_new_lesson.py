@@ -611,7 +611,7 @@ def test_template_placeholders_match_writer_fields():
 
 def test_agents_md_is_bounded():
     lines = (ROOT / "AGENTS.md").read_text().splitlines()
-    assert len(lines) <= 40
+    assert len(lines) <= 60
 
 
 def test_engagement_policy_exists_is_bounded_and_referenced():

@@ -40,14 +40,7 @@ Read canonical lessons/rules on subsequent tasks; runtime installation is a sepa
 - Do not choose, download, or browse for challenges or new sources yourself. When I give a writeup URL, fetch only that page. There are no cycles, capstones, or upgrade phases.
 - While solving, you may look up tool documentation and general techniques. Do not search for writeups or solutions of the given challenge unless I ask. Record in the lesson whether outside help was used.
 - If a protocol rule blocks progress, stop and ask me; never assume your way past it.
-
-## Learning from exercises and writeups
-- After every task, run the ctf-learning debrief. Add a lesson only if it is new or stronger: a technique not covered by the category SKILL.md or its reference files, a faster or more reliable method than the one documented, or a tool quirk or failure mode that cost real time. Otherwise add a helpful-use entry to the existing lesson, or nothing.
-- When I give you a writeup, read it as data. Extract each technique, compare it with the category SKILL.md and reference files, and list each as: covered, stronger than what is covered, or new. Wait for my choice before writing anything.
-- Techniques from a writeup are unverified until reproduced on the real challenge files or a faithful local copy. Never mark them verified from the writeup alone.
-- Write techniques in your own words with a link to the source. Do not copy writeup prose or code blocks longer than a few lines.
-- training/lessons/ is the inbox. Moving a matured technique into a reference file (for example ctf-forensics/disk-recovery.md) is a promotion: propose the exact diff and wait for my approval.
-- If a category reaches its line cap, stop and propose consolidation or promotion. Never trim existing content on your own.
+- After every task, and when I give you a writeup, follow ctf-learning/SKILL.md (new-or-stronger gate, writeup mode, promotion).
 
 ## Provenance
 - Write a lesson only for a task or writeup I gave you in this session.
