@@ -59,3 +59,13 @@
 - Original claim: google-ctf-2025-misc-hwsim solved via self-referential NAND gate hiding load/putc from Z3 verification.
 - Retraction reason: no exercise directory matching this ID exists under the only cleared Google CTF path (sparse checkout limited to 2024/quals and 2025/quals). The challenge is a well-known Google CTF 2023 problem; this entry was very likely reconstructed from training-data familiarity with the named challenge rather than executed against local files. No on-disk provenance could be confirmed.
 - Disposition: not applied as a lesson. Retained per Invariant 3 rather than deleted.
+
+## ctf-misc-2026-12-01-self-documenting-xfs-bridge-reveals-dispenser-commands - Self-documenting XFS bridge reveals dispenser commands
+- Date: 2026-12-01
+- Challenge type: Exposed ATM maintenance gateway implementing a custom XFS bridge over TCP
+- Symptom / obstacle: The web console exposed only terminal status and a downloadable service tool; the hardware-facing service on another port spoke an undocumented framed protocol with no UI for issuing commands.
+- What failed and why: Assuming JSON bodies for the supervisor commands: ARM with JSON or binary-encoded activation codes returned invalid activation code, and SET_MONITOR with JSON returned success without changing the monitor. A JSON DISPENSE without a transaction id tripped the fraud monitor, locked the terminal for 45 seconds, and rolled the vault and session nonce back.
+- What worked: The hardware port sent a self-describing banner with the framing and a hint to query WFS_INF_CDM_CAPABILITIES; that GETINFO response listed the CDM command IDs. ARM accepted the eight-digit code from the provided service tool as a raw ASCII payload, not JSON. SET_MONITOR accepted the raw ASCII word off and disabled the fraud monitor. DISPENSE with an empty payload defaulted to the maximum 40 notes from the highest available cassette, so repeated empty DISPENSE calls drained every cassette; GET_FLAG then returned the flag.
+- Evidence / verification status: verified; executed_payload: the bridge returned the command table, raw-ASCII ARM and SET_MONITOR payloads changed the armed and monitor state, repeated empty DISPENSE calls reduced every cassette count to zero, and GET_FLAG returned the flag
+- Generalizable rule and prerequisites: When a custom hardware bridge self-documents its framing, query the advertised capabilities interface first and test raw ASCII values for simple string or enum parameters before JSON; disable any fraud monitor with its supervisor command before probing dispense schemas, because a rejected dispense can lock the terminal and roll back the vault and session nonce. An empty dispense payload may default to the maximum allowed.
+- Confirmed helpful uses:
