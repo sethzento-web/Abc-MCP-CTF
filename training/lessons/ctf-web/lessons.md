@@ -159,3 +159,13 @@
 - Evidence / verification status: verified; executed_payload: sh -c id>/tmp/idtest produced a root id in the exfiltrated file while a command substitution was sent literally; the base64 pipeline executed the container enumeration and the listener received the output
 - Generalizable rule and prerequisites: When a command-execution endpoint runs programs without a shell, test sh -c with the command as a single argument; use ${IFS} for spaces and a base64 pipeline for complex scripts. If the response discards output, exfiltrate files with curl --data-binary @<file> to a listener.
 - Confirmed helpful uses:
+
+## ctf-web-2026-12-01-predictable-password-reset-token-from-server-time - Predictable password reset token from server time
+- Date: 2026-12-01
+- Challenge type: Flask app with a SHA1 password-reset token built from server time and username
+- Symptom / obstacle: The reset token depended on the server's current time to hundredths of a second and on the username; the documented parameter name was stale, and the valid account name was not obvious.
+- What failed and why: Deriving tokens from the tester's local clock and timezone and testing only jane, admin, and clarice produced invalid tokens; the source's TEMPORARY parameter returned Invalid parameter on the live app.
+- What worked: Enumerated usernames from the leaked source and included administrator; triggered the forgot-password request and immediately read the server's displayed time from the index page; built tokens as SHA1(server_time_without_milliseconds + '.' + two-digit hundredths + ' . ' + USERNAME.upper()) for all 100 hundredths; discovered the live parameter name token by parameter fuzzing or Arjun; one token for administrator returned the reset page, allowing a password reset and login.
+- Evidence / verification status: unverified; none: Source: user-provided writeup; the writeup reports a valid reset token for the administrator account, but this was not reproduced in the current session.
+- Generalizable rule and prerequisites: When a reset token is a hash of the server timestamp and the username, use the server's own displayed time rather than the tester's clock, try every hundredth of a second, enumerate usernames from the source including administrator, and discover the live parameter name instead of trusting the documented one. Prerequisites: the token hash recipe is known and the server exposes its current time.
+- Confirmed helpful uses:
