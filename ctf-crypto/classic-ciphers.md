@@ -123,6 +123,12 @@ def frequency_attack(ciphertext, key_length):
 3. Key may have "padding" - repeated letters (IICCHHAA instead of ICHA)
 4. Try guessing plaintext words from theme, derive full key
 
+**Multi-message alignment variant:** If each intercepted message restarts the same repeating key, reset its key index to zero before combining frequency counts. For key position `j`, pool that position's samples across messages, then apply the existing shift scorer to the pooled column. Preserve the cipher's actual key-advance rule, including whether punctuation consumes a key position.
+
+Concatenating messages first shifts later messages whenever the preceding key-consuming length is not a multiple of the key length. In the recorded solve, concatenation yielded gibberish; per-message realignment yielded readable plaintext that authenticated to the next level. Do not impose this reset on a protocol that actually carries key phase across messages.
+
+[Evidence](../training/lessons/ctf-crypto/lessons.md#ctf-crypto-2026-11-24-vigenere-multi-message-key-alignment---vigenere-multi-message-key-alignment)
+
 ---
 
 ## Atbash Cipher
@@ -304,6 +310,14 @@ def decrypt(keystream, target_ct):
 ```
 
 **Key insight:** When encryption is deterministic per connection with no nonce/IV, known-plaintext attack is trivial. The challenge is matching backends.
+
+**Short-period additive variant:** First confirm that identical plaintext at the same starting state produces identical ciphertext. Encrypt a long repeated character and look for a short repeating output pattern over several cycles; do not assume the maximal period of a guessed LFSR.
+
+Repeat with a second character and compare the additive and XOR models against the samples. The recorded repeated A/B queries showed a one-letter shift and a fixed short period consistent with addition over the cipher's alphabet. Recover each keystream symbol by subtracting the known plaintext modulo the alphabet size, then subtract the aligned repeating stream from the target; the XOR helpers above are not the decryption operation for this variant.
+
+**Prerequisites:** A demonstrated short period and matching key, starting state, alphabet, and alignment between oracle output and target. Determinism alone does not guarantee a short period. The observed target decrypted to readable English without reading the keyfile.
+
+[Evidence](../training/lessons/ctf-crypto/lessons.md#ctf-crypto-2026-11-24-deterministic-stream-cipher-keystream-period-recovery---deterministic-stream-cipher-keystream-period-recovery)
 
 ---
 

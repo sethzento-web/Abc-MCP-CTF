@@ -133,6 +133,8 @@ m = pow(c, d, n)
 
 **When to use:** Very large `e` (close to `n`) often indicates small `d`. Also try `owiener` Python package: `pip install owiener`.
 
+**Given-prime-sum shortcut (no Wiener prerequisite):** If `x = p+q` is supplied for ordinary two-distinct-prime RSA, reuse the totient identity and integer discriminant check above directly: set `phi = n-x+1`, compute `d = pow(e, -1, phi)`, and decrypt. This requires `gcd(e, phi)=1`, not a small private exponent or continued fractions. Verify that `x*x-4*n` is a nonnegative perfect square and that the resulting integer factors multiply to `n`; avoid floating-point roots. The recorded solve recovered the plaintext this way without generic factorization. [Evidence](../training/lessons/ctf-crypto/lessons.md#ctf-crypto-2026-11-24-rsa-decryption-from-the-sum-of-the-primes---rsa-decryption-from-the-sum-of-the-primes)
+
 ---
 
 ## Boneh-Durfee Attack (Small Private Exponent beyond Wiener, d < N^0.292)
@@ -948,6 +950,21 @@ def franklin_reiter(n, pad1, pad2, c1, c2):
 </details>
 
 **Key insight:** With RSA e=3, if the same message `m` is encrypted with two known affine transformations (`m+pad1`, `m+pad2`), polynomial GCD over `Zmod(n)` recovers `m` directly. Works whenever the padding difference is known, even without knowing the full padding.
+
+**Encrypted-private-values variant:** For `e=3`, let `D = d^3 mod n` and `F = phi^3 mod n` be public. The relation `3*d-1=k*phi` makes these related messages rather than independent cube-root problems. For the canonical private exponent `0<d<phi`, enumerate `k` in `{1, 2}`.
+
+With `t` representing `phi`, eliminate the cubic term from `(k*t+1)^3-27*D` using `t^3-F`. The two polynomials for the existing modular-GCD approach are:
+
+```text
+g(t) = t^3 - F
+h_k(t) = 3*k^2*t^2 + 3*k*t + 1 + k^3*F - 27*D
+```
+
+A linear common factor can reveal `phi`. Check the candidate against both original encrypted values and `3*d-1=k*phi`, then use `p+q=n-phi+1` and an exact discriminant check to recover the factors. Polynomial division over composite `n` requires invertible leading coefficients; a nonunit must not be treated as a field element.
+
+**Verification scope:** The recorded `k=2` case produced a valid totient, integer factors, and readable decrypted output. This is an application of related-message elimination, not a claim that direct integer cube roots or generic factorization became feasible.
+
+[Evidence](../training/lessons/ctf-crypto/lessons.md#ctf-crypto-2026-11-25-recover-rsa-phi-from-encrypted-d-and-phi-with-a-small-expone---recover-rsa-phi-from-encrypted-d-and-phi-with-a-small-exponent)
 
 ---
 

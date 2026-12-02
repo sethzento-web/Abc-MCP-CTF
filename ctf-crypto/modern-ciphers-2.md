@@ -411,6 +411,18 @@ username = "AAA" + " " * 12 + "true"
 
 **Key insight:** AES-ECB encrypts each 16-byte block independently with no chaining. Identical plaintext blocks produce identical ciphertext blocks, allowing block-level cut-and-paste. JSON's tolerance for extra whitespace enables block alignment without breaking parsing. The attack requires: (a) detecting ECB via repeated blocks, (b) mapping field layout via length probing, (c) crafting and splicing blocks.
 
+**Final-field variant — harvest padding separately:** For a numeric value in the final JSON field, the splice must preserve both the closing brace and valid PKCS#7 padding. In the recorded construction, three chosen-name cookies supplied:
+
+1. Prefix blocks ending immediately before the final numeric value, aligned by the name length.
+2. A block containing the desired decimal digits, the closing brace, and trailing spaces to fill the block.
+3. A separate ciphertext block encrypting a full block of sixteen `0x10` padding bytes, obtained from a cookie whose unpadded plaintext length was a multiple of 16.
+
+Concatenate the selected prefix blocks, value/brace/space block, and full padding block. Unpadding removes only the final padding block; JSON parsing then accepts the trailing spaces. The observed forged count exceeded the threshold and returned the local marker. Omitting the separate padding block failed; retaining the old tail could leave mismatched padding or an incomplete JSON object.
+
+**Prerequisites:** The same ECB key for all donor cookies, controllable alignment, a target value and closing brace that fit the chosen block, unpadding before JSON parsing, and no integrity check.
+
+[Evidence](../training/lessons/ctf-crypto/lessons.md#ctf-crypto-2026-11-25-ecb-final-field-splice-needs-a-separate-padding-block---ecb-final-field-splice-needs-a-separate-padding-block)
+
 ---
 
 ## AES-CBC IV Bit-Flip Authentication Bypass (Google CTF 2016)
@@ -437,6 +449,14 @@ forged = binascii.hexlify(bytes(iv) + ciphertext)
 ```
 
 **Key insight:** AES-CBC decryption XORs the previous ciphertext block (or IV for block 0) with the AES-decrypted block. Flipping bit `i` in the IV flips bit `i` in the first plaintext block with no other side effects. This only works when the server performs no integrity verification (no HMAC, AEAD, or authenticated encryption).
+
+**Unknown-source variant — enumerate IV deltas:** If the original first-block identifier is unknown but belongs to a small known set, try each candidate as the source for the existing bit-flip operation. At the identifier's byte positions, set `IV_new = IV XOR candidate XOR target`, leaving the ciphertext and all other IV bytes unchanged.
+
+The resulting identifier is `actual_source XOR candidate XOR target`; it equals the target only when the candidate equals the actual source. Submit each token and distinguish the restricted branch from unknown/original-identifier responses. In the local test, only one of four candidates returned the restricted-branch marker.
+
+**Prerequisites:** Known field offset and width within block zero, an attacker-controlled unauthenticated IV, and an observable acceptance condition. Later plaintext blocks remain unchanged. For binary local reproductions, use the actual server's binary input path rather than a client-facing relay that reads stdin as text.
+
+[Evidence](../training/lessons/ctf-crypto/lessons.md#ctf-crypto-2026-11-25-cbc-iv-delta-enumeration-for-an-unknown-first-block---cbc-iv-delta-enumeration-for-an-unknown-first-block)
 
 ---
 

@@ -474,6 +474,16 @@ def hg_small_roots(f_coeffs, N, X, beta=0.5, m=4, t=None):
     return sorted(roots)
 ```
 
+**Scaled-square-root hint variant — root modulo an unknown factor:** A high-precision hint for `sqrt(p)+sqrt(q)` can give an approximation `A` to `p+q` using `(sqrt(p)+sqrt(q))^2=p+q+2*sqrt(n)`. Solving the corresponding quadratic approximately gives `q_approx`; the error `delta=q_approx-q` is a root of `f(x)=q_approx-x` modulo the unknown factor `q`, not modulo all of `n`.
+
+In the recorded 2674-bit-modulus instance, direct rounding to `p+q` and close-prime search failed. The lesson reports a Howgrave-Graham lattice using `X=2^620`, `m=16`, `t=8`, with its `beta=0.5` setup, and an `fpylll` LLL run that returned a candidate error. The resulting `q=q_approx-delta` was a 1337-bit exact divisor of `n`. These are the observed instance's parameters, not a general success guarantee.
+
+**Existing-helper limitation (static inspection):** `hg_small_roots` above accepts a candidate only when `f(rv) % N == 0`. With `N=n`, the recorded construction instead has `f(delta)=q`, a proper divisor of `n`, so that acceptance condition rejects the desired candidate. Passing `beta=0.5` does not change the helper's final test.
+
+For this variant, validate a recovered candidate by checking `1 < q_approx-delta < n` and exact divisibility of `n`, then the hint relation and error bound. The lesson verifies the recorded lattice run and factor check; it does not verify that the displayed helper works unchanged, nor that changing only its final test is a sufficient repair. No helper implementation change is proposed here.
+
+[Evidence](../training/lessons/ctf-crypto/lessons.md#ctf-crypto-2026-11-25-coppersmith-recovers-a-factor-from-a-scaled-square-root-hint---coppersmith-recovers-a-factor-from-a-scaled-square-root-hint)
+
 ## Coppersmith's Method (Close Private Keys)
 
 **Pattern (Duality of Key):** Two RSA key pairs with d1 approx d2 (small difference).
@@ -703,6 +713,23 @@ flag = long_to_bytes(m)
 **References:** SECCON CTF 2023 "RSA 4.0", 0xL4ugh CTF "Reduced Dimension"
 
 ---
+
+## Gaussian-integer RSA with a factored prime-power modulus
+
+This is complex multiplication in `Z[i]/nZ`, not the quaternion construction above. For an odd prime `p` and exponent `k >= 1`, the unit-group order is:
+
+- `p^(2*(k-1)) * (p^2-1)` when `p % 4 == 3`.
+- `p^(2*(k-1)) * (p-1)^2` when `p % 4 == 1`.
+
+For coprime prime-power factors of `n`, multiply these orders via CRT. If `e` is invertible modulo that product, invert it and exponentiate the ciphertext using the same complex multiplication as encryption. For pairs, `(a,b)*(c,d)=(a*c-b*d, a*d+b*c)` with both components reduced modulo `n`; ordinary integer `pow` on a single component is not this operation.
+
+The recorded modulus was `p^2*q^2`, with `p` and `q` already supplied. The solve used the two prime-square unit-group orders and `e=65537`, recovered the real and imaginary plaintext halves, and decoded their padded serialization at the zero separator.
+
+**Prerequisites:** Known prime-power factorization, odd primes, an invertible exponent, and plaintext in the unit group. For a pair `(a,b)`, check `gcd(a*a+b*b,n)=1` for unit membership. The formulas above do not cover the ramified prime 2 or establish decryption for arbitrary nonunits.
+
+A perfect-square modulus alone does not supply its prime factors; the recorded task required no additional factorization because the factors were given. Ordinary RSA's `(p-1)*(q-1)` is not the relevant order for this ring.
+
+[Evidence](../training/lessons/ctf-crypto/lessons.md#ctf-crypto-2026-11-25-decrypt-complex-rsa-with-the-unit-group-order---decrypt-complex-rsa-with-the-unit-group-order)
 
 ## Polynomial Arithmetic in GF(2)[x]
 

@@ -148,6 +148,16 @@ def is_palindromic(poly, var=t):
 
 **References:** DiceCTF 2026 "Plane or Exchange"
 
+**Residue-based custom-exchange variant:** Another public-value collapse needs no braid machinery. In the recorded custom protocol, private sums `S_A` and `S_B` were published only as `y_A=S_A mod p` and `y_B=S_B mod p`. Substitute those residues into the actual shared-secret expressions before attempting to recover the sums.
+
+Alice's expression `y_A*y_B^2*S_A mod p` and Bob's expression `y_A^2*y_B*S_B mod p` both reduce to `K=(y_A*y_B)^2 mod p`. Compute that public value directly.
+
+The observed encryption was integer multiplication `c=m*K`, without a modulus. For nonzero `K`, exact division recovered the plaintext; check that the remainder is zero. If another protocol encrypts modulo a modulus or applies a KDF, that decryption step must instead follow its actual definition.
+
+**Boundary:** This attacks the disclosed residue-only expressions, not ordinary exponentiation-based Diffie-Hellman. The recorded result recovered readable plaintext without recovering either private sum.
+
+[Evidence](../training/lessons/ctf-crypto/lessons.md#ctf-crypto-2026-11-25-custom-key-exchange-shared-secret-collapses-to-public-values---custom-key-exchange-shared-secret-collapses-to-public-values)
+
 ---
 
 ## Monotone Function Inversion with Partial Output
@@ -223,6 +233,16 @@ for pos in remaining_unknowns:
 **Derivative analysis:** For the spiral-type map `x → r*sqrt(x²+1) + (1-r)*(x+φ)`, the per-step derivative is `r*x/sqrt(x²+1) + (1-r) ≈ 1`, so the total derivative stays near 1 across all 81 iterations. This means precision is preserved through inversion — 67 known output digits give ~67 digits of input precision.
 
 **References:** 0xL4ugh CTF "SpiralFloats"
+
+**Exact-integer RSA variant — monotonic digit transform:** If `q=T(p)` is a known positive nondecreasing digit transformation, search the monotone product `F(p)=p*T(p)` against the known modulus `n`. In the recorded case, `T` reinterpreted the base-3 digit string of `p` as a decimal integer; the 256-bit factor's bit range bounded the search.
+
+At each integer midpoint, compute the digit transform exactly. If the product is below `n`, raise the lower bound; if above `n`, lower the upper bound; equality yields a candidate factor pair. Verify both `p*q=n` and `q=T(p)` before ordinary RSA decryption with the appropriate totient.
+
+Unlike the real-valued root finder above, this uses arbitrary-precision integer comparisons and does not assume smoothness, close primes, or a small difference between the factors. The observed factors were not close, and Fermat/shared-prime checks did not solve the relation.
+
+**Prerequisites:** A proven monotone product over the searched interval and an efficiently computable transform. A deterministic digit transform is not automatically monotone; establish that property before using binary search.
+
+[Evidence](../training/lessons/ctf-crypto/lessons.md#ctf-crypto-2026-11-25-binary-search-a-factor-derived-by-a-monotonic-digit-transfor---binary-search-a-factor-derived-by-a-monotonic-digit-transform)
 
 ---
 
@@ -525,6 +545,18 @@ plaintext = AES.new(aes_key, AES.MODE_CBC, captured_iv).decrypt(captured_ct)
 **Broader principle:** Any protocol that (1) encrypts a key bit-by-bit and (2) provides an oracle on the reconstructed key is vulnerable to bit-by-bit recovery via replication. The specific oracle (hash, decryption check, timing) varies but the attack structure is the same.
 
 **References:** BSidesSF 2026 "kproof"
+
+**Factored-modulus parity variant — square masks:** For a related bit encoding `c=x^(a+b)*r^(2*t) mod n`, with odd `a`, bit `b`, and `n=p*q`, suppose `x` is a quadratic non-residue modulo both odd primes and `r` is coprime to `n`. After obtaining a factor `p`, the Legendre symbol satisfies `(c|p)=(-1)^(a+b)` because the square mask contributes `+1`.
+
+Here `-1` means bit zero and `+1` means bit one, reversing the bit convention in the GM basics above. Compute the symbol via `pow(c, (p-1)//2, p)`: result `p-1` represents `-1`, result `1` represents `+1`. A zero result is not either bit under these coprimality assumptions.
+
+The Jacobi symbol modulo `n` is uninformative in this construction: both prime-factor symbols have the same sign, so their product is always `+1`. A positive Jacobi symbol must not be taken as evidence of bit zero.
+
+In the recorded solve, factoring first and decoding 479 symbols in the specified most-significant-first order produced readable plaintext. Preserve the encoding's bit order and byte-width convention; the mapping follows the exponent parity, not a generic residue-to-bit rule.
+
+**Prerequisites:** A factor, the non-residue condition, and a nonzero square mask modulo that factor. This is direct symbol decoding after factorization, not the ciphertext-replication oracle above.
+
+[Evidence](../training/lessons/ctf-crypto/lessons.md#ctf-crypto-2026-11-25-legendre-parity-leaks-a-flag-bit-behind-a-square-mask---legendre-parity-leaks-a-flag-bit-behind-a-square-mask)
 
 ---
 

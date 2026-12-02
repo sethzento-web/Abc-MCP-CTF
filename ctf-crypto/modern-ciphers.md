@@ -40,6 +40,20 @@ See also [modern-ciphers-2.md](modern-ciphers-2.md) for CRC32 forgery, Blum-Gold
 
 ---
 
+## Full-block CFB zero plaintext as an OFB keystream oracle
+
+When two encryption modes share the same key and IV, full-block CFB with zero plaintext follows the OFB state chain. Let `S_0=IV`. OFB computes `S_j=E_K(S_(j-1))`; CFB-128 computes `C_j=E_K(C_(j-1)) XOR P_j`, with `C_0=IV`. Setting every `P_j` to zero therefore makes `C_j=S_j`.
+
+1. Request zero plaintext in CFB-128 for at least the number of bytes needed.
+2. Request the secret in OFB using that same key and starting IV.
+3. XOR the two returned ciphertext byte strings to recover the secret over the covered length.
+
+The recorded service allowed one query per mode. An 80-byte CFB-zero query and the OFB secret query recovered the exact 80-byte local marker without key recovery. Arbitrary CFB plaintext did not supply the same chain, and choosing an unrelated mode for the secret did not establish a matching oracle.
+
+**Prerequisites:** Full 128-bit CFB feedback, identical key/IV and initial state, and raw ciphertext alignment. This equivalence does not apply to the CFB-8 case above or to CFB-64. Account for any service-added framing or padding before XORing.
+
+[Evidence](../training/lessons/ctf-crypto/lessons.md#ctf-crypto-2026-11-25-cfb-with-zero-plaintext-exposes-the-ofb-keystream---cfb-with-zero-plaintext-exposes-the-ofb-keystream)
+
 ## ECB Pattern Leakage on Images
 
 **Pattern (Electronic Christmas Book):** AES-ECB on BMP/image data preserves visual patterns.
@@ -612,6 +626,18 @@ for i, ct_byte in enumerate(ciphertext):
 **Key insight:** Constant AES-CTR counter = repeating 16-byte Vigenère key. Known file format magic bytes bootstrap iterative key recovery via crib-dragging. Any known-plaintext at block-aligned positions reveals the full keystream byte at that position.
 
 **References:** SHA2017
+
+**Different CTR failure — overlapping starting counters:** A service may increment the starting counter by one AES block between messages while still incrementing normally within each message. With the same key and nonce, message `i` then uses the keystream beginning at byte offset `16*i` relative to message zero. This is not the constant-counter behavior above.
+
+If every message starts with a known prefix `P` of length `L`, each ciphertext supplies `K[16*i+j] = C_i[j] XOR P[j]` for `0 <= j < L`. Merge these windows, check agreement in overlaps, and use the recovered positions to decrypt message zero.
+
+In the recorded solve, the prefix was 21 bytes; 18 collected ciphertexts supplied coverage of the 94-byte target and recovered the local marker. Direct same-offset XOR of two ciphertexts failed because their keystream positions differed.
+
+**Prerequisites:** Known starting-counter offsets, identical key/nonce, a known prefix for each sampled message, and enough windows to cover the desired bytes. For a one-block stride, a prefix at least 16 bytes long avoids gaps between consecutive windows. Account for missed messages rather than blindly numbering captures.
+
+A counter that advances past every block consumed by the preceding message produces disjoint ranges instead; do not infer this attack merely because a counter "keeps incrementing."
+
+[Evidence](../training/lessons/ctf-crypto/lessons.md#ctf-crypto-2026-11-25-ctr-counter-increment-shifts-keystream-for-sliding-known-pla---ctr-counter-increment-shifts-keystream-for-sliding-known-plaintext)
 
 ---
 

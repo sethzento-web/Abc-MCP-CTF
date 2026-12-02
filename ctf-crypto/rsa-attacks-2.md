@@ -883,6 +883,8 @@ for k in range(1000):
 
 **References:** hxp CTF 2018 — daring, writeup 12588
 
+**General small-wrap variant:** The root-search loop above also applies without an AES-CTR length hint or a padding-shift rescaling step. Use the original ciphertext and the actual small exponent when the number of modulus wraps is feasibly bounded; it is `m^e`, not necessarily `m`, that slightly exceeds `n`. In the recorded case, a small search of a few thousand candidates produced an exact root whose decoded plaintext contained leading space padding. Failure of the direct root alone does not justify factoring or an unbounded search. Recheck the candidate against the original RSA equation and expected message structure. [Evidence](../training/lessons/ctf-crypto/lessons.md#ctf-crypto-2026-11-24-rsa-small-exponent-with-a-few-modulus-wraps---rsa-small-exponent-with-a-few-modulus-wraps)
+
 ---
 
 ## RSA p = next_prime(2^k + small) Shared-Prime Batch GCD (ASIS Finals 2018)
