@@ -95,3 +95,13 @@
 ## ctf-web-2026-12-02-acts-as-hashids-default-salt-is-the-model-name - Acts-as-hashids default salt is the model name
 - Evidence / verification status: verified; observed_output: The recomputed hashid matched the live public URL exactly, and the recomputed target hashid returned the record containing the password.
 - Promoted to: [acts_as_hashids encoded-ID variant](../../../ctf-web/auth-and-access.md#idor-on-unauthenticated-wip-endpoints-srdnlenctf-2026)
+
+## ctf-web-2026-12-02-guzzle-fw1-gadget-json-escapes-a-php-webshell-payload - Guzzle FW1 gadget JSON-escapes a PHP webshell payload
+- Date: 2026-12-02
+- Challenge type: PHP deserialization file-write gadget used as a webshell upload
+- Symptom / obstacle: The file-write gadget persisted a cookie jar as JSON, and the first webshell contained double quotes.
+- What failed and why: The written file existed but returned HTTP 500 because JSON escaping turned the double quotes inside the PHP block into backslash-escaped sequences, producing a parse error.
+- What worked: Used a quote-free webshell such as `<?php system($_GET[1]); ?>`; the gadget's JSON wrapper is output as text, but the PHP engine still executes the code between the `<?php` and `?>` tags, so the command ran.
+- Evidence / verification status: verified; executed_payload: The quote-free shell returned the web service account's uid and the command output; the double-quote version returned HTTP 500.
+- Generalizable rule and prerequisites: For a file-write gadget that stores payloads as JSON, keep the embedded PHP free of double quotes and backslashes; PHP executes code inside `<?php ... ?>` even when it sits inside a JSON string, and the JSON escaping otherwise corrupts the code.
+- Confirmed helpful uses:
