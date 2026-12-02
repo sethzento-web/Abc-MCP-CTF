@@ -199,3 +199,13 @@
 - Evidence / verification status: verified; executed_payload: The constructor ran through mail()/LD_PRELOAD and sudo -n produced uid 0; the root script read the host disk with debugfs and returned the host user flag. No credentials, target address, or flag value are stored here.
 - Generalizable rule and prerequisites: When disable_functions removes command functions but mail() and putenv() remain, do not assume the mail()/LD_PRELOAD chain requires a working sendmail binary: PHP popen()s /bin/sh -c with sendmail_path, and the shell loads an inherited LD_PRELOAD before failing to exec the missing binary. A constructor can run a blocked command as the web user; if that account is in a NOPASSWD sudo group, chain sudo -n to root. Prerequisites: mail() and putenv() are not disabled, LD_PRELOAD is not stripped from the child, and the shared object is readable.
 - Confirmed helpful uses:
+
+## ctf-web-2026-12-02-acts-as-hashids-default-salt-is-the-model-name - Acts-as-hashids default salt is the model name
+- Date: 2026-12-02
+- Challenge type: Rails application that exposes records through acts_as_hashids identifiers and an unauthenticated show action
+- Symptom / obstacle: A public note disclosed the numeric ID of a sensitive record, but URLs required a 30-character hashid and the target hashid was unknown.
+- What failed and why: Treating hashids as an encrypted, non-reversible identifier; guessing identifiers.
+- What worked: The model called acts_as_hashids with only a length. Version 0.1.3 defaults the hashid salt to the model class name, so Hashids.new('Note', 30).encode(id) reproduced the public record's hashid and yielded the target record's hashid. The show action required no login, so the forged URL returned the record with the instance password.
+- Evidence / verification status: verified; observed_output: The recomputed hashid matched the live public URL exactly, and the recomputed target hashid returned the record containing the password.
+- Generalizable rule and prerequisites: For acts_as_hashids 0.1.x without an explicit salt option, the Hashids salt is the model class name; Hashids is reversible, so encode candidate IDs with the model name and configured length to forge record URLs, and check show actions for missing authentication. Prerequisites: knowledge of the model class name and hashid length, which are often in source or URLs.
+- Confirmed helpful uses:
