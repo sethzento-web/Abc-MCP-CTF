@@ -96,6 +96,14 @@ open(my $fh, $user_controlled_path);  # 2-arg open interprets mode chars
 
 **Key insight:** Perl's 2-argument `open()` interprets mode characters in the filename itself. A leading or trailing pipe (`|`) causes command execution. Any Perl CGI or backend that opens a user-supplied filename with the 2-arg form is vulnerable to RCE.
 
+**Related file-read variant — symbol-table assignment:** A custom deserializer may install a coderef with `*{"$pkg::$name"} = $value` using attacker-controlled package and method names. In the observed handler, an undefined top-level item key with a hash value reached `setAttribute`; already-defined keys did not. Supplying `UNIVERSAL` with inner key `can` installed the handler's `item_delegate` coderef as `UNIVERSAL::can`.
+
+A later `can('hasAllItems')` guard then called that delegate rather than the normal capability check. A separate `desc_filename` attribute selected the file the delegate read into `desc`, which the response exposed. This is symbol-table mutation, not the two-argument `open()` pipe primitive above; it requires the hash-valued branch to accept the package, an assignable coderef, and a later call through the replaced method.
+
+**Verification scope:** A local harness using the challenge's handler code confirmed the override and proof-file read; the full Flask route stored the content in its response session.
+
+[Evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-11-25-perl-glob-assignment-hijacks-universal-can-for-file-read---perl-glob-assignment-hijacks-universal-can-for-file-read)
+
 ---
 
 ## LaTeX Injection RCE (Hack.lu CTF 2012)
@@ -141,6 +149,18 @@ row['con'+'structor']['con'+'structor']('return this')()
 ```
 
 **Key insight:** JavaScript `eval` blocklists filtering keywords like `require`, `process`, or `constructor` are bypassed with string concatenation in bracket notation. `['con'+'structor']` accesses `Function` constructor, which creates functions from strings -- equivalent to `eval` with no keyword to block.
+
+**Python eval variant — rebuild a filtered file path:** If `open()` remains available, no module import is needed. A keyword blocklist plus a path regex may reject literal filenames, slashes, dots in paths, and hex escapes while allowing string concatenation and `chr()`. Split filtered words and generate path punctuation at evaluation time:
+
+```python
+# Illustrative proof-file path; adapt the fragments to the actual filter.
+open('pr'+'oof'+chr(46)+'txt').read()
+# For an absolute path, prepend chr(47).
+```
+
+The filter must inspect the raw expression rather than the reconstructed path; this does not bypass a blanket ban on all dots, since `.read()` still uses one. In the local reproduction with the disclosed Flask filter, direct import/file-read payloads failed while the reconstructed path succeeded.
+
+[Evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-11-24-eval-blocklist-and-path-regex-bypassed-with-chr---eval-blocklist-and-path-regex-bypassed-with-chr)
 
 ---
 
@@ -284,6 +304,14 @@ Reference: https://siunam321.github.io/research/python-dirty-arbitrary-file-writ
 ### ZipSlip + SQLi
 Upload zip with symlinks for file read, path traversal for file write.
 
+**OpenSTAManager custom-update variant (2.9.x):** With an administrator session and module installation enabled, use the updates module rather than ordinary data uploads. Package a directory containing the updater-recognized `MODULE` INI metadata plus a PHP proof file in a custom ZIP.
+
+The observed updater extracts into the application temporary directory, copies each qualifying module directory into `modules/<MODULE_DIR>`, and only then attempts database registration. Request `modules/<MODULE_DIR>/<PROOF_FILE>.php` after the upload: registration failure does not imply that the executable file was not copied. Ordinary import/upload features did not provide this webroot write.
+
+**Prerequisites:** An accepted module metadata format, permission to upload custom updates, and PHP execution in the destination directory. Execution is as the web service account, not automatically root.
+
+[Evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-11-25-openstamanager-custom-update-zip-installs-php-into-webroot---openstamanager-custom-update-zip-installs-php-into-webroot)
+
 ---
 
 ## PHP Deserialization from Cookies
@@ -346,6 +374,19 @@ for pos in range(1, 100):
 # May return: case_detail, notes, proof codes
 ```
 
+### OliveTin Connect API password-argument injection
+
+In the observed OliveTin 3000.x single-frontend deployment, the UI rewrites `/api/<X>/<Method>` to `/olivetin.api.v1.OliveTinApiService/<Method>`. REST guesses such as `/api/actions` returned 404; inspect the UI bundle/generated client and, when available, binary strings to recover the service path and argument schema.
+
+1. Capture a legitimate action request and retain its `actionId` and `arguments` structure.
+2. POST JSON with `Content-Type: application/json` to `/api/<X>/StartActionAndWait`.
+3. If a password-type argument is interpolated into a single-quoted `sh -c` command without validation, a value such as `'; id; #` closes the quote and executes a proof command.
+4. Inspect the returned action log to verify execution and the service identity.
+
+**Prerequisites:** Guest or authenticated action-execution permission, a shell-interpolated argument, and network access to the service. A password UI type alone does not establish an injectable sink. In the observed deployment, a per-UID firewall blocked one local identity but allowed another; a timeout was not evidence that the API path was wrong. Execution inherits the service account, which was root in that test but need not be.
+
+[Evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-11-25-olivetin-password-argument-shell-injection-through-the-conne---olivetin-password-argument-shell-injection-through-the-connect-json-api)
+
 ---
 
 ## HTTP Response Header Data Hiding
@@ -367,6 +408,8 @@ curl -sv "https://target/api/endpoint" 2>&1 | grep -i "x-"
 Handler doesn't filter fields → privilege escalation.
 
 **Key insight:** WebSocket handlers that directly map JSON properties to objects without whitelisting allow mass assignment. Add privileged fields like `isAdmin`, `role`, or `balance` to the JSON payload -- if the server doesn't explicitly filter them, they overwrite the corresponding object properties.
+
+**REST settings variant (same primitive):** A profile/settings update can expose the same field mapping. Retain the required account fields and add `is_admin: 1` to your own update. A 405 on POST can mean the route requires PUT: establish the accepted verb with a bounded method matrix (GET/POST/PUT/PATCH; DELETE only where explicitly in scope and safe). Verify the change using the same session against an admin-gated endpoint, not merely an HTTP 200 from the update. [Evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-11-25-mass-assignment-sets-is-admin-through-a-settings-update---mass-assignment-sets-is_admin-through-a-settings-update)
 
 ---
 

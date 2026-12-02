@@ -76,6 +76,16 @@ Some apps validate auth only on the initial socket upgrade and trust subsequent 
 
 **Quick test:** connect, capture the connection token, log out, then replay a POST or WS message using the same credential. If the server still accepts it, the auth state is not being revalidated.
 
+### Signed checkpoint flows with rotating tokens
+
+Unlike stale-token replay, a signed game/API flow may require a fresh token at every checkpoint. Follow the server-provided step order, sign each request using the current token, consume its replacement from the response, and honor the reported minimum delay before the next step. Reusing the initial token produced bad-token/wrong-order errors; skipping the delay hit the rate limit.
+
+After completing the path, inspect unused client-side claim helpers as well as the normal UI claim. In the observed flow, a role derived as SHA1 of the underscore-joined completed steps unlocked a higher tier than the default player role. Reproduce the actual client's derivation rather than assuming that recipe is universal.
+
+**Prerequisites:** A reproducible client signing/claim algorithm and a server that accepts the derived role. This is stateful protocol replay and authorization logic, not an HMAC cryptographic break.
+
+[Evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-11-25-replaying-an-hmac-signed-game-api-with-rotating-checkpoint-t---replaying-an-hmac-signed-game-api-with-rotating-checkpoint-tokens)
+
 ---
 
 ## Password/Secret Inference from Public Data
@@ -108,6 +118,18 @@ CTF challenges often have weak or predictable credentials behind login forms. Wh
 5. Derive the username from challenge evidence. `admin` is one hypothesis, not a guaranteed target account.
 6. Use relevant installed wordlists or reproducible challenge-derived candidates. Verify path, encoding, and candidate count.
 7. Bound attempts by the event rules, lockout behavior, measured throughput, and remaining time.
+
+**Bounded variant — challenge-provided wordlists with solvable CAPTCHA chains:** The no-CAPTCHA/no-lockout guidance above remains the default. In the verified challenge, lockout deliberately offered a client-readable, three-CAPTCHA reset flow. Within the task's attempt/time budget, a sequential client solved that flow before resuming the provided candidate lists; this is not a recommendation to ignore arbitrary production lockouts.
+
+- For arithmetic images, threshold pixels, segment glyphs at column gaps, and compare glyphs with labeled templates.
+- For a small set of static shapes, use dimensions or exact-image hashes; an interior-area flood-fill ratio can be a fallback.
+- Parse every locked response, including the response to the failure that first triggered lockout: it already contains the next CAPTCHA.
+- Submit one answer, parse the next response, and continue until a redirect back to the login form confirms the counter reset. Preserve the client/session state; then resume sequentially.
+- Verify a successful login with authenticated content. Stop on the budget, unexpected throttling, or a verified result.
+
+Header/cookie spoofing did not reset the observed per-client lockout. Concurrent submissions of one correct answer advanced only one step, so parallel answers were not a shortcut.
+
+[Evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-12-02-lockout-captcha-chain-solved-to-resume-credential-brute-forc---lockout-captcha-chain-solved-to-resume-credential-brute-force)
 
 ### Dictionary Locations
 
@@ -675,11 +697,30 @@ ffuf -u http://target/FUZZ -w words.txt -H 'Cookie: session=adminsession' -fc 40
 - Protected routes fail unauthenticated (`403`) but succeed with replayed cookie
 - Hidden admin routes may live outside `/api` (for example `/internal/*`)
 
+**Different redirect failure — PHP continues after `Location`:** A redirect is not an access-control return. If PHP calls `header('Location: ...')` without `exit`, protected code can still render into the 302 body. Request the protected route without following redirects and inspect that body, including any action parameter needed to enter the protected branch.
+
+```python
+r = session.get("https://<TARGET>/<PROTECTED_ROUTE>",
+                params={"<ACTION_PARAMETER>": "<ACTION_VALUE>"},
+                allow_redirects=False, timeout=10)
+print(r.status_code, r.text)
+```
+
+Following the redirect or inspecting only its status hides this output; this variant does not require the cookie-seeding behavior above.
+
+[Evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-11-24-php-redirect-without-exit-leaks-the-response-body---php-redirect-without-exit-leaks-the-response-body)
+
 ## Host Header Bypass
 ```http
 GET /flag HTTP/1.1
 Host: 127.0.0.1
 ```
+
+**Other client-controlled header gates:** If a denial names an expected referring origin, replay the request with that exact `Referer` value; compare the denied baseline with the protected response. The verified bypass changed only that header. A source-disclosed `User-Agent` equality gate can be checked similarly, but the cited User-Agent example came from a studied writeup, not the live Referer test.
+
+**Boundary:** This applies to literal request-header checks, not TLS/browser fingerprint validation; see the JA4/JA4H section below.
+
+[Evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-11-24-client-controlled-header-access-gate-bypass---client-controlled-header-access-gate-bypass)
 
 ## Broken Auth: Always-True Hash Check (0xFun 2026)
 
@@ -934,6 +975,14 @@ curl -X POST http://target/api/export/chat \
 - Timestamp-based: resources created at deployment time
 
 **Key insight:** WIP/debug endpoints are high-value targets — they frequently lack the authorization checks that production endpoints have. Always grep source code for `WIP`, `TODO`, `debug`, `test` comments, then compare their decorators and authorization logic against similar production endpoints.
+
+**Encoded-ID variant — acts_as_hashids:** Hashids is reversible identifier encoding, not an authorization boundary. In the verified `acts_as_hashids` 0.1.3 deployment, a model specifying only the length used its class name as the default salt. Inspect the installed version/options rather than assuming this default for every release.
+
+Use the model class name and configured length to encode a known numeric ID and first reproduce its public URL exactly. For the observed `Note` model and length 30, the recipe was `Hashids.new('Note', 30).encode(id)`. Then encode the candidate record ID and test the corresponding show action without authentication.
+
+**Prerequisites:** The model name, length/alphabet settings, no overriding salt, and a show action missing authentication/ownership checks. A matching public hashid validates the encoding recipe; unauthorized record access, not successful encoding alone, proves the IDOR.
+
+[Evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-12-02-acts-as-hashids-default-salt-is-the-model-name---acts-as-hashids-default-salt-is-the-model-name)
 
 ---
 
@@ -1327,6 +1376,14 @@ The first row parses as `username=fearless`, `password=12345`, `admin=true`; the
 **Key insight:** Custom string-separator serialization without delimiter escaping allows direct field injection. Whenever a backend builds its own pseudo-CSV/INI format, test every structural byte (`:`, `,`, `|`, `\n`, `\r`, `\t`) inside every user-controlled field — most handwritten serializers skip escaping entirely, letting you append extra fields (admin flags, ACL entries) or entire records.
 
 **References:** Evlz CTF 2019 — WeTheUsers, writeup 13212
+
+**PHP session-handler variant:** The same delimiter-injection family applies when a custom PHP session save handler writes newline-delimited `key value` records. Submit a name containing an actual newline followed by `admin 1` (for example, the decoded form value `visitor\nadmin 1`). The writer emits an extra session-key line rather than just a longer name.
+
+Keep the same session ID and make a subsequent request so the reader parses the injected line. In the verified case, the initial request still reported a regular user; the reload reported an admin session. Posting a separate `admin` form parameter had failed because only the name field was accepted.
+
+**Prerequisites:** An unescaped newline in a user-controlled session value and this custom line-based reader/writer. This is not a claim about PHP's default session serialization.
+
+[Evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-11-24-php-session-file-newline-injection---php-session-file-newline-injection)
 
 ---
 

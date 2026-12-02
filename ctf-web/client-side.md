@@ -396,6 +396,16 @@ const func = eval(code.slice(0, -2));
 console.log(func.toString());  // Reveals original code with hardcoded flag
 ```
 
+**Other source-obfuscation variant — Unicode filler and ASI:** Inspect code points rather than trusting visually blank source. U+FFA0 is a valid JavaScript identifier character; it is not interchangeable with Unicode whitespace such as U+2000–U+200A, U+202F, or U+205F. In the observed checker, the apparently untagged pool literal was tagged by a global U+FFA0 identifier holding the ROT13 transform.
+
+Reconstruct assignments around `//` comments using JavaScript's grammar. In the observed layout, a following `=` continued the preceding assignment target across the newline, whereas a following identifier started a new statement through automatic semicolon insertion. Do not generalize this to every newline: ASI depends on whether the token sequence can continue the expression.
+
+Follow tagged-template evaluation before later transforms. That tag consumed the cooked literal and applied ROT13; the outer helper then applied ROT47. ROT47 alone produced the wrong pool. Checking the decoded character multiset against the recovered input verified the combined transform without confusing a permutation with the final character order.
+
+**Prerequisite:** Inspect how the actual tag consumes its template array (`strings[0]` versus `strings.raw`) rather than assuming all tags use cooked text.
+
+[Evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-11-25-unicode-filler-and-asi-change-javascript-assignment-targets---unicode-filler-and-asi-change-javascript-assignment-targets)
+
 ---
 
 ## AngularJS 1.x Sandbox Escape via charAt/trim Override (Google CTF 2017)

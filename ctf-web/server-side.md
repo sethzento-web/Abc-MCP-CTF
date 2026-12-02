@@ -161,6 +161,18 @@ greeting = "Hello, {name}!".format(name=user_input)
 
 **Key insight:** Unlike `%s` formatting, Python `str.format()` allows dot-notation attribute traversal (`{0.attr.subattr}`) and bracket indexing (`{0[key]}`), turning any format call with user input into an info leak. This is distinct from SSTI — it does not require a template engine, just a `.format()` call where the format string is user-controlled. Look for Flask/Django views that use `.format()` with user input on model objects or request objects.
 
+**Writable-object-graph variant — recursive copy/merge:** Traversal becomes a configuration write when a different sink recursively copies attacker keys through attributes and dictionary entries. This is not a write primitive of `str.format()` itself. In the observed Flask app, a score submission exposed `__init__.__globals__`, then the module's `app.config`.
+
+```json
+{"__init__":{"__globals__":{"app":{"config":{"SECRET_KEY":"<CHOSEN_SECRET>"}}}}}
+```
+
+After the copy changed `SECRET_KEY`, a session cookie signed with that chosen value passed the protected game-session gate. Preserve the application's required session fields and signing format; a known key alone does not supply them. Verify using a protected route rather than only the copy endpoint's response.
+
+**Prerequisites:** The copy helper follows both attributes and mappings without a key allowlist, the function globals expose the framework singleton, and the signing-key configuration is writable. Guessing the original random key or bypassing the frontend route directly did not work.
+
+[Evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-11-25-python-object-graph-copy-pollutes-flask-secret-key---python-object-graph-copy-pollutes-flask-secret_key)
+
 ---
 
 ## SSTI (Server-Side Template Injection)
@@ -320,6 +332,16 @@ r = requests.get(target, params={"name": payload})
 3. The attribute change persists across requests in the session
 
 **Key insight:** When SSTI filters block quotes/strings, Python's keyword argument syntax (`func(key=value)`) operates without any string delimiters. `__dict__.update()` can modify any object attribute to bypass application logic (e.g., game state, auth checks, permission levels).
+
+**Different filter boundary — attribute names in other parameters:** If a Jinja blocklist checks only the template parameter for dots/underscores, pass forbidden attribute names and commands in separate query parameters. The template can retrieve them through `request['args']['<KEY>']` and use `attr` filters; bracket access to `request['args']` avoids a literal dot.
+
+Sequence the chain with `{% set ... %}` assignments: obtain a reachable function's globals through a parameter-supplied attribute name, use a parameter-supplied `__getitem__` to select a module from that mapping, then invoke the required callable and output reader. The observed parameter values included `__globals__`, `__getitem__`, `os`, `popen`, `read`, and the command. Names of actual reachable objects and arguments remain application-specific.
+
+URL-encoding forbidden characters in the template did not help because Flask decoded it before filtering. Directly subscripting an unparenthesized filter result also failed; use intermediate `set` variables or parentheses where the grammar requires them.
+
+**Prerequisites:** The other parameters are not subject to the same filter, the object chain is exposed, and the template engine permits those accesses. If the renderer is loopback-only, first reach it through an authorized-in-scope SSRF route; in the verified chain the fetch request also required its own access header.
+
+[Evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-11-25-ssti-blocklist-bypass-by-smuggling-attribute-names-in-query---ssti-blocklist-bypass-by-smuggling-attribute-names-in-query-args)
 
 ### Smarty SSTI via CVE-2017-1000480 Comment Injection (Insomni'hack 2018)
 

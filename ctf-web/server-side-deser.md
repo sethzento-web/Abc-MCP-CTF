@@ -96,6 +96,16 @@ class ExecRCE:
 - YAML deserialization (`yaml.load()` without `Loader=SafeLoader`) has similar RCE via `!!python/object/apply:os.system`
 - NumPy `.npy`/`.npz` files: `numpy.load(allow_pickle=True)` triggers pickle
 
+**Extension-routing variant:** A registry may use a restricted unpickler only for pickle extensions, while weights extensions (`.pt`, `.bin`, `.pth`) select a different scanner and an unrestricted `joblib.load`. Compare the scanner result and loader choice for the same bytes under each accepted extension.
+
+In the verified application, a weights-extension upload sent raw pickle bytes down the PyTorch scanner path. A parse/magic error produced no reported globals, and the application treated that error as a clean scan. Its validation worker then executed the pickle via `joblib.load`, bypassing the allowlist used for ordinary pickle uploads.
+
+Use a controlled callback to verify execution in the validation context; the observed `loaded_type` also reflected the command's integer return value. Scanner errors or a successful upload alone do not prove execution. Direct dangerous globals and compressed/hidden pickle streams had been rejected on the restricted route.
+
+**Prerequisites:** Extension-based routing, a permissive alternate loader, and fail-open handling of scanner errors. Renaming a pickle is not a universal PyTorch/joblib scanner bypass.
+
+[Evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-12-01-extension-classified-pickle-loaders-bypass-restricted-unpick---extension-classified-pickle-loaders-bypass-restricted-unpicklers)
+
 ---
 
 ## Race Conditions (Time-of-Check to Time-of-Use)

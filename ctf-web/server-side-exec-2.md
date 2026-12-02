@@ -212,6 +212,16 @@ show_source("/tmp/_output.txt");
 
 **Key insight:** PHP's `disable_functions` only restricts PHP-level calls. External programs spawned by `mail()` run without PHP restrictions, and `LD_PRELOAD` lets you override any libc function in those external programs. The OPcache `.bin` file has no integrity check beyond `system_id` matching — replacing it with a crafted binary gives arbitrary PHP execution even when upload validation strips PHP content.
 
+**Missing-sendmail variant (Stage 2):** A working sendmail binary is not required in the observed Unix PHP configuration. `mail()` internally spawned `/bin/sh -c` with `sendmail_path`; that dynamically linked child shell loaded the inherited `LD_PRELOAD` library before failing to execute the missing sendmail binary. Blocking PHP's user-callable `popen()` did not stop this internal mail path.
+
+Use a shared-object constructor rather than relying on sendmail to call an interposed function: set `putenv('LD_PRELOAD=<SO_PATH>')`, call `mail()`, and have the constructor unset `LD_PRELOAD` before running the proof command. Observe a proof file or callback even if mail delivery fails. Execution starts as the web user, not root.
+
+In the verified environment, that account also had a NOPASSWD sudo policy allowing `/bin/sh`; the constructor chained `sudo -n /bin/sh <SCRIPT_PATH>` and the script produced root-owned output. This is a separate privilege-escalation prerequisite, not a property of LD_PRELOAD. No change to `sendmail_path` via `ini_set()` was needed; that SYSTEM directive was not runtime-changeable in the test.
+
+**Prerequisites:** `mail()` and `putenv()` remain available, the internal mail path launches a dynamically linked shell, the readable shared object matches the child's architecture, and the child inherits rather than strips `LD_PRELOAD`. The original sendmail-based example above remains a separate working-binary variant.
+
+[Evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-12-02-php-mail-loads-ld-preload-when-sendmail-is-missing---php-mail-loads-ld_preload-when-sendmail-is-missing)
+
 ---
 
 ## Wget GET Parameter Filename Trick for PHP Shell Upload (SECUINSIDE 2016)

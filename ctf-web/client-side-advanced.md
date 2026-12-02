@@ -187,6 +187,20 @@ var forgedUrl = "/load?p=index.php&s=" + calcSHA1("index.php" + "Ace in the Hole
 
 ---
 
+## DevTools conditional breakpoint source injection
+
+A browser crackme can place its checker source inside a template literal used as a `debug(fn, condition)` condition. Unescaped backticks in that source can terminate the literal so that the remaining source runs in the condition-evaluation context, where breakpoints are suppressed. This requires the application's source interpolation; it is not automatic behavior of every DevTools breakpoint.
+
+1. Inspect the actual `anti(debug)`/unlock path and the condition string construction.
+2. Patch the checker comparison to accumulate the expected `pool[j % pool.length]` characters rather than guessing them.
+3. Satisfy or neutralize the checker source-length and document/CSP-length guards. In the observed page, a document-length breakpoint condition also needed disabling.
+4. Invoke `anti(debug)` through the DevTools command-line API; with CDP, use `Runtime.evaluate` with `includeCommandLineAPI: true`. Follow the page's normal unlock path.
+5. Read the accumulated string and success state; compare with an independent expected digest if available.
+
+Running a Node reimplementation or calling only the patched checker under ordinary breakpoint conditions changed the step counter and diverged. The verified Chromium 142 run recovered a 49-character value matching the challenge metadata digest, and string accumulation reproduced the result without console logging. Prerequisites include the command-line API and a CSP/eval context that permits the condition.
+
+[Evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-11-25-devtools-conditional-breakpoint-source-injection---devtools-conditional-breakpoint-source-injection)
+
 ## Terminal Control Character Obfuscation (SECCON 2015)
 
 Server responses may hide data using ASCII backspace (0x08) characters. The terminal renders `S\x08 ` as a space (overwrites 'S'), making the flag invisible in normal display. Extract by reading raw bytes:
