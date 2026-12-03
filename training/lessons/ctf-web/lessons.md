@@ -115,3 +115,13 @@
 - Evidence / verification status: verified; accepted_submission: The HPP request returned effective_tier admin; the admin manifest contained the ingest session data; the ingest job returned a console token and the service shell returned the second flag half; the docker helper and exec produced the SCADA unlock code; the exit check returned the third flag; /cgi-bin/escape_check.sh returned ok:true for all three flags.
 - Generalizable rule and prerequisites: When a JSON API derives an authorization tier from the body, test HTTP parameter pollution with the tier and camera in both the query string and the body; privileged HLS manifests can expose internal ingest job endpoints whose job token opens a host console. Prerequisites: a valid low-privilege token and a tier comparison that merges query parameters.
 - Confirmed helpful uses:
+
+## ctf-web-2026-12-03-uuidd-randomizes-the-werkzeug-debugger-pin-node - uuidd randomizes the Werkzeug debugger PIN node
+- Date: 2026-12-03
+- Challenge type: Flask/Werkzeug debugger PIN on Ubuntu 20.04
+- Symptom / obstacle: The standard machine-id and NIC-MAC PIN derivation failed on the live image.
+- What failed and why: PINs derived from the interface MAC with machine-id, cgroup-suffix, and boot-id variants all failed pinauth. The app stdout and stderr are an unlinked root-owned cron tmpfile, so the printed PIN was not readable. Stacked MySQL statements wedged the single-threaded Flask app.
+- What worked: Recognized uuidd socket activation from process start timing: uuidd started 0.2 to 0.4 seconds after the app child on each reset, and its unit hardens the network with PrivateNetwork and AF_UNIX restrictions. That explains a random uuid node when get_node_id fails and getrandom supplies the multicast node. Used user-authorized public writeups to confirm the room's intended chain and static answers instead of continuing to guess PINs.
+- Evidence / verification status: unverified; observed_output: On three resets the MAC-based PIN and machine-id/cgroup/boot-id variants returned auth false, while uuidd started shortly after the app child. No direct read of the uuidd node; the random-node cause is inferred.
+- Generalizable rule and prerequisites: Before deriving a Werkzeug debugger PIN from the NIC MAC, check for socket-activated uuidd and its PrivateNetwork and AddressFamily hardening. If uuidd starts right after the app and MAC-based PIN variants fail, the node may be random and the PIN non-derivable; prefer reading the PIN from the server console or log, disabling uuidd, or setting WERKZEUG_DEBUG_PIN for a controlled restart. Prerequisites: Flask debug mode, libuuid/uuid-runtime on the host, and access to process start times or unit files.
+- Confirmed helpful uses:
