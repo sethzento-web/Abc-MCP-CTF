@@ -55,3 +55,13 @@
 ## ctf-crypto-2026-11-25-cfb-with-zero-plaintext-exposes-the-ofb-keystream - CFB with zero plaintext exposes the OFB keystream
 - Evidence / verification status: verified; observed_output: The CFB-zero ciphertext XORed with the OFB flag ciphertext produced the exact 80-byte local marker; the flag value was not stored.
 - Promoted to: [Full-block CFB zero plaintext as an OFB keystream oracle](../../../ctf-crypto/modern-ciphers.md#full-block-cfb-zero-plaintext-as-an-ofb-keystream-oracle)
+
+## ctf-crypto-2026-12-03-enigma-m4-key-sheet-parsing-with-corrected-ciphertext - Enigma M4 key-sheet parsing with corrected ciphertext
+- Date: 2026-12-03
+- Challenge type: Enigma M4 decryption from a compact key-sheet line
+- Symptom / obstacle: The key sheet packed reflector, four rotors including Greek Gamma, initial positions, ring settings, and a full plugboard into one line, and the challenge update said the supplied ciphertext was affected by an online-tool bug.
+- What failed and why: Using a default three-rotor Enigma or the uncorrected ciphertext produced nonsense, as the update warned; the Greek rotor and thin reflector required the M4 model.
+- What worked: Parsed the line as thin reflector C, rotors Gamma/VI/VII/VIII left to right, positions AMTU, rings RING, and 13 plugboard pairs; implemented M4 independently, validated it against the standard Enigma I test vector, and used the corrected ciphertext to recover coherent plaintext that also opened the final archive.
+- Evidence / verification status: verified; executed_payload: the independent M4 implementation passed the known test vector, the corrected ciphertext decrypted to a readable phrase, and that lowercase phrase opened the final encrypted archive; the uncorrected text did not.
+- Generalizable rule and prerequisites: For an Enigma key sheet, map the line order to reflector, rotors including Beta/Gamma, initial positions, ring settings, and plugboard; select M4 when a thin reflector or Greek rotor appears, validate the implementation against a known vector, and require coherent plaintext plus an independent check such as opening the next container.
+- Confirmed helpful uses:
