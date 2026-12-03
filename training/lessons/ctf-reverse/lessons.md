@@ -119,3 +119,13 @@
 - Evidence / verification status: verified; observed_output: the reconstructed C# handler plus raw PE bytes reproduced a 32-character hexadecimal key whose XOR output was ASCII hex, while the failure function produced a non-hex taunt; the arithmetic constraints had one reachable solution.
 - Generalizable rule and prerequisites: For a .NET WinForms keygen, decompile the success handler rather than the failure handler, solve the exact control-value constraints including Minimum/Maximum reachability, and verify any InitializeArray byte arrays against raw PE metadata before trusting the decompiler; a failure dialog that ignores the controls is usually a decoy.
 - Confirmed helpful uses:
+
+## ctf-reverse-2026-12-03-auto-vectorized-byte-transform-recovered-from-scalar-tail - Auto-vectorized byte transform recovered from scalar tail
+- Date: 2026-12-03
+- Challenge type: Stripped PIE ELF input checker with a ptrace anti-debug call, an in-place per-byte transform, and a static target comparison
+- Symptom / obstacle: The transform was compiler-autovectorized into a large SSE2 block full of pcmpeqb, punpck, and packuswb operations, so the per-byte rule was not directly readable. The comparison folds every byte equality into one boolean, so a single wrong byte prints the denial message.
+- What failed and why: No dynamic tracing was used: the binary calls ptrace(PTRACE_TRACEME) and exits with a cheating message when a tracer is already attached. Reading the SIMD block alone was slow and easy to misread, and brute force over the full 30-byte input is infeasible.
+- What worked: Read the scalar remainder loop first: each byte is XORed with a constant, rotated left by three, then has the byte index added when the index is even and subtracted when it is odd. Checked the SIMD block's parity masks and confirmed it applies the same operation. Extracted the 30 static target bytes from .data, inverted each position (undo add or subtract, rotate right, XOR), and replayed the recovered input.
+- Evidence / verification status: verified; observed_output: The recovered 30-character input made the binary print Access Granted; a wrong 30-character input printed Access Denied in the same binary.
+- Generalizable rule and prerequisites: For a checker whose transform is auto-vectorized, recover the per-byte semantics from the scalar tail loop instead of decoding the SIMD block first, confirm the vector body mirrors it including index-parity add or subtract, then invert the stored target bytes per index and replay the result against the binary.
+- Confirmed helpful uses:
