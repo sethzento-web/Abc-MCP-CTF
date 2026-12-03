@@ -9,6 +9,7 @@
 - Evidence / verification status: verified; observed_output: the seven printable payload chunks in timestamp order reconstructed a complete picoCTF flag, while the other fifteen chunks decoded to non-printable bytes
 - Generalizable rule and prerequisites: When pcap frame order looks shuffled and TCP sequence numbers are zero, treat capture timestamps as the message order: decode each payload independently, drop non-printable noise, then sort the surviving chunks by frame.time_epoch before concatenating.
 - Confirmed helpful uses:
+  - 2026-12-04 | Zero-sequence PCAP cookie exfil chunk extraction | observed_output: tshark marked every exfil POST as a TCP retransmission and http.cookie fields were empty; extracting per-frame tcp.payload and decoding the chunks independently recovered all cookie values.
 
 ## ctf-forensics-2026-11-24-jpeg-magic-bytes-replaced-by-literal-escape-text - JPEG magic bytes replaced by literal escape text
 - Date: 2026-11-24
