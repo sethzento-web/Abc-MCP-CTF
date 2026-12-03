@@ -65,3 +65,13 @@
 - Evidence / verification status: verified; executed_payload: the independent M4 implementation passed the known test vector, the corrected ciphertext decrypted to a readable phrase, and that lowercase phrase opened the final encrypted archive; the uncorrected text did not.
 - Generalizable rule and prerequisites: For an Enigma key sheet, map the line order to reflector, rotors including Beta/Gamma, initial positions, ring settings, and plugboard; select M4 when a thin reflector or Greek rotor appears, validate the implementation against a known vector, and require coherent plaintext plus an independent check such as opening the next container.
 - Confirmed helpful uses:
+
+## ctf-crypto-2026-12-03-bottom-up-rail-fence-and-first-run-zero-rle-bitstream - Bottom-up rail fence and first-run-zero RLE bitstream
+- Date: 2026-12-03
+- Challenge type: Multi-stage classical cipher with a bottom-read rail fence and a digit-run-length bitstream
+- Symptom / obstacle: The second stage was a transposition whose rail chunks were read bottom-to-top, and the third stage was a long digit string over 1-6 that encoded alternating bit runs, with the hint that the first run was zero rather than one.
+- What failed and why: No verified dead end was separately recorded; the challenge hint implies that starting the run-length decode with ones gives the wrong bit alignment, and a top-down rail read does not match the clue wording.
+- What worked: Split the five-rail transposition by the rail pattern, read the rail chunks bottom-to-top, then decoded each digit as the length of an alternating bit run starting with zero, grouped the resulting 2008 bits into bytes, and validated the output as ASCII text.
+- Evidence / verification status: verified; observed_output: the bottom-up five-rail decrypt produced readable English, the first-run-zero RLE decode produced exactly 2008 bits and readable ASCII containing the flag, and the alternate first-run-one reading was not needed.
+- Generalizable rule and prerequisites: When a rail-fence clue says the message was read from the bottom, split the ciphertext by the rail pattern and fill rails bottom-to-top; when a digit string is a run-length encoding of alternating bits, try the hinted starting bit, group eight bits per byte, and require printable ASCII before trusting the decode.
+- Confirmed helpful uses:
