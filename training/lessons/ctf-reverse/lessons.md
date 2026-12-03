@@ -129,3 +129,13 @@
 - Evidence / verification status: verified; observed_output: The recovered 30-character input made the binary print Access Granted; a wrong 30-character input printed Access Denied in the same binary.
 - Generalizable rule and prerequisites: For a checker whose transform is auto-vectorized, recover the per-byte semantics from the scalar tail loop instead of decoding the SIMD block first, confirm the vector body mirrors it including index-parity add or subtract, then invert the stored target bytes per index and replay the result against the binary.
 - Confirmed helpful uses:
+
+## ctf-reverse-2026-12-04-post-check-certificate-keys-off-expected-buffer - Post-check certificate keys off expected buffer
+- Date: 2026-12-04
+- Challenge type: Stripped PIE access-code checker with ptrace anti-debug and a certificate printed only on success
+- Symptom / obstacle: The 16-byte access code was validated through a per-index transform of the form T[i] = A[i] XOR (i + code[i]) and compared with a static expected array B. The success certificate was then generated from T, which equals B after a passing comparison, not from the raw access code. Reconstructing the certificate with the recovered access code produced binary garbage.
+- What failed and why: The first certificate reconstruction XORed the static certificate table with the recovered access-code bytes. The output was non-printable because the output loop indexes the transformed buffer with i mod 16, and that buffer holds the expected comparison bytes by the time the success path runs.
+- What worked: Read the success-path loop to identify which buffer supplies its XOR key, inverted the per-index validation to recover the 16-byte access code, and generated the certificate by XORing the static table with the expected array B at i mod 16. Replaying the code made the binary print the certificate in the challenge flag format.
+- Evidence / verification status: verified; observed_output: the recovered access code was accepted and the binary printed a certificate string in the challenge flag format; an incorrect code printed the denial message from the same binary
+- Generalizable rule and prerequisites: When a checker prints a secret only after a comparison, trace which buffer keys the output. If the output loop reads the transformed buffer that passed memcmp rather than the raw user input, reconstruct the secret from the static expected array (equality is already required) and the exact index expression, then require printable output before accepting it. Prerequisites: the success path is only reached on equality, so the transformed buffer equals the expected array; confirm whether the output indexes the user input, the transformed buffer, or a separate table.
+- Confirmed helpful uses:
