@@ -79,6 +79,7 @@
 - Evidence / verification status: verified; observed_output: cryptsetup tcryptDump reported a VeraCrypt v5 AES-XTS header; the userspace decrypt produced a valid FAT32 boot sector and fsstat/fls listed the volume; the extracted invoice image displayed the flag.
 - Generalizable rule and prerequisites: When a Windows triage includes the user's Protect DPAPI masterkey and Chrome Login Data and the suspect file is random-looking, recover the account password from LSA DefaultPassword or SAM, unwrap the masterkey and Local State key to read saved logins, test that credential with cryptsetup tcryptDump (passphrase on stdin), and if root is unavailable decrypt the VeraCrypt volume userspace with PBKDF2-HMAC-SHA512 500000 iterations, header tweak 0, raw data key at decrypted offset 192, and data unit number = file offset/512. Prerequisites: intact Protect masterkey and Login Data; a successful tcryptDump does not prove a hidden volume, so test --tcrypt-hidden separately.
 - Confirmed helpful uses:
+  - 2026-12-03 | Chrome Login Data decryption from a recovered Windows profile | observed_output: The lesson's DPAPI masterkey -> Local State -> AES-256-GCM workflow matched the recovered profile; after the masterkey was cracked, impacket DPAPI_BLOB unwrapped the os_crypt key and both Login Data v10 blobs decrypted to printable passwords.
 
 ## ctf-forensics-2026-12-03-smb2-upload-carve-and-net-aes-container - SMB2 upload carve and .NET AES container
 - Date: 2026-12-03
