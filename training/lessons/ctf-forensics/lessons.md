@@ -110,3 +110,13 @@
 - Evidence / verification status: verified; observed_output: the carved archive tested clean and yielded a pcap with the hinted 4,588 packets; the downstream ICMP chat, stream reassembly, and binary run produced the final output, confirming the first file was recovered intact.
 - Generalizable rule and prerequisites: For a USBPcap pcapng carrying a file over bulk transfers, parse Enhanced Packet Blocks, strip the per-packet USBPcap pseudoheader using its header length and data length fields, concatenate the URB payloads, then carve the archive by magic and EOCD and verify it with unzip -t and any challenge-stated size or packet count.
 - Confirmed helpful uses:
+
+## ctf-forensics-2026-12-03-layered-jpeg-stego-with-morse-steghide-and-watermark - Layered JPEG stego with Morse steghide and watermark
+- Date: 2026-12-03
+- Challenge type: JPEG stego chain with EXIF/XMP Morse, an appended encrypted ZIP, a steghide payload, a faint pixel watermark, and nested archives
+- Symptom / obstacle: The image looked like a normal photo; the appended ZIP was encrypted and named as a fake flag, the steghide payload was encrypted, the next password was rendered as faint near-white text, and the final archive password was the plaintext of a classical cipher.
+- What failed and why: Stopping after binwalk's appended ZIP or trusting the fakeflag entry did not reach the later layers; the steghide payload and inner archive stayed encrypted until the metadata and watermark clues were used.
+- What worked: Read the XMP description as Morse for the lower-case outer archive passphrase, carved the ZIP after the JPEG EOI marker, used the decoy file's passphrase for steghide, enhanced near-white pixels to read the watermark passphrase for the inner ZIP, then solved the cipher config and used the coherent plaintext as the final archive passphrase.
+- Evidence / verification status: verified; observed_output: each extracted archive tested clean, the steghide payload opened with the decoy passphrase, the watermark passphrase opened the inner ZIP, and the final archive decrypted to the flag file.
+- Generalizable rule and prerequisites: For a layered JPEG stego challenge, check metadata/XMP for Morse or passphrases, carve data after the FFD9 EOI marker, try discovered passphrases with steghide, inspect near-white or saturated pixel ranges for faint rendered text, and keep nested archives in the chain; each recovered passphrase should open the next container and be validated by CRC or extraction.
+- Confirmed helpful uses:
