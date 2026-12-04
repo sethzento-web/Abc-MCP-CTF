@@ -141,3 +141,13 @@
 - Evidence / verification status: verified; observed_output: the regenerated capture yielded six cookie chunks; the hex, XOR 0x07, base64 chain produced a flag-format plaintext identical to the generator fixture, while tshark http.cookie extraction returned nothing and per-frame tcp.payload extraction recovered all chunks
 - Generalizable rule and prerequisites: A capture extension does not prove a capture: run file(1) first, and when the artifact is the generator script, read it and reproduce the capture in a sandbox. For HTTP exfil carried in cookie values, extract per-frame tcp.payload, concatenate hex chunks in capture order, hex-decode, undo a single-byte XOR (validate the result against the base64 layer), then base64-decode.
 - Confirmed helpful uses:
+
+## ctf-forensics-2026-12-04-tar-pax-user-hex-rows-as-bitmap-text - Tar PAX user hex rows as bitmap text
+- Date: 2026-12-04
+- Challenge type: Tar archive metadata steganography using custom PAX user.r and user.w records as bitmap rows and width
+- Symptom / obstacle: The archive restored to four dull files while the catalog listed dozens of 40-byte spool entries whose PAX user.r values looked like random 16-byte hex and whose user.w value was the constant 124; hex, hash, XOR, and common-cipher tests on the values and file data produced nothing.
+- What failed and why: Treating the hex values as keys, salts, or encrypted shares (AES/3DES/RC4/XOR guesses) and guessing note passwords failed; rendering rows at width 128 or in physical tape order produced noise.
+- What worked: The constant user.w value 124 was the bitmap width. Each user.r value is a row of at most 124 bits, with the last four bits used as padding. Restricting to the twelve mtime slots that held dense rows, sorting rows by mtime, trimming to 124 bits, and flipping vertically rendered three legible 12-character text lines, one per username.
+- Evidence / verification status: verified; observed_output: Rendering the 124-bit rows in mtime order produced legible text lines for all three usernames; width 128 and physical order yielded noise, and each recovered line matched the 12-row text band.
+- Generalizable rule and prerequisites: When a tar contains custom PAX user.* records with fixed-width hex values and a companion numeric PAX value, test the hex as bitmap rows: use the companion number as the row width, sort rows by entry mtime (the scrambled physical order will not work), trim to that width, render, and vertically flip. Prerequisites: equal-length rows, a width hint, and a timestamp or position ordering key.
+- Confirmed helpful uses:
