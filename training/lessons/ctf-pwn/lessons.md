@@ -109,6 +109,7 @@
 - Evidence / verification status: verified; executed_payload: local x86-64 clone built from provided source printed SHELLCODE_RAN after exploit; three consecutive runs reproduced; leaked value plus 0x75 recovered buf and buf+72 recovered saved return slot; shipped aarch64 binary statically inspected but not executed.
 - Generalizable rule and prerequisites: When a no-canary non-PIE target with executable stack prints a stack address as buf +/- K before an unbounded read into buf, recover buf by inverting K, compute saved-return as buf + buffer_size + saved_frame_pointer (8 on x86-64; confirm per architecture), place shellcode in buf, pad to the saved-return offset, and return to buf; architecture-specific shellcode bytes are required (x86-64 vs aarch64).
 - Confirmed helpful uses:
+  - 2026-12-04 | x86-64 executable-stack binary leaked buf exactly (K=0); shellcode at offset 0, saved RIP at buf+168 overwritten with buf | executed_payload: 25-byte execve shellcode ran from the leaked buffer and printed a marker plus id output; no challenge data read or stored
 
 ## ctf-pwn-2026-11-26-preserve-strcmp-gate-substring-while-overflowing-to-ret2win - Preserve strcmp gate substring while overflowing to ret2win
 - Date: 2026-11-26
