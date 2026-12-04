@@ -381,7 +381,13 @@ for i in range(len(secret)):
             break
 ```
 
-**Key insight:** ECB mode encrypts identical plaintext blocks to identical ciphertext blocks. By controlling the prefix length, the attacker shifts one unknown byte at a time to a position where it completes a known block prefix. Comparing the target ciphertext block against all 256 possibilities recovers each byte in at most 256 queries. Total queries: ~256 * secret_length. Tool: FeatherDuster's `cryptanalib.ecb_cpa_decrypt()` automates this completely.
+**Key insight:** ECB mode encrypts identical plaintext blocks to identical ciphertext blocks. By controlling the prefix length, the attacker shifts one unknown byte at a time to a position where it completes a known block prefix. Comparing the target ciphertext block against all 256 possibilities recovers each byte in at most 256 queries in the worst case; total is ~256 per secret byte, reducible with the batching and alphabet tactics below. Tool: FeatherDuster's `cryptanalib.ecb_cpa_decrypt()` automates this completely.
+
+**Metered and stateful variants:**
+- **Keep the session.** If the service chains a nonce or derives a per-connection key, open one connection and echo each response's `next_nonce`; the per-query `remote()` in the sample above would reset the key/state and break the attack.
+- **Read the framing.** Banners and `help` responses can emit more than one JSON line (e.g., banner + reference). Probe raw lines until the schema is known; otherwise every later read is shifted by one response.
+- **Respect the meter.** When billing is per 16-byte block, pack up to `max_note // 16` candidate blocks into one note and compare each returned block to the target. Packing saves requests and note budget, not charged blocks.
+- **Narrow the alphabet.** Recover the first bytes with the full set; if the plaintext is text, try a small tier (about 32 common English characters) before printable-only and full 256-byte fallbacks. On a 96-byte English secret this reduced cost from ~257 to ~33 blocks per byte.
 
 ---
 
