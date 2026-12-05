@@ -170,6 +170,7 @@
 - Evidence / verification status: verified; observed_output: gdb null write target 0x405090 versus next size field 0x405098 on the real binary; malloc_usable_size measurements above; dlsym returned NULL and free disassembly showed no hook reference; fuzzing produced no overlaps or aborts; no local or remote flag was available.
 - Generalizable rule and prerequisites: Before building an off-by-one-null heap exploit, compare ptr plus the program's null offset with malloc_usable_size: request modulo 16 equal to 8 (0x78/0xf8) puts the null on the next chunk's size and enables Einherjar or poison-null, while request modulo 16 equal to 0 leaves 8 usable bytes, so the null lands on next->prev_size; glibc rewrites prev_size together with PREV_INUSE, so verify the exact target in gdb first. Prerequisite: the null offset is the request or read length, not malloc_usable_size.
 - Confirmed helpful uses:
+  - 2026-12-05 | Appending off-by-one with request=newlen+8: newlen%16==0 makes request%16==8, predicting the next-chunk size target from the request alignment before gdb | executed_payload: The one-byte overwrite of a following chunk size low byte drove a fake-size tcache free and overlapping allocations; the remote exploit read the flag on three independent connections (specialist twice, lead once)
 
 ## ctf-pwn-2026-12-04-warning-only-byte-filter-does-not-constrain-payload - Warning-only byte filter does not constrain payload
 - Date: 2026-12-04
