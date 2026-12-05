@@ -230,3 +230,13 @@
 - Evidence / verification status: verified; executed_payload: The remote exploit sent the overflow, then chose the exit option; the ret2dlresolve ROP chain ran and printed the flag on three independent connections (specialist twice, lead once); a local gdb cyclic crash confirmed the saved RIP at buffer offset 0x98.
 - Generalizable rule and prerequisites: When a vulnerable menu handler ends with a jump back to the dispatcher instead of a return, the overwritten saved return address belongs to the outer menu function and only runs when the menu loop exits; disassemble the handler epilogue to see whether it returns or jumps, and trigger the chain through the program exit option.
 - Confirmed helpful uses:
+
+## ctf-pwn-2026-12-05-mid-run-seccomp-entry-re-entry-dies-on-pre-filter-syscalls - Mid-run seccomp entry re-entry dies on pre-filter syscalls
+- Date: 2026-12-05
+- Challenge type: Remote 64-bit non-PIE binary that installs a seccomp allowlist inside its entry function, after an initial alarm call
+- Symptom / obstacle: Returning to the entry function after the seccomp filter was installed, a common way to run a second stage, killed the process with SIGSYS instead of reaching the menu again.
+- What failed and why: A second-stage plan of returning to the program entry point after the filter was active; the entry function calls alarm before installing the filter, alarm is absent from the allowlist, and the re-entry died with SIGSYS.
+- What worked: Disassembly showed the ordering: alarm runs first, then the seccomp filter is installed. The final ROP chain ended with a clean _exit(0) and never re-entered the entry point; no second invocation was needed.
+- Evidence / verification status: verified; observed_output: A local re-entry attempt after seccomp installation terminated with SIGSYS at alarm; the remote exploit that ended in _exit completed and printed the flag, and the lead reproduced it once.
+- Generalizable rule and prerequisites: When a program installs seccomp inside its entry point, list the syscalls the entry point performs before the filter is installed, such as alarm; once the filter is active, do not return to the entry point, because calls outside the allowlist kill the process. End the ROP chain with _exit or continue using only allowed syscalls.
+- Confirmed helpful uses:
