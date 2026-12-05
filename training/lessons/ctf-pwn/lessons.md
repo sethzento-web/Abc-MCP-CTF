@@ -220,3 +220,13 @@
 - Evidence / verification status: verified; executed_payload: the remote service spawned a shell through the fake FILE flush path, and reading the flag symlink printed the challenge flag (not stored); a local reproduction with Arch glibc 2.44 builds r50 and r83 also printed id output after the same payload
 - Generalizable rule and prerequisites: When a revive command reactivates a freed object without allocating, request the buffer so its chunk size equals the object-struct malloc size; a later object's struct reuses that chunk and the stale show/edit pointer aliases the struct, so overwriting its size and data pointer gives arbitrary read/write. Free a buffer above the tcache maximum to leak libc from the unsorted bin, and verify computed heap offsets against known struct fields. Prerequisites: a revive path that sets the active bit without allocating, and show/edit handlers that trust the struct fields.
 - Confirmed helpful uses:
+
+## ctf-pwn-2026-12-05-tail-jumping-menu-handler-overflow-fires-only-on-parent-retu - Tail-jumping menu handler overflow fires only on parent return
+- Date: 2026-12-05
+- Challenge type: Remote 64-bit non-PIE menu-driven stack overflow; the vulnerable option handler jumps back to the menu loop instead of returning
+- Symptom / obstacle: The option handler copied an attacker-controlled length of data into a buffer in the top-level menu frame and overwrote the saved return address, but the corrupted RIP did not execute while the menu kept looping, so the ROP chain appeared inert.
+- What failed and why: Expecting the overwritten saved RIP to fire when the handler or its immediate caller finished: the handler tail-jumped to the menu dispatcher, so no epilogue consumed the corrupted frame until the top-level function returned.
+- What worked: Disassembly of the handler exit path showed a jump to the menu loop instead of a return. The top-level saved RIP was only reached when the menu loop was left through the program exit option, sent after the payload; the ROP chain then executed.
+- Evidence / verification status: verified; executed_payload: The remote exploit sent the overflow, then chose the exit option; the ret2dlresolve ROP chain ran and printed the flag on three independent connections (specialist twice, lead once); a local gdb cyclic crash confirmed the saved RIP at buffer offset 0x98.
+- Generalizable rule and prerequisites: When a vulnerable menu handler ends with a jump back to the dispatcher instead of a return, the overwritten saved return address belongs to the outer menu function and only runs when the menu loop exits; disassemble the handler epilogue to see whether it returns or jumps, and trigger the chain through the program exit option.
+- Confirmed helpful uses:
