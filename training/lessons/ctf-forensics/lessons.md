@@ -172,3 +172,13 @@
 - Evidence / verification status: verified; observed_output: Observed 428 nonzero free clusters matching the two deleted files' combined cluster count; reconstructed two deleted JPEGs of 183,860 and 35,176 bytes; both decoded in Pillow and ImageMagick identify, with EOI located at 183,858 and 35,174 respectively; the FAT1 and FAT2 entries at the deleted start clusters were zero.
 - Generalizable rule and prerequisites: When a FAT image has zeroed deleted-file chains but the data remains in free cluster runs, reconstruct the files by matching run cluster counts to the directory-entry sizes, then validate candidate chain segment orders and splits against the file format (for JPEG, scan progression plus an EOI exactly at the declared size); do not trust icat's contiguous assumption or an identical zeroed FAT2.
 - Confirmed helpful uses:
+
+## ctf-forensics-2026-12-05-xlsm-veryhidden-worksheet-recovery - XLSM veryHidden worksheet recovery
+- Date: 2026-12-05
+- Challenge type: Office/XLSM document forensics where a sensitive worksheet is hidden from the normal sheet list
+- Symptom / obstacle: The workbook's visible sheets looked benign, and the sensitive third sheet was marked state=veryHidden, so Excel's Unhide UI and ordinary sheet enumeration did not expose it; a VBA project and an encrypted embedded OLE object suggested a decryption path instead.
+- What failed and why: Treating the VBA comments and the encrypted OLE embedding as the primary path: the documented HKDF/AES-GCM recipe did not validate against the embedded blob using the extracted gateway, DKIM, and volume-GUID values. Whether the blob was random filler/a decoy or the generator diverged from its own comment is unverified.
+- What worked: Unzipped the XLSM and parsed xl/workbook.xml to enumerate every sheet and its state attribute; the target sheet had state=veryHidden. Read the matching xl/worksheets/sheetN.xml directly, which exposed the off-ledger SPV entity, jurisdiction, authorization reference, status, and allocation value.
+- Evidence / verification status: verified; observed_output: xl/workbook.xml marked the target sheet state=veryHidden, and the matching worksheet XML contained the off-ledger SPV entity, jurisdiction, authorization reference, status, and allocation value.
+- Generalizable rule and prerequisites: For XLSM/XLSX files, enumerate sheets from xl/workbook.xml and treat state=veryHidden (and state=hidden) as a data-hiding signal; read the corresponding xl/worksheets/sheetN.xml directly instead of relying on Excel's visible sheet list or Unhide UI. Prerequisites: the OOXML package is intact; inspect VBA comments and embedded OLE objects as separate hypotheses, not as the only path.
+- Confirmed helpful uses:
