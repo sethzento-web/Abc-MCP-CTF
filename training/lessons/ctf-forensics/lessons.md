@@ -212,3 +212,13 @@
 - Evidence / verification status: verified; accepted_submission: The quiz service accepted the extension name, first-visit epoch, extension UUID, account name, SRP, miner binary path, Monero address and image text, then returned its flag.
 - Generalizable rule and prerequisites: For Firefox MetaMask wallet memory forensics, search for the createNewVaultAndRestore messenger or state payload and decode its per-character structured-clone string records; the SRP may be split into 0xffff0003 character entries interleaved with increasing indices, so contiguous ASCII and BIP39 scans fail. Prerequisites: the extension runtime or state log is in the image and the structured-clone tags with 4-byte values can be parsed.
 - Confirmed helpful uses:
+
+## ctf-forensics-2026-12-05-deleted-webp-rebuilt-from-noncontiguous-page-cache-pages - Deleted WebP rebuilt from noncontiguous page-cache pages
+- Date: 2026-12-05
+- Challenge type: Linux memory forensics of a deleted WebP image viewed in Firefox
+- Symptom / obstacle: The WebP carved from a contiguous memory region decoded only its top text; the following physical pages held zeros and heap pointers, producing a glitched image with an incomplete caption.
+- What failed and why: Trusting the contiguous 8.4 KiB carve and the file's declared size treated the later pages as truncated or lost. Exact-row scans for a decoded BGRA, RGBA or RGB24 framebuffer and scans of cached PNG thumbnails found no complete copy.
+- What worked: Split the WebP at 4 KiB boundaries and kept the page holding the RIFF/VP8 header. Tested nearby high-entropy 4 KiB pages as the missing second page, rebuilt the 8.4 KiB WebP, decoded it, and scored dark-pixel and edge energy in the caption region. The true second page was the immediately preceding physical page, showing reverse page-cache allocation, and the reconstructed image exposed the full caption text.
+- Evidence / verification status: verified; accepted_submission: The reconstructed image text was the final quiz answer and the service returned its flag.
+- Generalizable rule and prerequisites: When a file carved from page cache decodes only partially and the pages after the first contain zeros or non-file data, do not assume truncation or loss: test nearby high-entropy 4 KiB pages as the missing file page, rebuild the file, and validate candidates by decoding and scoring the expected content, such as dark text and edge energy. Prerequisites: a known header or first page and a decoder that can score partial reconstructions.
+- Confirmed helpful uses:
