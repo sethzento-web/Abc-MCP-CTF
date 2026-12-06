@@ -24,6 +24,8 @@
 - [Imperfect-Gadget Stack Pivot (RITSEC 2018)](#imperfect-gadget-stack-pivot-ritsec-2018)
 - [_fini_array Double-Entry Staged ROP (Insomnihack 2019)](#_fini_array-double-entry-staged-rop-insomnihack-2019)
 - [ret2libc via Statically-Linked libc + Embedded /bin/sh String (TAMUctf 2019)](#ret2libc-via-statically-linked-libc--embedded-binsh-string-tamuctf-2019)
+- [Two-Stage SROP Through Fixed BSS Without a Shell String](#two-stage-srop-through-fixed-bss-without-a-shell-string)
+- [Mid-Run Seccomp Entry Re-Entry Dies on Pre-Filter Syscalls](#mid-run-seccomp-entry-re-entry-dies-on-pre-filter-syscalls)
 - [Useful Commands](#useful-commands)
 
 For core ROP chain building, ret2csu, bad character bypass, exotic gadgets, and stack pivot via xchg, see [rop-and-shellcode.md](rop-and-shellcode.md).
@@ -716,6 +718,38 @@ io.interactive()
 **Key insight:** Static linking turns every libc symbol into a fixed-offset target inside the binary and drags the entire libc string table (including `"/bin/sh"`) along for free — no leak, no ROPgadget hunting for `/bin/sh`, no dynamic linker games. Whenever `checksec` shows "No PIE" AND `file` reports "statically linked", a 12-byte payload (`system; exit; &/bin/sh`) is usually enough, even in overflow windows too small for a 2-gadget chain. Confirm by `strings -a binary | grep -n /bin/sh` and `nm binary | grep ' T system'`.
 
 **References:** TAMUctf 2019 — pwn5, writeup 13428
+
+---
+
+## Two-Stage SROP Through Fixed BSS Without a Shell String
+
+**Counterexample to the claim above:** The "ret2libc via Statically-Linked libc + Embedded /bin/sh String" section states that static linking drags the entire libc string table, including `/bin/sh`, along for free. This case is a counterexample: a statically linked non-PIE build contained no `/bin/sh` byte sequence (`grep -abo` found none), so a single sigreturn frame could not point RDI at a known path.
+
+- Date: 2026-12-03
+- Challenge type: 64-bit non-PIE statically linked interview simulator; 0x200-byte read into a 0x20-byte final-answer buffer; only pop rax;ret and syscall;ret needed; NX stack
+- Symptom / obstacle: The overflow buffer is on the ASLR-randomized stack, no stack leak was available, and the static binary contained no '/bin/sh' string, so one sigreturn frame could not point rdi at a known path. The debug output listed symbol addresses, and the pop-rax symbol starts with push rbp; mov rbp,rsp; pop rax, so its printed address is not the pop instruction.
+- What failed and why: No part of the final exploit failed. Unverified: returning to the printed symbol addresses would run their prologues; for pop-rax the push rbp/mov rbp,rsp would shift the popped value, and for the syscall symbol the push would shift the sigreturn frame by 8 bytes. This was deduced from disassembly but not executed. A single-frame execve using the stack buffer address was not attempted because the address was unknown.
+- What worked: Saved-rbp overwrite, then return to the pop rax;ret at 0x4019a2 (printed set_rax symbol + 4) with 15, then to the syscall;ret at 0x401998 (printed useful_gadget symbol + 4). The sigreturn frame at rsp ran read(0, BSS, 0x400) with rsp=BSS and rip=0x401998. The stage-2 bytes read into BSS were pop rax;ret, 15, syscall;ret, then a second frame at BSS+0x18 calling execve(BSS+0x300, 0, 0), with '/bin/sh' at BSS+0x300. The kernel reads the ucontext at rsp (frame=rsp-8, &frame->uc=rsp); sigcontext starts at 0x28, with rdi at 0x68, rax at 0x90, rsp at 0xa0, rip at 0xa8, cs at 0xb8 and ss at 0xbe.
+- Generalizable rule and prerequisites: When a non-PIE target has pop rax;ret and syscall;ret but no '/bin/sh' string and no stack leak, chain two rt_sigreturn frames through a fixed writable .bss: frame 1 runs read(0, BSS, len) with rsp=BSS and rip=syscall; the payload read there sets rax=15 and triggers a second sigreturn whose frame calls execve(BSS+path_offset,0,0). Verify gadget bytes because printed symbol addresses may start before the useful instruction. Counterexample to the reference claim that static glibc always carries '/bin/sh': this build had no such string (grep -abo found none); the cause is not proven (possibly unused-section elimination), and the claim in ctf-pwn/rop-advanced.md is left unchanged and flagged for review.
+
+[Verified evidence](../training/lessons/ctf-pwn/lessons.md#ctf-pwn-2026-12-03-two-stage-srop-through-fixed-bss-when-no-shell-string-exists---two-stage-srop-through-fixed-bss-when-no-shell-string-exists).
+
+> **Conflict flag (Invariant 3):** The claim above is preserved unchanged. The counterexample is recorded alongside it; the cause of the missing string is not proven (possibly unused-section elimination). Review needed before treating either statement as universal.
+
+---
+
+## Mid-Run Seccomp Entry Re-Entry Dies on Pre-Filter Syscalls
+
+Delta over the seccomp-bypass material above: when seccomp is installed inside the entry function after other syscalls, re-entering the entry point can re-run a pre-filter syscall such as `alarm` and die with SIGSYS.
+
+- Date: 2026-12-05
+- Challenge type: Remote 64-bit non-PIE binary that installs a seccomp allowlist inside its entry function, after an initial alarm call
+- Symptom / obstacle: Returning to the entry function after the seccomp filter was installed, a common way to run a second stage, killed the process with SIGSYS instead of reaching the menu again.
+- What failed and why: A second-stage plan of returning to the program entry point after the filter was active; the entry function calls alarm before installing the filter, alarm is absent from the allowlist, and the re-entry died with SIGSYS.
+- What worked: Disassembly showed the ordering: alarm runs first, then the seccomp filter is installed. The final ROP chain ended with a clean _exit(0) and never re-entered the entry point; no second invocation was needed.
+- Generalizable rule and prerequisites: When a program installs seccomp inside its entry point, list the syscalls the entry point performs before the filter is installed, such as alarm; once the filter is active, do not return to the entry point, because calls outside the allowlist kill the process. End the ROP chain with _exit or continue using only allowed syscalls.
+
+[Verified evidence](../training/lessons/ctf-pwn/lessons.md#ctf-pwn-2026-12-05-mid-run-seccomp-entry-re-entry-dies-on-pre-filter-syscalls---mid-run-seccomp-entry-re-entry-dies-on-pre-filter-syscalls).
 
 ---
 

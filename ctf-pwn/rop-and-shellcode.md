@@ -22,6 +22,8 @@
 - [Alphanumeric Shellcode Bootstrap via push/pop When rax=0 (nullcon HackIM 2019)](#alphanumeric-shellcode-bootstrap-via-pushpop-when-rax0-nullcon-hackim-2019)
 
 For double stack pivot, SROP with UTF-8 constraints, RETF architecture switch, seccomp bypass, .fini_array hijack, ret2vdso, pwntools template, and shellcode with input reversal, see [rop-advanced.md](rop-advanced.md).
+- [Fake-Frame Arguments via leave;ret](#fake-frame-arguments-via-leaveret)
+- [Ret2Shellcode from a Printed Adjusted Stack Address](#ret2shellcode-from-a-printed-adjusted-stack-address)
 
 ---
 
@@ -657,3 +659,36 @@ payload = bootstrap + alphanum_encoder(sc, 3)
 **Key insight:** Alphanumeric-only decoders typically need `rax` to point at (or a fixed offset before) the payload. If the harness zeroes `rax`, seed it from *any* volatile register that already holds a valid address — `r12` is routinely `_start` on Linux, and `push r12; pop rax` happens to be `AT X` (0x41 0x54 0x58), which the encoder's input filter treats as benign. Adjust the encoder's `padding_len` argument to exactly match the prepended byte count so the decode math still lines up.
 
 **References:** nullcon HackIM 2019 — easy-shell, writeups 13048, 13203
+
+## Fake-Frame Arguments via leave;ret
+
+Delta over the leave;ret pivot above: overwrite the saved RBP with a fake frame inside the buffer, then return to the win target after its prologue so its arguments are read from that frame.
+
+- Date: 2026-11-25
+- Challenge type: 64-bit non-PIE stack overflow with a two-argument win function and no usable pop rdi or pop rsi gadgets
+- Symptom / obstacle: The win function required edi=0x31337 and rsi pointing to '/bin/sh'. The binary had no pop rdi or pop rsi gadget, NX blocked shellcode, and the 100-byte read limit made a long ROP chain impractical.
+- What failed and why: A plain ret2win only controls RIP, so stack arguments after the return address never reached edi or rsi. Adding a pop rbp gadget plus a separate ret for alignment pushed the chain over the 100-byte read, and the truncated chain crashed.
+- What worked: Overwrote the saved RBP at offset 64 with a pointer to a fake frame inside the buffer and the saved RIP at offset 72 with the win comparison after its prologue. The vulnerable function's own leave;ret loaded the fake RBP and returned into win, which read the first argument from [rbp-4] and the second from [rbp-0x10]. The fake frame held 0x31337, a pointer to the .rodata '/bin/sh' string, a dummy RBP, and a return address, all within an 80-byte payload.
+- Generalizable rule and prerequisites: When a ret2win target takes arguments but the binary lacks pop rdi and pop rsi gadgets, check whether the vulnerable function ends in leave;ret: overwrite the saved rbp with a fake frame inside the buffer, return to the target just after its prologue, and place the arguments at [rbp-4] and [rbp-0x10] with a dummy rbp and return address at [rbp] and [rbp+8]. Keep the payload within the read length and use a .rodata string pointer instead of a second stack address when possible.
+
+[Verified evidence](../training/lessons/ctf-pwn/lessons.md#ctf-pwn-2026-11-25-reuse-leave-ret-to-pass-win-arguments-from-a-fake-frame---reuse-leave-ret-to-pass-win-arguments-from-a-fake-frame).
+
+---
+
+## Ret2Shellcode from a Printed Adjusted Stack Address
+
+Delta over the shellcode sections above: when the program prints `buf +/- K`, invert K to recover `buf`, compute the saved-return slot, and return to shellcode placed at the buffer.
+
+- Date: 2026-11-26
+- Challenge type: 64-bit non-PIE stack buffer overflow via unbounded gets with executable stack and no stack canary; target prints a stack address adjusted by a fixed constant before reading input; no win function.
+- Symptom / obstacle: No win or ret2libc target exists and the saved-return slot must be hit exactly; the printed leak is buf minus a constant, not buf itself; the shipped artifact is statically linked aarch64 and this host cannot run it (no qemu-aarch64, no root to install it, no container runtime).
+- What failed and why: Could not execute the shipped aarch64 binary in this environment; assuming the printed leak equals buf, or padding to the buffer end without adding back the printed constant and the saved-frame-pointer slot, would not place the return address correctly. The BBBB marker offset rule does not apply because the leak is a buffer address, not the saved return address.
+- What worked: Read the provided C source; built a local x86-64 clone from it with gcc -std=gnu89 -O0 -fno-stack-protector -no-pie -z execstack; disassembly showed buf at rbp-0x40 with saved return at buf+72. Source and ELF inspection showed no canary, executable stack (GNU_STACK RWE), non-PIE, and the per the project README shipped build uses -static -z execstack -fno-stack-protector. Printed leak equals buf - 0x75 on this build, so buf = leak + 0x75. Sent 47-byte x86-64 syscall shellcode at buf offset 0, padded with filler to 72, overwrote saved return address with buf, read the printed leak before sending input over a pipe. The process printed the marker SHELLCODE_RAN; reproducible 3/3 runs. Local proof only; the source-shipped flag file was not read or stored; no remote judge.
+- Generalizable rule and prerequisites: When a no-canary non-PIE target with executable stack prints a stack address as buf +/- K before an unbounded read into buf, recover buf by inverting K, compute saved-return as buf + buffer_size + saved_frame_pointer (8 on x86-64; confirm per architecture), place shellcode in buf, pad to the saved-return offset, and return to buf; architecture-specific shellcode bytes are required (x86-64 vs aarch64).
+
+- Confirmed helpful uses:
+  - 2026-12-04 | x86-64 executable-stack binary leaked buf exactly (K=0); shellcode at offset 0, saved RIP at buf+168 overwritten with buf | executed_payload: 25-byte execve shellcode ran from the leaked buffer and printed a marker plus id output; no challenge data read or stored
+
+[Verified evidence](../training/lessons/ctf-pwn/lessons.md#ctf-pwn-2026-11-26-leaked-stack-address-printed-as-buf-minus-constant-ret2shell---leaked-stack-address-printed-as-buf-minus-constant-ret2shellcode).
+
+---

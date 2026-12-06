@@ -16,6 +16,7 @@ Continuation of [heap-techniques.md](heap-techniques.md). Part 2 collects CTF-sp
 - [Custom Allocator Unsafe Unlink to GOT (DEF CON Qualifier 2014)](#custom-allocator-unsafe-unlink-to-got-def-con-qualifier-2014)
 
 For FILE-structure (_IO_FILE) exploitation see [heap-fsop.md](heap-fsop.md). For the foundational houses (Apple 2, Einherjar, Orange, Spirit, Lore, Force), unsafe unlink, tcache stashing, and musl, see [heap-techniques.md](heap-techniques.md).
+- [Revived Freed Buffer Aliased by a Same-Size Struct](#revived-freed-buffer-aliased-by-a-same-size-struct)
 
 ---
 
@@ -331,3 +332,21 @@ payload += p32(0)                    # next chunk's size field (prev_in_use = 0)
 **Key insight:** Custom allocators almost never implement glibc's `fd->bk == chunk && bk->fd == chunk` safe-unlink check introduced in 2004. The classic `write-what-where` via `unlink(chunk)` applies verbatim — target GOT entries that will be called soon (printf, free, puts) and bake a short `jmp +8` over the 8-byte write slot into the shellcode. Validate the faked `size` field of the sentinel chunk so the allocator still consolidates instead of aborting.
 
 **References:** DEF CON CTF Qualifier 2014 — heap, writeup 13953
+
+## Revived Freed Buffer Aliased by a Same-Size Struct
+
+Delta over the UAF variants above: when a revive command reactivates a freed object without allocating, request a buffer whose chunk size equals the object-struct malloc size so a new struct reuses it and the stale pointer aliases the struct.
+
+- Date: 2026-12-04
+- Challenge type: Remote 64-bit PIE heap menu with full RELRO and glibc 2.44; a revive command restores a freed buffer's active flag without reallocating it
+- Symptom / obstacle: The menu had create, show, edit, free, revive, splice, and clear operations, but no direct heap metadata corruption or libc leak; the free left the buffer pointer and only cleared an active bit, while the revive operation set the bit again without allocating, and the object metadata struct came from a separate malloc(0x20).
+- What failed and why: Assuming the new object's struct and data would be adjacent failed: the predicted struct address returned the large buffer's fill bytes. A C simulation of the same malloc/free order on this glibc 2.44 runtime showed an extra 0x300-byte chunk allocated at the first free (mechanism unproven; the observed chunk sat between the freed chunk and the next allocation), shifting the new object's data pointer by 0x300. Separately, the first FSOP attempt exited without a shell because the fake FILE left _lock NULL; glibc 2.44's flush path dereferences it, a requirement already documented in ctf-pwn/heap-techniques.md.
+- What worked: Create object A with a 0x20-byte data request (chunk size 0x30), free it, and revive it so it is active with a dangling data pointer. Create object B: B's struct malloc(0x20) reuses A's freed chunk, so A's data pointer aliases B's struct. Show A to read B's flags, size, data pointer, and stamp and to leak B's heap data address. Edit A with 0x20 bytes to set B's size to 0x1000, data pointer to any target, stamp, and active bit; show B becomes arbitrary read and edit B becomes arbitrary write. For a libc leak, allocate a 0x500-byte buffer (chunk 0x510, above the tcache maximum), allocate a second object after it to avoid top consolidation, free and revive the big object, and show it: the unsorted-bin fd and bk leak a libc address. Verify the computed heap offset by reading the known big-object struct fields before using it. With arbitrary write, overwrite _IO_list_all with a fake FILE on the controlled heap buffer: vtable _IO_wfile_jumps, mode 1, wide_data with _wide_vtable->__doallocate = system, a writable _lock pointer, and the command string in the FILE's first bytes; quitting flushes and spawns a shell. The remote run printed the shell's id and read the flag; the flag value was not retained.
+- Generalizable rule and prerequisites: When a revive command reactivates a freed object without allocating, request the buffer so its chunk size equals the object-struct malloc size; a later object's struct reuses that chunk and the stale show/edit pointer aliases the struct, so overwriting its size and data pointer gives arbitrary read/write. Free a buffer above the tcache maximum to leak libc from the unsorted bin, and verify computed heap offsets against known struct fields. Prerequisites: a revive path that sets the active bit without allocating, and show/edit handlers that trust the struct fields.
+
+- Confirmed helpful uses:
+  - 2026-12-05 | Remote heap-menu FSOP under seccomp: reused the stored fake-FILE layout notes (vtable _IO_wfile_jumps, _mode=1, _wide_vtable->__doallocate, valid writable _lock) to build an _IO_list_all overwrite that runs at exit; setcontext replaced system because execve was filtered | executed_payload: The fake FILE built from that layout flushed on menu exit, pivoted through setcontext into an open/read/write ROP chain, and printed the flag on three remote connections plus one independent lead reproduction; the same layout worked on the local build
+
+[Verified evidence](../training/lessons/ctf-pwn/lessons.md#ctf-pwn-2026-12-04-revived-freed-buffer-aliased-by-same-size-struct-yields-arbi---revived-freed-buffer-aliased-by-same-size-struct-yields-arbitrary-read-and-write).
+
+---

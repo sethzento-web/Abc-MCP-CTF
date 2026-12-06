@@ -20,6 +20,8 @@
 - [PIE Bypass via Consistent glibc Load Base 0x56555000 (TAMUctf 2019)](#pie-bypass-via-consistent-glibc-load-base-0x56555000-tamuctf-2019)
 
 **See also:** [heap-techniques.md](heap-techniques.md) — House of Apple 2, House of Einherjar, House of Orange/Spirit/Lore/Force, heap grooming, custom allocator exploitation (nginx, talloc), classic unlink, musl libc heap, tcache stashing unlink
+- [Resolve Static glibc IFUNC PLT Calls](#resolve-static-glibc-ifunc-plt-calls)
+- [Eager GLOB_DAT GOT Slots Leak libc Before First Call](#eager-glob_dat-got-slots-leak-libc-before-first-call)
 
 ---
 
@@ -324,3 +326,33 @@ io.interactive()
 **Key insight:** 32-bit PIE on many distros emits `ET_DYN` with a stock `mmap_base` of `0x56555000` because `brk_randomization` and ASLR entropy are minimal. If `info proc mappings` shows the same base across multiple runs (in the challenge container or in gdb with `set disable-randomization on`), treat the "random" base as a constant. Always enumerate map bases before assuming a leak is required — the same trick applies to stacks started under `ulimit -s unlimited` (base becomes `0x7fff_f000` deterministically).
 
 **References:** TAMUctf 2019 — pwn2, writeup 13423
+
+## Resolve Static glibc IFUNC PLT Calls
+
+Delta over the PLT/ret2dlresolve material above: in a statically linked glibc binary, a PLT-style call can be an IFUNC resolved through `R_X86_64_IRELATIVE`; resolve the GOT slot and resolver name before trusting branch semantics.
+
+- Date: 2026-12-03
+- Challenge type: 64-bit static glibc interview simulator with a scoring gate that calls a PLT stub; source-like intent looked like strcmp but the resolved function was strstr
+- Symptom / obstacle: A one-byte wrong answer left the score at 0 even though the pass message was printed on the branch that increments the score; the actual libc function behind the PLT call had to be identified.
+- What failed and why: Assuming the call was strcmp made the observed behavior look impossible: a mismatching answer should have made strcmp return non-zero and taken the score branch, but the score stayed 0. The call target had not been resolved.
+- What worked: readelf -r showed GOT slot 0x4a5048 carried R_X86_64_IRELATIVE to resolver 0x4188b0; nm identified 0x4188b0 as __libc_strstr/strstr. The branch awarded a point when strstr(answer, expected) was non-NULL, or when a non-matching answer was longer than 10 bytes (strlen > 0xa). Four 12-byte dummy answers scored every round and unlocked the final-answer prompt.
+- Generalizable rule and prerequisites: In a statically linked glibc binary, a PLT-style call can be an IFUNC resolved through R_X86_64_IRELATIVE; map the GOT slot's relocation and resolver name with readelf -r and nm before trusting apparent function semantics. When a gate awards a point on a strstr match or on an answer longer than a fixed length, a long dummy answer can pass without knowing the expected text; confirm the fallback branch in disassembly.
+
+[Verified evidence](../training/lessons/ctf-pwn/lessons.md#ctf-pwn-2026-12-03-resolve-static-glibc-ifunc-plt-calls-before-trusting-branch---resolve-static-glibc-ifunc-plt-calls-before-trusting-branch-logic).
+
+---
+
+## Eager GLOB_DAT GOT Slots Leak libc Before First Call
+
+Delta over the GOT-overwrite material above: before using a printed GOT entry as a libc address, check its relocation type; `GLOB_DAT` and `.plt.got` slots are resolved at load, while an untouched `.got.plt` `JUMP_SLOT` may still hold a resolver stub.
+
+- Date: 2026-12-04
+- Challenge type: Non-PIE dynamically linked C binary with a signed global-array index reaching a writable GOT slot; audit log prints GOT entries
+- Symptom / obstacle: An audit log printed the system GOT entry even though system had never been called, so the printed value could have been either a real libc address or an unresolved lazy-binding stub.
+- What failed and why: Assuming every printed GOT entry is a usable libc address. A classic .got.plt JUMP_SLOT that has not yet been called can hold a PLT resolver stub instead; this specific failure mode was reasoned from ELF semantics and was not separately executed in this task (unverified).
+- What worked: readelf -r showed the audit-log slots were R_X86_64_GLOB_DAT and their stubs were in .plt.got, so the dynamic linker resolved them at load. The audit log printed a libc-looking system address before any call to system; storing that printed value over atoi@GOT through the negative index and then passing /bin/sh at the menu prompt executed system and spawned a shell.
+- Generalizable rule and prerequisites: When a binary prints or leaks a GOT entry for a function that may not have been called, inspect the relocation type before using the value: GLOB_DAT and .plt.got slots are resolved at load, while an untouched .got.plt JUMP_SLOT can still hold a PLT resolver stub. Prerequisite: a dynamically linked ELF with readable relocation metadata; static, IFUNC, or fully RELRO builds require separate analysis.
+
+[Verified evidence](../training/lessons/ctf-pwn/lessons.md#ctf-pwn-2026-12-04-eager-glob-dat-got-slots-leak-libc-before-first-call---eager-glob_dat-got-slots-leak-libc-before-first-call).
+
+---

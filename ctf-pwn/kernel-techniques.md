@@ -19,6 +19,8 @@
 For kernel fundamentals (environment setup, heap spray structures, stack overflow, privilege escalation, modprobe_path, core_pattern), see [kernel.md](kernel.md).
 
 For protection bypass techniques (KASLR, FGKASLR, KPTI, SMEP, SMAP), GDB debugging, initramfs workflow, and exploit templates, see [kernel-bypass.md](kernel-bypass.md).
+- [CVE-2023-0386 OverlayFS FUSE Copy-Up](#cve-2023-0386-overlayfs-fuse-copy-up)
+- [Custom Module ioctl Context Op-Pointer Overwrite](#custom-module-ioctl-context-op-pointer-overwrite)
 
 ---
 
@@ -364,3 +366,33 @@ binary   = binary.ljust(0x7000090 & 0xfff, b'\x00') + asm(shellcraft.sh())
 **Key insight:** Custom `binfmt_misc`-style loaders are a fertile target because they parse attacker-supplied headers *before* `install_exec_creds` commits the per-exec credential struct. Any primitive that touches `bprm` in that window (OOB read to leak `bprm->cred`, arbitrary `_clear_user` to zero cred fields, `vm_mmap` with controlled flags/prot for kernel-aided RWX) composes into privesc without needing a traditional kernel memory-corruption chain. Always audit `load_*_binary` functions in custom modules for (a) bounds on header offsets and counts, (b) `access_ok`/range checks on `addr`/`length` arguments passed to `_clear_user`/`copy_to_user`, and (c) side-channel info leaks via `printk`.
 
 **References:** CONFidence CTF 2019 Teaser — p4fmt, writeup 13992
+
+## CVE-2023-0386 OverlayFS FUSE Copy-Up
+
+Kernel local privilege escalation on pre-fix OverlayFS with unprivileged user namespaces: serve a SUID root payload through FUSE as the lower layer, trigger copy-up, and execute the copied-up file.
+
+- Date: 2026-11-25
+- Challenge type: Linux kernel local privilege escalation via OverlayFS copy-up
+- Symptom / obstacle: The host ran a pre-fix mainline 5.15 kernel, the account had no sudo rights, and SUID and capability enumeration found no intended escalation path.
+- What failed and why: sudo required a password and the account was not in sudoers; the public PoC FUSE helper also failed when its mount parent did not exist.
+- What worked: With unprivileged user namespaces and FUSE available, pre-create the FUSE mount parent, run the FUSE helper serving a SUID root payload as the overlay lower layer in the background, then run the overlay trigger. Copy-up places the file in the upper layer owned by root, and executing it gives euid 0. Replace the interactive shell payload with a non-interactive one that copies /root contents and creates a SUID bash for remote sessions.
+- Generalizable rule and prerequisites: On kernels before the CVE-2023-0386 fix with unprivileged user namespaces enabled, use the OverlayFS FUSE copy-up exploit: pre-create the FUSE mount parent, serve a SUID root payload through FUSE as the lower layer, trigger copy-up as an unprivileged user, and execute the copied-up file. Prerequisites: FUSE, overlayfs in user namespaces, and a build toolchain; use a non-interactive payload over remote exec.
+
+[Verified evidence](../training/lessons/ctf-pwn/lessons.md#ctf-pwn-2026-11-25-cve-2023-0386-overlayfs-fuse-copy-up-yields-suid-root---cve-2023-0386-overlayfs-fuse-copy-up-yields-suid-root).
+
+---
+
+## Custom Module ioctl Context Op-Pointer Overwrite
+
+Delta over the tty ioctl AAW material above: a custom module's heartbeat may leak a session key and op pointer, and an authenticated config update can overwrite the context op pointer used by a later trigger ioctl.
+
+- Date: 2026-12-04
+- Challenge type: Host kernel module char device with ioctl handlers, reached from a root process inside a container; module KASLR; authenticated configuration update
+- Symptom / obstacle: The configuration update was gated by a module session key; module addresses were randomized; the host root flag was outside the container
+- What failed and why: A privileged container could see the host disk but a read-only mount failed EBUSY; direct disk access through debugfs was not available from the container
+- What worked: The device exposed heartbeat, authenticated config-update, and trigger ioctls. A heartbeat with a non-NUL 16-byte agent id copied the id into a context field; the status snprintf at buffer offset 0x20 overlapped the copy_to_user buffer and leaked the module session key and the current op pointer. The two comparison qwords were the first two 8-byte halves of the session key, loaded RIP-relative from .data+0x50 and .data+0x58. The config update copied the post-auth string into the context and overwrote the op pointer at offset 0x20; setting it to the module op_execute address obtained from /proc/kallsyms in the privileged container made the trigger ioctl run commit_creds(prepare_kernel_cred(init_task)) for the calling process, yielding host uid 0
+- Generalizable rule and prerequisites: For a challenge kernel module, dump the ioctl command numbers and the device context layout: a heartbeat that snprintf's into a context field may overlap the copy_to_user buffer and leak a session key and a function pointer; an authenticated config update that copies past the auth fields can overwrite a context function pointer, so redirect a later trigger ioctl to a credential-setting function. Prerequisites: a device node you can open, module symbol addresses (for example /proc/kallsyms in a privileged container), and a reachable trigger ioctl
+
+[Verified evidence](../training/lessons/ctf-pwn/lessons.md#ctf-pwn-2026-12-04-custom-module-ioctl-overwrites-context-op-pointer---custom-module-ioctl-overwrites-context-op-pointer).
+
+---

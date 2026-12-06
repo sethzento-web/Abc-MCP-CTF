@@ -21,6 +21,7 @@
 - [Format String Exploit Through ROT13 Encoding (SunshineCTF 2018)](#format-string-exploit-through-rot13-encoding-sunshinectf-2018)
 - [Format String in HTTP User-Agent for PIE Leak (X-MAS CTF 2018)](#format-string-in-http-user-agent-for-pie-leak-x-mas-ctf-2018)
 - [Null-Byte Address Fragmentation in Small Buffers (FireShell 2019)](#null-byte-address-fragmentation-in-small-buffers-fireshell-2019)
+- [Positional hn Half-Writes to a Global (dprintf Slot 5)](#positional-hn-half-writes-to-a-global-dprintf-slot-5)
 
 ---
 
@@ -692,3 +693,18 @@ fmtstr = b"%9x%11$n" + b"\x20\x20\x60\x00\x00\x00\x00\x00"
 **Key insight:** Format-string null-byte restrictions only bite when the address precedes the format directives. Put the directives first so `printf` parses them before touching the address, then let `%$n` reference the trailing address slot.
 
 **References:** FireShell CTF 2019 — casino, writeup 12916
+
+## Positional hn Half-Writes to a Global (dprintf Slot 5)
+
+Delta over the positional `%hn` material above: confirm the dprintf stack-slot mapping with `%p`, place target pointers after the specifiers, and write a 32-bit global in two halfword counts.
+
+- Date: 2026-11-25
+- Challenge type: 64-bit non-PIE format string in dprintf with a stack buffer and a global secret_key compared to a large constant
+- Symptom / obstacle: The target was a 32-bit global value equal to 0x1337c0de. A single percent-n write would need about 322 million output characters, and 64-bit target addresses contain null bytes that truncate a C format string when placed first.
+- What failed and why: A single percent-n conversion with a huge width was impractical. Placing the target address at the start of the format string terminated it at the first null byte before the specifiers. Mixing non-positional width conversions with positional writes was unnecessary and fragile.
+- What worked: Confirmed with a percent-p leak that the 88-byte stack buffer overlaps the variadic stack area, with arg5 equal to buffer offset 0 and arg6 to offset 8. Placed two 8-byte pointers at offsets 40 and 48, referenced as arg10 and arg11, and used %10$4919c%10$hn to write 0x1337 to secret_key+2, then %11$44455c%11$hn to reach 0xc0de and write the low half at secret_key. The 56-byte payload stayed under the 87-byte read, and the program called read_flag and printed the local proof.
+- Generalizable rule and prerequisites: When a 64-bit format string buffer overlaps the variadic stack slots, confirm the slot mapping with a percent-p leak, place 8-byte target pointers after the specifiers at aligned offsets so null bytes do not truncate earlier conversions, and use positional %hn half-writes to set a 32-bit global in two counts. For dprintf the first stack variadic argument is slot 5, and the slot index is 5 plus offset divided by 8; keep the whole payload within the read size.
+
+[Verified evidence](../training/lessons/ctf-pwn/lessons.md#ctf-pwn-2026-11-25-positional-hn-writes-overwrite-a-global-through-a-stack-buff---positional-hn-writes-overwrite-a-global-through-a-stack-buffer).
+
+---

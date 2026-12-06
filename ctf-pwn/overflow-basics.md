@@ -24,6 +24,12 @@
 - [Signed Index Negative OOB to Preceding GOT (P.W.N. CTF 2018)](#signed-index-negative-oob-to-preceding-got-pwn-ctf-2018)
 - [PIE Same-Page Function Pivot via Single-Byte Overwrite (P.W.N. CTF 2018)](#pie-same-page-function-pivot-via-single-byte-overwrite-pwn-ctf-2018)
 - [scanf Format-Error Skip for Canary Preservation (nullcon HackIM 2019)](#scanf-format-error-skip-for-canary-preservation-nullcon-hackim-2019)
+- [Leak-Marker Saved-Return Offset](#leak-marker-saved-return-offset)
+- [Self-Referential Source Pointer in a Copy-Loop Overflow](#self-referential-source-pointer-in-a-copy-loop-overflow)
+- [Preserve a strcmp Gate While Overflowing to ret2win](#preserve-a-strcmp-gate-while-overflowing-to-ret2win)
+- [Overwrite an Adjacent Checked Int Magic Gate](#overwrite-an-adjacent-checked-int-magic-gate)
+- [Warning-Only Byte Filter Does Not Constrain the Payload](#warning-only-byte-filter-does-not-constrain-the-payload)
+- [Tail-Jumping Menu Handler Fires Only on Parent Return](#tail-jumping-menu-handler-fires-only-on-parent-return)
 
 ---
 
@@ -609,3 +615,93 @@ target.sendline(str(0))
 **Key insight:** `scanf("%d", ...)` treats a lone `-` as a format mismatch — it returns early without writing to the destination and, crucially, without consuming the `-` byte; the next scanf call will then fail identically. Using this skip primitive you can surgically choose which iterations of a "fixed-count" write loop actually land on the stack, letting you hop over canary/RBP slots to reach the return address. Combine with a signed/unsigned char comparison bug to get a loop count larger than the declared max.
 
 **References:** nullcon HackIM 2019 — babypwn, writeup 13211
+
+## Leak-Marker Saved-Return Offset
+
+Delta over the cyclic/disassembly offset methods above: when the program prints the saved return address after input, use a distinct marker in the payload as the offset oracle.
+
+- Date: 2026-11-24
+- Challenge type: 32-bit stack ret2win with a diagnostic return-address leak
+- Symptom / obstacle: gdb and cyclic-pattern tooling were unavailable; the saved return address had to be located without a debugger.
+- What failed and why: Assuming a fixed offset without checking would be brittle, and no cyclic pattern generator was installed.
+- What worked: Send A*n followed by a distinct 4-byte marker (BBBB) for increasing n. The program prints the saved return address after gets; when the printed value becomes 0x42424242, n is the exact offset. Overwrite that position with the little-endian address of the win function and send the payload; win executes and reads the local flag file.
+- Generalizable rule and prerequisites: When a binary leaks its saved return address after input, place a distinct 4-byte marker after increasing padding and watch the leak to find the offset; then overwrite it with the target address. This avoids gdb or cyclic-pattern tooling.
+
+[Verified evidence](../training/lessons/ctf-pwn/lessons.md#ctf-pwn-2026-11-24-return-address-leak-finds-the-overflow-offset---return-address-leak-finds-the-overflow-offset).
+
+---
+
+## Self-Referential Source Pointer in a Copy-Loop Overflow
+
+Delta over the stack-overflow material above: when a byte-copy loop's source pointer sits immediately after the destination buffer, a linear overflow corrupts it byte by byte.
+
+- Date: 2026-11-24
+- Challenge type: Setuid C helper with a byte-copy loop and an adjacent source pointer
+- Symptom / obstacle: The copy loop wrote into a 20-byte buffer and read from a source pointer stored immediately after it. Overflowing the buffer overwrote that pointer, so the loop began reading from an invalid address instead of the rest of the input.
+- What failed and why: Pointing the overwritten source pointer at a second-stage address did not work: the loop overwrites the pointer one byte at a time, so after the first byte subsequent reads use a partially corrupted pointer.
+- What worked: Set the four bytes at the pointer offset to the original source pointer, the address of the input string. Each partial byte write then leaves the pointer unchanged, so the loop continues reading the original payload and can copy over the saved return address and shellcode. The original stack address was brute-forced over a small range because it was not leaked.
+- Generalizable rule and prerequisites: If a copy loop's source pointer is adjacent to the destination buffer, a linear overflow overwrites it byte by byte; set the overwritten pointer back to its original value so partial writes are idempotent, then continue the overflow with the saved return address and payload. Brute-force the original stack pointer if it is not leaked.
+
+[Verified evidence](../training/lessons/ctf-pwn/lessons.md#ctf-pwn-2026-11-24-self-referential-source-pointer-in-copy-loop-overflow---self-referential-source-pointer-in-copy-loop-overflow).
+
+---
+
+## Preserve a strcmp Gate While Overflowing to ret2win
+
+Delta over ret2win above: keep the checked substring and its NUL at the exact offset while padding to the saved return address, then overwrite saved RIP with the win target.
+
+- Date: 2026-11-26
+- Challenge type: 64-bit non-PIE stack overflow via gets with a strcmp check on a subbuffer before return
+- Symptom / obstacle: A strcmp gate runs after the unbounded read but before returning; padding that overwrites the required substring or its NUL terminator makes the target unreachable.
+- What failed and why: Padding with a non-NUL byte immediately after the required substring makes strcmp compare a longer string and exit; a plain ret2win without satisfying the gate never returns.
+- What worked: Place the required substring at its exact checked offset, put a NUL byte at the substring end, pad to the saved-return offset, then overwrite saved RIP with an optional ret gadget for 16-byte stack alignment followed by the win address. Verified on a locally built no-canary no-PIE clone from provided source: a shell spawned and printed a marker; 3/3 reproducible; no challenge flag read or stored; no remote judge.
+- Generalizable rule and prerequisites: If an unbounded read is checked by strcmp(subbuf, literal) before return, keep literal plus a NUL at the exact checked offset while padding to saved RIP; then overwrite saved RIP with [optional ret gadget] + <WIN>; verify no canary and known win address.
+
+[Verified evidence](../training/lessons/ctf-pwn/lessons.md#ctf-pwn-2026-11-26-preserve-strcmp-gate-substring-while-overflowing-to-ret2win---preserve-strcmp-gate-substring-while-overflowing-to-ret2win).
+
+---
+
+## Overwrite an Adjacent Checked Int Magic Gate
+
+Delta over the ret2win magic-value pattern above: when the checked integer is a stack local immediately after the buffer, overwrite it with the required little-endian value; no code address is needed.
+
+- Date: 2026-11-26
+- Challenge type: C stack overflow via gets() into a fixed buffer immediately before a stack-local int that a post-input if compares to an exact magic value; no win call, no shellcode
+- Symptom / obstacle: An unbounded gets() writes into a fixed char buffer placed directly before a checked local int; defeating the gate needs setting that int to an exact 4-byte little-endian magic value, not code execution; the offset from buffer start to the int is not obvious from source order alone; the challenge gate runs after the read.
+- What failed and why: Plain gcc -O0 on this toolchain fails: glibc 2.43 removed gets() and GCC 15 hard-errors on implicit declaration, so a local clone needs a separately linked gets() shim (source unmodified); original-target layout can shift, so a fixed source-order guess for the offset is fragile; guessing small offsets (e.g. buffer size 68, then 72, 64, 60) misses the adjacent int; checksec and gdb are unavailable; a stray newline byte would end gets early; shellcode/ROP are unnecessary.
+- What worked: Read source; build local x86-64 clone from the provided C with gcc -O0 plus a separate gets shim file (do not modify challenge source); create own local marker file the binary would read (never read any challenge flag); empirically scan offset N sending b'A'*N + little-endian magic 0x1337c0de (bytes de c0 37 13) + b'\n', oracle = prints Access granted; verify against disassembly; N=76 works (68-byte buffer + 8-byte padding; checked int at buffer+76); unmodified input prints Invalid credentials; success prints Access granted then local marker; 3/3 consecutive identical runs.
+- Generalizable rule and prerequisites: Prerequisites: unbounded linear write (gets/read/memcpy with attacker length) into a stack buffer immediately before (lower address than) a stack-local integer that a post-input if compares to a known exact value, no stack canary in the way, no need to alter saved return. Send padding of length = empirically found offset (scan; confirm vs disassembly showing buffer and int frame offsets; do not trust source declaration order) + little-endian required value for the int width; no shellcode, no ROP, no address knowledge, so NX/PIE/RELRO are irrelevant; leave saved return intact; avoid newline/terminator bytes in padding; verify baseline failure output first; original binaries on other toolchains may shift offset, re-scan. Distinct from saved-return overwrite/ret2win (no code-address target) and from canary-aware valid-flag overwrite (no canary present) and from win-argument magic via ROP pop (checked int is in the same frame, not a win parameter).
+
+[Verified evidence](../training/lessons/ctf-pwn/lessons.md#ctf-pwn-2026-11-26-overwrite-adjacent-checked-int-to-bypass-magic-gate---overwrite-adjacent-checked-int-to-bypass-magic-gate).
+
+---
+
+## Warning-Only Byte Filter Does Not Constrain the Payload
+
+Delta over the input-filter material above: a scan that only prints a warning or sets a status flag does not reject the payload; check disassembly for whether the result gates control flow and which byte range it scans.
+
+- Date: 2026-12-04
+- Challenge type: 64-bit non-PIE stack overflow with an executable stack, a leaked buffer address, and a banned-byte scan that only warns
+- Symptom / obstacle: The custom-drop feature advertises a banned-byte scan for null, newline, carriage return, and space, and the saved return address sits at offset 168, beyond the 128-byte scanned window; the scan could be mistaken for a blocking check.
+- What failed and why: No exploit step failed. Unverified: whether other builds of the same source enforce the scan; only this binary was observed.
+- What worked: Disassembly showed the scan sets only a local message flag: it prints a warning, never exits, truncates, or rejects, and loops only while the index is at most 0x7f even though the read accepts 0x200 bytes, so the saved return address at buf+168 is never scanned. Sending 0x20 at offset 0 printed the warning and the loaded-anyway message, after which the ret2win payload still executed; sending 0x20 at offset 150 printed no warning. Both the ret2win path and the leaked-buffer shellcode path executed.
+- Generalizable rule and prerequisites: A byte filter that only prints a warning or sets a status flag without rejecting, truncating, or exiting does not constrain the payload. Before encoding around banned bytes, verify in disassembly whether the scan result gates the read or return path and which byte range it actually scans. Prerequisite: the filter runs during or after the read but its result is unused for control flow.
+
+[Verified evidence](../training/lessons/ctf-pwn/lessons.md#ctf-pwn-2026-12-04-warning-only-byte-filter-does-not-constrain-payload---warning-only-byte-filter-does-not-constrain-payload).
+
+---
+
+## Tail-Jumping Menu Handler Fires Only on Parent Return
+
+Delta over the stack-overflow material above: if a vulnerable menu handler tail-jumps to the dispatcher instead of returning, the corrupted saved RIP of the outer function only fires when the menu loop exits.
+
+- Date: 2026-12-05
+- Challenge type: Remote 64-bit non-PIE menu-driven stack overflow; the vulnerable option handler jumps back to the menu loop instead of returning
+- Symptom / obstacle: The option handler copied an attacker-controlled length of data into a buffer in the top-level menu frame and overwrote the saved return address, but the corrupted RIP did not execute while the menu kept looping, so the ROP chain appeared inert.
+- What failed and why: Expecting the overwritten saved RIP to fire when the handler or its immediate caller finished: the handler tail-jumped to the menu dispatcher, so no epilogue consumed the corrupted frame until the top-level function returned.
+- What worked: Disassembly of the handler exit path showed a jump to the menu loop instead of a return. The top-level saved RIP was only reached when the menu loop was left through the program exit option, sent after the payload; the ROP chain then executed.
+- Generalizable rule and prerequisites: When a vulnerable menu handler ends with a jump back to the dispatcher instead of a return, the overwritten saved return address belongs to the outer menu function and only runs when the menu loop exits; disassemble the handler epilogue to see whether it returns or jumps, and trigger the chain through the program exit option.
+
+[Verified evidence](../training/lessons/ctf-pwn/lessons.md#ctf-pwn-2026-12-05-tail-jumping-menu-handler-overflow-fires-only-on-parent-retu---tail-jumping-menu-handler-overflow-fires-only-on-parent-return).
+
+---
