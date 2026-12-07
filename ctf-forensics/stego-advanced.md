@@ -18,6 +18,7 @@ See also: [stego-advanced-2.md](stego-advanced-2.md) for video frame techniques,
 - [Audio Spectrogram Hidden QR Code (BaltCTF 2013)](#audio-spectrogram-hidden-qr-code-baltctf-2013)
 - [Byte-Reversed .docx ZIP Bidirectional Archive (Security Fest CTF 2018)](#byte-reversed-docx-zip-bidirectional-archive-security-fest-ctf-2018)
 - [MIDI Note-On/Note-Off Pitch Pair Encoding (X-MAS CTF 2018)](#midi-note-onnote-off-pitch-pair-encoding-x-mas-ctf-2018)
+- [Tar PAX User Hex Bitmap Rows](#tar-pax-user-hex-bitmap-rows)
 
 ---
 
@@ -479,3 +480,17 @@ flag = ''.join(chr(o + f) for o, f in zip(ons, offs))
 
 ---
 
+## Tar PAX User Hex Bitmap Rows
+
+Delta over the nested-tar whitespace material above: custom PAX `user.r` records can be bitmap rows whose width is a companion numeric PAX value; sort rows by entry mtime and render.
+
+- Date: 2026-12-04
+- Challenge type: Tar archive metadata steganography using custom PAX user.r and user.w records as bitmap rows and width
+- Symptom / obstacle: The archive restored to four dull files while the catalog listed dozens of 40-byte spool entries whose PAX user.r values looked like random 16-byte hex and whose user.w value was the constant 124; hex, hash, XOR, and common-cipher tests on the values and file data produced nothing.
+- What failed and why: Treating the hex values as keys, salts, or encrypted shares (AES/3DES/RC4/XOR guesses) and guessing note passwords failed; rendering rows at width 128 or in physical tape order produced noise.
+- What worked: The constant user.w value 124 was the bitmap width. Each user.r value is a row of at most 124 bits, with the last four bits used as padding. Restricting to the twelve mtime slots that held dense rows, sorting rows by mtime, trimming to 124 bits, and flipping vertically rendered three legible 12-character text lines, one per username.
+- Generalizable rule and prerequisites: When a tar contains custom PAX user.* records with fixed-width hex values and a companion numeric PAX value, test the hex as bitmap rows: use the companion number as the row width, sort rows by entry mtime (the scrambled physical order will not work), trim to that width, render, and vertically flip. Prerequisites: equal-length rows, a width hint, and a timestamp or position ordering key.
+
+[Verified evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-12-04-tar-pax-user-hex-rows-as-bitmap-text---tar-pax-user-hex-rows-as-bitmap-text).
+
+---

@@ -9,6 +9,7 @@ USB, HID, and Bluetooth peripheral traffic reconstruction from packet captures. 
 - [USB HID Keyboard Arrow Key Navigation Tracking (HackIT 2017)](#usb-hid-keyboard-arrow-key-navigation-tracking-hackit-2017)
 - [Bluetooth RFCOMM Packet Reassembly (HITCON 2018)](#bluetooth-rfcomm-packet-reassembly-hitcon-2018)
 - [GBA USB URB_INTERRUPT Framebuffer Extraction (hxp 2018)](#gba-usb-urb_interrupt-framebuffer-extraction-hxp-2018)
+- [USBPcap Bulk-Transfer ZIP Carving](#usbpcap-bulk-transfer-zip-carving)
 
 ---
 
@@ -285,3 +286,20 @@ img.save('screen.png')
 **Key insight:** Handheld console debug protocols usually wrap memory dumps in typed blocks. When you see GBA/NDS/PSP USB traffic, grep for block type 6 (framebuffer) or type 7 (audio) before parsing the rest.
 
 **References:** hxp CTF 2018 — cheatquest of hxpschr 2, writeup 12591
+
+---
+
+## USBPcap Bulk-Transfer ZIP Carving
+
+Delta over the USB HID/RFCOMM material above: parse Enhanced Packet Blocks, strip the USBPcap pseudoheader, concatenate the URB payloads, then carve the ZIP by magic and EOCD.
+
+- Date: 2026-12-03
+- Challenge type: pcapng with USB USBPcap pseudoheaders carrying a ZIP file over bulk IN transfers, followed by a nested pcap and binary
+- Symptom / obstacle: The capture had only 20 USB packets and no exportable file object; the ZIP header appeared inside one raw URB payload while the compressed stream continued across alternating 512-byte and 261632-byte bulk transfers, with a USBPcap pseudoheader on every frame and a 12-byte prefix before the archive.
+- What failed and why: No verified dead end was retained; the main risk is concatenating raw pcapng packet bytes or usb.capdata directly, which includes the USBPcap headers and the 12-byte prefix/trailer and does not begin at the ZIP magic.
+- What worked: Parsed each Enhanced Packet Block, read the USBPcap header length at packet offset 0 and the data length at offset 23, sliced that URB payload, concatenated the payloads, then carved from the first PK local-file header to the EOCD and its comment length. The result passed unzip -t and contained a pcap with exactly the packet count stated in the challenge hint.
+- Generalizable rule and prerequisites: For a USBPcap pcapng carrying a file over bulk transfers, parse Enhanced Packet Blocks, strip the per-packet USBPcap pseudoheader using its header length and data length fields, concatenate the URB payloads, then carve the archive by magic and EOCD and verify it with unzip -t and any challenge-stated size or packet count.
+
+[Verified evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-12-03-usbpcap-bulk-transfer-zip-carving---usbpcap-bulk-transfer-zip-carving).
+
+---

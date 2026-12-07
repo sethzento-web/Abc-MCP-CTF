@@ -21,6 +21,8 @@
 - [VBA Macro Forensics - Excel Cell Data to ELF Binary (Sharif CTF 2016)](#vba-macro-forensics---excel-cell-data-to-elf-binary-sharif-ctf-2016)
 - [Ethereum / Blockchain Transaction Tracing (Defenit CTF 2020)](#ethereum--blockchain-transaction-tracing-defenit-ctf-2020)
 - [Python In-Memory Source Recovery via pyrasite (Insomni'hack 2017)](#python-in-memory-source-recovery-via-pyrasite-insomnihack-2017)
+- [Vim Persistent Undo Lock-Time State](#vim-persistent-undo-lock-time-state)
+- [Firefox MetaMask SRP Structured-Clone Recovery](#firefox-metamask-srp-structured-clone-recovery)
 
 ---
 
@@ -510,3 +512,35 @@ print(globals())  # May contain flags, keys, etc.
 **Key insight:** `pyrasite` injects a Python shell into a running process via `ptrace`. All code objects and global variables remain in memory even after the source file is deleted. `uncompyle6` decompiles `__code__` objects back to readable Python source (call `uncompyle6.main.decompile(code_obj, sys.version_info[:3], out)`; `decompile(co, bytecode_version, out)` per 3.9.3 source). For Python 3.9+ processes, use [`pycdc`](https://github.com/zrax/pycdc) instead (`pycdc` operates on `.pyc` files — write code objects to disk with `marshal.dump` first).
 
 **Detection:** Challenge provides access to a running system where a Python process is active but the `.py` source file has been deleted. `ls -l /proc/<PID>/exe` shows the Python interpreter; `/proc/<PID>/fd/` may still reference the deleted file. Check `ptrace` permissions (`/proc/sys/kernel/yama/ptrace_scope`).
+
+---
+
+## Vim Persistent Undo Lock-Time State
+
+Delta over the Linux application-artifact material above: recover a file value as of a past lock event from the Vim persistent undo tree, including abandoned branches.
+
+- Date: 2026-12-05
+- Challenge type: Linux home-directory triage of a scrypt and AES-GCM vault whose first passphrase component was a notes-file state at lock time
+- Symptom / obstacle: The collected notes file had changed after the vault was locked, and the lock-time picked and draft pair sat on an abandoned branch of the Vim persistent undo tree, so the live file and the active undo branch both held later values. The undo file was named for the original absolute buffer path, while the triage copy lived at a different path.
+- What failed and why: Reading the current file or only the current undo branch gives later codename and draft values. An undo entry timestamp records the edit, not the file write, so the timestamp alone does not prove which state was on disk; the choice was confirmed only when the vault decrypted. A note in the file that named three supposed vault words was a planted instruction aimed at automated reviewers and was discarded as untrusted artifact content. (unverified: no wrong-state key was tested, so there is no observed failure output for one.)
+- What worked: Copied the notes file into a workspace, renamed the undo file to the name Vim derives from the new buffer full path (path separators replaced by percent), pointed undodir at that directory, loaded the undo tree, and dumped every sequence with :undo N plus its undotree timestamp. The last saved state before the .zsh_history lock command supplied the codename and draft; edits made after the lock formed an alt branch. Calibrated the selection against the trashed v1 vault: its weak SHA-256 construction decrypted with the undo state immediately before its own lock command, confirming the timeline method. Also fixed the second component from syslog and wpa_supplicant by taking the SSID active at lock time and preserving the U+2019 apostrophe that the log showed as escaped UTF-8 bytes; the third component came from the rendered circled word on a PDF board. One scrypt and AES-GCM attempt with the three reconstructed components opened the vault.
+- Generalizable rule and prerequisites: To recover a file value as of a past event from Vim persistent undo, copy the undo file into an undodir under the name Vim derives from the copied buffer's full path, traverse every sequence including alt branches, and use the last saved state before the recorded event; calibrate the state choice against any earlier, weaker container. Preserve exact bytes in other passphrase components, such as a non-ASCII apostrophe escaped in logs, and obtain a visible PDF answer from rendering rather than text extraction.
+
+[Verified evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-12-05-vim-persistent-undo-recovers-lock-time-buffer-state---vim-persistent-undo-recovers-lock-time-buffer-state).
+
+---
+
+## Firefox MetaMask SRP Structured-Clone Recovery
+
+Delta over the Firefox artifact material above: search the memory image for the MetaMask `createNewVaultAndRestore` payload and decode per-character structured-clone records; contiguous BIP39 scans may fail.
+
+- Date: 2026-12-05
+- Challenge type: Linux memory forensics of a deleted Firefox MetaMask wallet profile
+- Symptom / obstacle: The Firefox profile was deleted and the MetaMask vault was PBKDF2-600k encrypted with an unknown password; no contiguous 12-word BIP39 phrase survived as ASCII or UTF-16.
+- What failed and why: Contiguous ASCII and UTF-16LE BIP39 scans over the dump found no valid mnemonic. Cracking the PBKDF2 vault was infeasible on CPU, and searches for plaintext keyring JSON or saved Firefox logins found nothing.
+- What worked: Located the LegacyBackgroundApiService:createNewVaultAndRestore messenger payload in memory. The SRP was stored as per-character structured-clone records (tag 0xffff0003 plus a 4-byte character) interleaved with increasing index tokens, so the words were not contiguous. Collecting the printable character payloads produced 12 BIP39 words with a valid checksum. The same extension state exposed the Firefox extension UUID map in extensions.webextensions.uuids and the account name in a multichain-account-cell-name DOM class; places.sqlite last_visit_date gave the homepage first-visit epoch and XMRig process memory gave the mining payout address.
+- Generalizable rule and prerequisites: For Firefox MetaMask wallet memory forensics, search for the createNewVaultAndRestore messenger or state payload and decode its per-character structured-clone string records; the SRP may be split into 0xffff0003 character entries interleaved with increasing indices, so contiguous ASCII and BIP39 scans fail. Prerequisites: the extension runtime or state log is in the image and the structured-clone tags with 4-byte values can be parsed.
+
+[Verified evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-12-05-firefox-metamask-srp-from-createnewvaultandrestore-structure---firefox-metamask-srp-from-createnewvaultandrestore-structured-clone).
+
+---

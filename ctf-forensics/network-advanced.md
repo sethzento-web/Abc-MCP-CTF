@@ -15,11 +15,14 @@ For USB/HID/Bluetooth peripheral capture analysis (mouse/pen drawing recovery, k
 - [ICMP Payload Steganography with Byte Rotation (HackIM 2016)](#icmp-payload-steganography-with-byte-rotation-hackim-2016)
 - [Packet Reconstruction via Checksum Validation (Break In 2016)](#packet-reconstruction-via-checksum-validation-break-in-2016)
 - [dnscat2 Traffic Reassembly from DNS PCAP (BSidesSF 2017)](#dnscat2-traffic-reassembly-from-dns-pcap-bsidessf-2017)
+- [DNS Exfil Stager with PNG Key and Time-Seeded PRNG](#dns-exfil-stager-with-png-key-and-time-seeded-prng)
 - [Unreferenced PDF Objects with Hidden Pages (SharifCTF 7 2016)](#unreferenced-pdf-objects-with-hidden-pages-sharifctf-7-2016)
 - [RDP Session Decryption via Extracted PKCS12 Key (HITB 2017)](#rdp-session-decryption-via-extracted-pkcs12-key-hitb-2017)
 - [RADIUS Shared Secret Cracking (UConn CyberSEED 2017)](#radius-shared-secret-cracking-uconn-cyberseed-2017)
 - [RC4 Stream Identification in Shellcode PCAP (CODE BLUE 2017)](#rc4-stream-identification-in-shellcode-pcap-code-blue-2017)
 - [ICMP Ping Time-Delay Covert Channel (DefCamp 2018)](#icmp-ping-time-delay-covert-channel-defcamp-2018)
+- [WinRM NTLM Session-Key Unsealing](#winrm-ntlm-session-key-unsealing)
+- [Cookie Chunk Hex XOR Base64 PCAP](#cookie-chunk-hex-xor-base64-pcap)
 
 ---
 
@@ -459,6 +462,23 @@ with open('extracted.png', 'wb') as f:
 
 ---
 
+## DNS Exfil Stager with PNG Key and Time-Seeded PRNG
+
+**Counterexample to the dnscat2 section above:** This DNS exfil had no dnscat2 9-byte protocol header; the labels used an index prefix and a separate count/CRC trailer, with a stager keyed by a PNG-sampled value and a time-seeded PRNG.
+
+- Date: 2026-12-04
+- Challenge type: PCAP forensics of a multi-stage Python stager that zipped a folder and exfiltrated it through Base32 DNS queries
+- Symptom / obstacle: The capture contained TLS plus dozens of random-looking Base32 DNS labels and no plaintext file transfer. The downloaded tool was a Python 3.12 .pyc loader with an encrypted embedded stage; the DNS chunk order was shuffled and the chunk cipher key depended on a value hidden in a downloaded PNG and on an unobserved millisecond PRNG seed.
+- What failed and why: Treating the DNS labels as a standard dnscat2-style stream did not apply: there was no protocol header, chunk order was a PRNG shuffle, and the index prefix plus a separate count/CRC trailer had to be recognized. The TLS streams were not decryptable and were not needed. Guessing the PRNG seed from DNS timing alone is ambiguous without the transmitted nonce (unverified: exact failure modes of other seed guesses were not exhaustively tested).
+- What worked: Recovered the client hostname from a DHCP Host Name option and identified the downloaded .pyc stager. Because no Python 3.12 runtime was installed, the 3.12 code objects were disassembled with xdis: load_module parsed the pyc, and each embedded stage was decrypted (SHA-256 counter keystream keyed by sha256(run.bat || README.txt), then sha256(b'krama|' || hostname)), zlib-decompressed, and loaded with load_code using magic 3531; writing the inner marshal blob behind the original 16-byte pyc header let pydisasm disassemble it. Stage 2 gated on md5(hostname)[:8] matching a fixed label and fetched a PNG. Stage 3 decoded a 32-byte value from that 640x640 RGB PNG by sampling 128 points on a rotated grid (angle -5.7 degrees) and classifying each 3x3 pixel average to the nearest of four palette colours, giving 2 bits per sample. It then zipped a folder, derived key = sha256(png_value || randbytes(16) || hostname), XORed the ZIP with sha256(key || nonce || counter) keystream, split it into 28-byte chunks, Base32-lowercased each chunk into a DNS label with a 3-hex-digit index prefix, shuffled the send order, and ended with an e-<count>-<crc32-of-ciphertext> trailer. The h- label carried the 8-byte nonce; brute-forcing the millisecond timestamp seed against that nonce recovered randbytes(16). Reassembling labels by index, decrypting, matching the ciphertext CRC trailer, and unzipping recovered the ledger.
+- Generalizable rule and prerequisites: For a PCAP with random Base32-looking DNS labels, recover the client hostname from DHCP and locate the downloaded stager, then reverse it statically: decrypt its embedded stages, reproduce any image-based key derivation (for a small fixed palette, treat rotated-grid 3x3 samples as multi-bit symbols), use the transmitted nonce to brute-force a millisecond time seed for the PRNG, reassemble index-prefixed labels, and verify the ciphertext CRC trailer before unzipping. Prerequisites: the capture includes the stager download, the DHCP hostname, every query label, and the stager's key-derivation code. Prerequisite detail: cross-version .pyc analysis with xdis needs the original pyc header plus magic_int; pydisasm can be pointed at a synthetic pyc built from the header and an inner marshal blob.
+
+[Verified evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-12-04-dns-exfil-stager-chain-with-png-sampled-key-and-time-seeded---dns-exfil-stager-chain-with-png-sampled-key-and-time-seeded-prng).
+
+> **Conflict flag (Invariant 3):** The dnscat2 section above is preserved unchanged and remains valid for dnscat2 traffic. This lesson is a counterexample to assuming every Base32 DNS tunnel carries a 9-byte dnscat2 header. Both records stand.
+
+---
+
 ## Unreferenced PDF Objects with Hidden Pages (SharifCTF 7 2016)
 
 **Pattern (Strange PDF):** A PDF contains objects not referenced by the page tree. To reveal hidden content: (1) examine raw PDF objects with `qpdf --show-xref` or a text editor, (2) identify unreferenced content stream objects, (3) modify the `/Kids` array in the Pages object to include hidden page references, (4) increment the `/Count` value, (5) re-render the PDF to display previously hidden pages containing flag data.
@@ -585,3 +605,35 @@ print(data)
 **Key insight:** ICMP timing covert channels split a continuous latency distribution into discrete bins. The two thresholds matter more than the exact values: any bimodal "fast vs slow" distribution flanked by a "filler" region lets the receiver self-clock. Detect this channel by plotting the histogram of `reply_time - request_time` for all ICMP pairs — legit traffic forms a single Gaussian, covert traffic shows clear modes.
 
 **References:** DefCamp CTF Qualification 2018 — Broken TV, writeup 11415
+
+---
+
+## WinRM NTLM Session-Key Unsealing
+
+Delta over the NTLMv2 cracking section above: when the password or NT hash is known, derive the WinRM session key and unseal each MS-WSMV message in per-direction order.
+
+- Date: 2026-12-03
+- Challenge type: PCAP analysis of an Active Directory attack: WinRM/WSMan over HTTP with NTLM SPNEGO message encryption
+- Symptom / obstacle: The attacker's PowerShell commands and outputs were inside WinRM HTTP bodies with Content-Type multipart/encrypted. tshark exposed no http.file_data for these bodies, so the SOAP requests, CLIXML commands, and command output stayed invisible until the NTLM session was unsealed; Wireshark alone does not decrypt NTLM-protected HTTP WinRM. The capture also contained a short pypsrp check and a long Ruby WinRM session, both using NTLM.
+- What failed and why: The first session-key derivation used HMAC_MD5(NT_hash, NTProofStr) directly and skipped NTOWFv2, so every unwrap failed with a MIC error; the correct chain is ResponseKeyNT = NTOWFv2(NT_hash, UPPER(user)+domain), then SessionBaseKey = HMAC_MD5(ResponseKeyNT, NTProofStr). Reading the multipart/encrypted bodies through tshark HTTP fields returned empty bodies, so the raw reassembled TCP stream had to be parsed. The NTLM AUTH domain string was not constant across the capture (empty on one connection, the DNS domain on another), so the domain used in NTOWFv2 had to be verified against the captured NTProofStr rather than assumed.
+- What worked: Reassembled each WinRM TCP stream with tshark -z follow,tcp,raw; parsed HTTP requests and responses; parsed each MS-WSMV body as a 4-byte little-endian header length, a 16-byte NTLM signature, and ciphertext of the OriginalContent Length. Parsed the NTLMSSP_AUTH token for NTProofStr, EncryptedRandomSessionKey, and flags; verified the domain by recomputing HMAC_MD5(ResponseKeyNT, server_challenge+blob) and matching NTProofStr; derived SessionBaseKey and, when KEY_EXCH was set, ExportedSessionKey = RC4(KeyExchangeKey, EncryptedRandomSessionKey). Instantiated pyspnego NTLMProxy, overrode its crypto state with direction-specific sealkey/signkey values and RC4 handles at sequence zero, and called unwrap_winrm(header, data) in message order for each direction. Decoded the base64 CLIXML in rsp:Arguments for commands and the base64 rsp:Stream elements for output.
+- Generalizable rule and prerequisites: When a pcap carries WinRM/WSMan HTTP multipart/encrypted traffic and the account password or NT hash is known, parse the captured NTLMSSP_AUTH and matching server challenge, verify the NTOWFv2 domain via the NTProofStr, derive SessionBaseKey = HMAC_MD5(NTOWFv2, NTProofStr) and the RC4 key-exchanged ExportedSessionKey, then unwrap each MS-WSMV message (4-byte length, 16-byte signature, ciphertext) in per-direction order with pyspnego's NTLMProxy using direction-specific seal/sign keys and RC4 state; decode the CLIXML arguments and stream base64 for commands and output. Prerequisites: NTLM (not Kerberos) WinRM, a captured AUTH token and server challenge, and pyspnego or impacket.
+
+[Verified evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-12-03-decrypt-winrm-powershell-remoting-from-a-pcap-with-the-ntlmv---decrypt-winrm-powershell-remoting-from-a-pcap-with-the-ntlmv2-session-key).
+
+---
+
+## Cookie Chunk Hex XOR Base64 PCAP
+
+Delta over the multi-layer PCAP material above: extract per-frame `tcp.payload`, concatenate the hex cookie chunks, hex-decode, undo a single-byte XOR, then base64-decode.
+
+- Date: 2026-12-04
+- Challenge type: Network forensics: a file named traffic.pcap was actually the Python generator script, and the regenerated capture carried exfiltrated data in HTTP POST cookie values
+- Symptom / obstacle: The supplied artifact had a .pcap extension but file(1) reported a Python script; the regenerated capture had every TCP sequence number zero, so tshark classified the exfil POSTs as retransmissions and the http.cookie field extraction returned no values. The cookie values were hex chunks of a base64 blob XORed with one byte.
+- What failed and why: Trusting the extension and parsing the file as a capture was impossible. Relying on http.cookie extraction or TCP stream reassembly was unreliable because all frames reported Seq=0 and were marked retransmissions. Treating the hex cookie chunks as directly meaningful data did not produce text.
+- What worked: file(1) identified the generator script; its source exposed the pipeline and the plaintext flag literal. After regenerating the capture in a sandbox, I extracted each frame's tcp.payload, matched the session cookie hex with a regex, concatenated the chunks in frame order, hex-decoded the result, XORed it with 0x07, and base64-decoded it. The output matched the fixture's flag literal byte-for-byte.
+- Generalizable rule and prerequisites: A capture extension does not prove a capture: run file(1) first, and when the artifact is the generator script, read it and reproduce the capture in a sandbox. For HTTP exfil carried in cookie values, extract per-frame tcp.payload, concatenate hex chunks in capture order, hex-decode, undo a single-byte XOR (validate the result against the base64 layer), then base64-decode.
+
+[Verified evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-12-04-pcap-cookie-chunks-with-hex-xor-and-base64-layers---pcap-cookie-chunks-with-hex-xor-and-base64-layers).
+
+---

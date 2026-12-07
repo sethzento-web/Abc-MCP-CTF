@@ -17,6 +17,7 @@
 - [Kyoto Cabinet Hash Database Forensics via Incremental Key Insertion (ASIS CTF 2018)](#kyoto-cabinet-hash-database-forensics-via-incremental-key-insertion-asis-ctf-2018)
 - [SQLite Edit History Reconstruction from Diff Table (Google CTF 2017)](#sqlite-edit-history-reconstruction-from-diff-table-google-ctf-2017)
 - [See Also](#see-also)
+- [Deleted WebP from Noncontiguous Page-Cache Pages](#deleted-webp-from-noncontiguous-page-cache-pages)
 
 ---
 
@@ -495,3 +496,20 @@ for op_type, position, text in diffs:
 
 - [disk-and-memory.md](disk-and-memory.md) - Core disk and memory forensics (Volatility 3, disk image analysis, VM/OVA/VMDK forensics, VMware snapshots, GIMP raw memory dump visual inspection, coredump analysis, Windows KAPE triage, PowerShell ransomware, Android forensics, Docker container forensics, cloud storage forensics, BSON reconstruction, TrueCrypt/VeraCrypt mounting)
 - [disk-recovery.md](disk-recovery.md) - Disk recovery and extraction patterns (LUKS master key recovery, PRNG timestamp seed brute-force, VBA macro binary recovery, FemtoZip decompression, XFS reconstruction, tar duplicate entry extraction, nested matryoshka filesystem extraction, anti-carving via null byte interleaving)
+
+---
+
+## Deleted WebP from Noncontiguous Page-Cache Pages
+
+Delta over the memory-dump string carving above: a page-cache carve can be split across noncontiguous 4 KiB pages; test neighboring high-entropy pages and score decoded candidates.
+
+- Date: 2026-12-05
+- Challenge type: Linux memory forensics of a deleted WebP image viewed in Firefox
+- Symptom / obstacle: The WebP carved from a contiguous memory region decoded only its top text; the following physical pages held zeros and heap pointers, producing a glitched image with an incomplete caption.
+- What failed and why: Trusting the contiguous 8.4 KiB carve and the file's declared size treated the later pages as truncated or lost. Exact-row scans for a decoded BGRA, RGBA or RGB24 framebuffer and scans of cached PNG thumbnails found no complete copy.
+- What worked: Split the WebP at 4 KiB boundaries and kept the page holding the RIFF/VP8 header. Tested nearby high-entropy 4 KiB pages as the missing second page, rebuilt the 8.4 KiB WebP, decoded it, and scored dark-pixel and edge energy in the caption region. The true second page was the immediately preceding physical page, showing reverse page-cache allocation, and the reconstructed image exposed the full caption text.
+- Generalizable rule and prerequisites: When a file carved from page cache decodes only partially and the pages after the first contain zeros or non-file data, do not assume truncation or loss: test nearby high-entropy 4 KiB pages as the missing file page, rebuild the file, and validate candidates by decoding and scoring the expected content, such as dark text and edge energy. Prerequisites: a known header or first page and a decoder that can score partial reconstructions.
+
+[Verified evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-12-05-deleted-webp-rebuilt-from-noncontiguous-page-cache-pages---deleted-webp-rebuilt-from-noncontiguous-page-cache-pages).
+
+---

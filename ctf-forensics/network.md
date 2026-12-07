@@ -22,6 +22,9 @@
 - [SAP Dialog Protocol Decryption from PCAP (GreHack CTF 2016)](#sap-dialog-protocol-decryption-from-pcap-grehack-ctf-2016)
 - [DNS Exfiltration Oracle via Binary Response Probing (ASIS CTF Finals 2017)](#dns-exfiltration-oracle-via-binary-response-probing-asis-ctf-finals-2017)
 - [ICMP Echo Payload Length as Covert Channel (TokyoWesterns CTF 4th 2018)](#icmp-echo-payload-length-as-covert-channel-tokyowesterns-ctf-4th-2018)
+- [Zero-Sequence PCAP Timestamp Ordering](#zero-sequence-pcap-timestamp-ordering)
+- [BitTorrent Peer-Wire Piece Reassembly](#bittorrent-peer-wire-piece-reassembly)
+- [SMB2 Upload Write Reassembly and .NET AES](#smb2-upload-write-reassembly-and-net-aes)
 
 ---
 
@@ -643,3 +646,54 @@ print(flag)
 **References:** TokyoWesterns CTF 4th 2018 — writeup 10866
 
 See also: [network-advanced.md](network-advanced.md) for advanced network forensics techniques (packet interval timing encoding, USB HID mouse/pen drawing recovery, NTLMv2 hash cracking, TCP flag covert channels, DNS steganography, multi-layer PCAP with XOR, Brotli decompression bomb seam analysis, SMB RID recycling, Timeroasting MS-SNTP).
+
+---
+
+## Zero-Sequence PCAP Timestamp Ordering
+
+Delta over the split-archive timestamp workflow above: when frame order and TCP sequence numbers are unusable, use capture timestamps as the message order. Decode each payload independently, drop non-printable noise, then sort the surviving chunks by `frame.time_epoch`.
+
+- Date: 2026-11-24
+- Challenge type: PCAP payload chunk reassembly where frame order and TCP sequence numbers are unusable
+- Symptom / obstacle: The flag was split across several TCP payloads, but the packets were stored in a scrambled order, every TCP sequence number was zero, and most payloads were base64 noise that decoded to non-printable bytes.
+- What failed and why: Following the TCP stream or trusting file order assembled the chunks as '{1t_w4spicoCTFnt_th4t...', and concatenating the base64 strings before decoding produced binary junk because of mid-string padding.
+- What worked: Extract frame timestamps and TCP payloads with tshark, base64-decode each payload independently, discard chunks whose decoded bytes are not printable ASCII, sort the remaining chunks by frame.time_epoch, and concatenate them in that order. The printable chunks formed a complete, well-formed flag.
+- Generalizable rule and prerequisites: When pcap frame order looks shuffled and TCP sequence numbers are zero, treat capture timestamps as the message order: decode each payload independently, drop non-printable noise, then sort the surviving chunks by frame.time_epoch before concatenating.
+
+- Confirmed helpful uses:
+  - 2026-12-04 | Zero-sequence PCAP cookie exfil chunk extraction | observed_output: tshark marked every exfil POST as a TCP retransmission and http.cookie fields were empty; extracting per-frame tcp.payload and decoding the chunks independently recovered all cookie values.
+  - 2026-12-04 | Tar PAX bitmap rows ordered by entry mtime | observed_output: sorting the bitmap rows by entry mtime rendered legible text while physical tape order produced noise
+
+[Verified evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-11-24-timestamp-ordering-of-shuffled-pcap-payload-chunks---timestamp-ordering-of-shuffled-pcap-payload-chunks).
+
+---
+
+## BitTorrent Peer-Wire Piece Reassembly
+
+Rebuild a BitTorrent download from a pcap by reassembling the server-to-client TCP stream and placing type-7 piece payloads at `index * piece_length + begin`; infer the piece length from full-piece coverage and validate the internal file structure, not just the magic header.
+
+- Date: 2026-11-25
+- Challenge type: Packet capture of a BitTorrent peer-wire download of a single large PDF, with piece blocks out of capture order
+- Symptom / obstacle: The file had to be rebuilt from length-prefixed peer-wire messages. Each block carried a piece index and byte offset, but the piece length was not present in the tracker or Web API traffic, and capture order was not file order.
+- What failed and why: Concatenating piece payloads in capture order produced the wrong file. Trying the first candidate piece length that yielded a valid percent-PDF header also failed: only piece zero was placed correctly, while the xref and later streams were corrupt.
+- What worked: Reassembled the server-to-client TCP stream by sequence number, skipped the 68-byte handshake, and parsed each four-byte length plus message type. For type-7 messages, placed the payload at index times piece length plus begin. Inferred the piece length from full-piece block coverage and the total file size, wrote the blocks into a zero-filled buffer, and validated the whole document rather than only its magic header.
+- Generalizable rule and prerequisites: To rebuild a BitTorrent download from a pcap, reassemble the server-to-client TCP stream, skip the handshake, parse length-prefixed messages, and place type-7 piece payloads at index times piece length plus begin. Infer the piece length from full-piece coverage and file size, and verify internal structure, not just the file header.
+
+[Verified evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-11-25-reassemble-bittorrent-piece-messages-by-index-and-begin---reassemble-bittorrent-piece-messages-by-index-and-begin).
+
+---
+
+## SMB2 Upload Write Reassembly and .NET AES
+
+Delta over the SMB3 decryption section above: an SMB2 upload may have no exportable object; reassemble it per FileId from Write requests using `smb2.file_offset` and `data.data`, then analyze the container.
+
+- Date: 2026-12-03
+- Challenge type: SMB2 exfiltration PCAP with an upload-only container produced by a small .NET AES tool, followed by a Chrome profile
+- Symptom / obstacle: The capture contained a large client-to-server upload, but tshark --export-objects smb2 produced no objects; the only transferred copy was in SMB2 Write requests. The uploaded file had no archive magic and was AES-256-CBC encrypted by a small .NET PE.
+- What failed and why: Relying on --export-objects smb2 yielded nothing; smb2.write_data/read_data fields were empty, so the payload had to come from data.data. Treating the upload as a known archive failed because it was ciphertext. A first NetNTLMv2 hashcat attempt put the 16-byte NTProofStr inside the blob field and exhausted the wordlist; the mode-5600 blob field must start after the proof.
+- What worked: Filtered SMB2 Write requests in the upload direction, collected frame, FileId, smb2.file_offset, smb2.write_length, and data.data, grouped by FileId/filename, and placed each hex-decoded payload at its offset in a zero-filled buffer. The assembled 75,361,952-byte file had min offset 0, no gaps, and no overlaps. Decompiling the 5,632-byte .NET PE with ilspycmd revealed UTF-16 key/IV strings and input/output paths; AES-256-CBC/PKCS7 decryption with pycryptodome produced a valid ZIP. The profile then followed the existing Chrome/DPAPI lesson; the DPAPI masterkey password was recovered by generating a local-context DPAPImk hash and cracking it with john --format=dpapimk.
+- Generalizable rule and prerequisites: For an SMB2 upload capture, reassemble the file per FileId from Write requests using smb2.file_offset and data.data, validate gap-free coverage, then identify the container; if a small .NET tool produced it, decompile the PE for hardcoded key/IV and match the cipher/padding. For a recovered Chrome profile, follow the existing DPAPI/Login Data workflow; when the account password is unknown, generate a context-specific DPAPImk hash and crack the masterkey offline.
+
+[Verified evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-12-03-smb2-upload-carve-and-net-aes-container---smb2-upload-carve-and-net-aes-container).
+
+---

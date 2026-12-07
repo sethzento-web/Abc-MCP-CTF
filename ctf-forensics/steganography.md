@@ -7,6 +7,7 @@ Non-image steganography techniques (PDF, SVG, terminal, text, compression, sprea
 - [Binary Border Steganography](#binary-border-steganography)
 - [Multi-Layer PDF Steganography (Pragyan 2026)](#multi-layer-pdf-steganography-pragyan-2026)
 - [Advanced PDF Steganography (Nullcon 2026 rdctd series)](#advanced-pdf-steganography-nullcon-2026-rdctd-series)
+- [Rendered PDF Glyphs vs Text Extraction](#rendered-pdf-glyphs-vs-text-extraction)
 - [SVG Animation Keyframe Steganography (UTCTF 2024)](#svg-animation-keyframe-steganography-utctf-2024)
 - [PNG Chunk Reordering (0xFun 2026)](#png-chunk-reordering-0xfun-2026)
 - [File Format Overlays (0xFun 2026)](#file-format-overlays-0xfun-2026)
@@ -26,6 +27,8 @@ Non-image steganography techniques (PDF, SVG, terminal, text, compression, sprea
 - [GIF Palette Manipulation for QR Code Reconstruction (3DSCTF 2017)](#gif-palette-manipulation-for-qr-code-reconstruction-3dsctf-2017)
 - [Angecryption: AES-CBC Encrypting One Valid File into Another (34C3 CTF 2017)](#angecryption-aes-cbc-encrypting-one-valid-file-into-another-34c3-ctf-2017)
 - [SVG Micro-Coordinate Steganography (SharifCTF 8)](#svg-micro-coordinate-steganography-sharifctf-8)
+- [JPEG-Appended RAR5 Base64 Fragment Chain](#jpeg-appended-rar5-base64-fragment-chain)
+- [Layered JPEG Morse Steghide Watermark Chain](#layered-jpeg-morse-steghide-watermark-chain)
 
 ---
 
@@ -152,6 +155,23 @@ deconv = wiener(img_arr, gaussian_psf(3.0), balance=0.003, clip=False)
 5. Decompress FlateDecode streams and search
 6. Parse link annotations for URIs with escaped characters
 7. `mutool clean -d file.pdf clean.pdf && strings clean.pdf`
+
+---
+
+## Rendered PDF Glyphs vs Text Extraction
+
+**Counterexample to the `pdftotext`-first guidance above:** Per-text-element embedded fonts can make rendered glyphs differ from content-stream codes and identity ToUnicode maps, so extraction can select a decoy word at the annotated coordinates.
+
+- Date: 2026-12-05
+- Challenge type: PDF board used for a passphrase component, with per-text-element embedded fonts whose rendered glyphs differed from the content-stream codes and identity ToUnicode maps
+- Symptom / obstacle: pdftotext returned a different word from the one visible at the same coordinates; the content-stream strings and identity ToUnicode CMaps agreed with each other, so text extraction pointed at a decoy while a red vector ellipse visually enclosed the rendered word.
+- What failed and why: Trusting pdftotext, or the content-stream strings, would have selected the decoy word at the circled card. (unverified: the decoy word was never submitted as a vault input, so no wrong-key failure output exists.)
+- What worked: Rendered the page with four independent engines (pdftoppm, pdftocairo, mutool draw, Ghostscript); all agreed on the visible circled word, while pdftotext -bbox placed the decoy word at the same coordinates. The decompressed content stream showed the red ellipse centered on that card and one text element per word, each with a different embedded font.
+- Generalizable rule and prerequisites: When PDF text extraction disagrees with rendering, render with independent engines and read the glyph-level text at the annotated or circled coordinates; per-font glyph remapping can make content-stream text and identity ToUnicode output a decoy, so treat extraction as a hint only.
+
+[Verified evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-12-05-rendered-pdf-glyphs-beat-text-extraction-when-fonts-remap---rendered-pdf-glyphs-beat-text-extraction-when-fonts-remap).
+
+> **Conflict flag (Invariant 3):** The `pdftotext`-first guidance above (and the `pdftotext` quick command in SKILL.md) is preserved unchanged. It remains valid for ordinary text extraction; this lesson records the font-remap case where extraction and rendering disagree. Both records stand.
 
 ---
 
@@ -692,3 +712,35 @@ SVG contains a visible graphic plus a second `<g>` element with extremely small 
 ```
 
 **Key insight:** SVG coordinates with many decimal places hide micro-scale drawings invisible at normal zoom. Check for `<g>` elements with coordinate values that cluster in a tiny range. The fractional parts of the coordinates define the hidden image. Scale up by 100-1000x and translate to the cluster center to reveal. When SVG file size is unexpectedly large for the visible content, inspect coordinate precision in `<path>`, `<line>`, or `<g>` elements.
+
+---
+
+## JPEG-Appended RAR5 Base64 Fragment Chain
+
+Delta over the file-overlay techniques above: carve the appended RAR5 after JPEG FFD9 and extract it with `unrar`; 7z can fail on RAR5-compressed members, so check output sizes.
+
+- Date: 2026-11-27
+- Challenge type: Steganography/forensics: JPEG carrier with appended RAR5 archive; one base64 fragment per member across mixed types (text, DOCX, PDF, PPTX, PNG); scrambled order; a fragment rendered as image text; trailing-newline base64 outputs
+- Symptom / obstacle: No flag in plain strings; archive appended after JPEG EOI invisible in strings; 7z could not extract RAR5-compressed members; fragments split across mixed file types; order scrambled; one base64 fragment rendered as glyphs inside a PNG; base64 outputs carried a trailing newline; fixed prefix/suffix separated from middle pieces.
+- What failed and why: strings/grep on raw JPEG found nothing (payload inside compressed RAR); 7z x reported Unsupported Method on the four RAR5-compressed members and left zero-byte outputs (only the stored member extracted); concatenating in filename or archive order produced glued/wrong output; assuming the ordering key was embedded in fragments failed; my first naive PIL template match confused case (U/u, J/j); reading the PNG as pixel stego found nothing. Ordering key itself is INFERRED, not read from any marker, and no official judge was available offline to confirm acceptance; unknown failure causes remain unverified.
+- What worked: Carve appended RAR5: find JPEG FFD9 then RAR magic 52 61 72 21 1A 07 01 00 immediately after (no gap), write tail to a copy, extract with unrar (not 7z). Per member locate one base64 string: plain text file raw; OOXML unzip and read word/document.xml <w:t> or ppt/slides/slide1.xml <a:t> (also duplicated in docProps); PDF pdftotext; PNG read rendered 8-char base64 light-on-dark string (threshold, segment 8 glyphs, verify valid base64 + decoded target, not LSB). base64-decode each, strip trailing 0x0A. Fixed envelope: prefix piece + suffix piece; order scrambled middle pieces by archive member mtime (D.docx < G.pptx < F.pdf < A.png in my run; prefix member had the latest timestamp and moved to front). Concatenate; output was a flag-shaped string.
+- Generalizable rule and prerequisites: JPEG with appended data after FFD9: carve trailing RAR5 (magic 52 61 72 21 1A 07 01 00) and extract with unrar; 7z can fail 'Unsupported Method' on RAR5-compressed members and leave empty outputs (check sizes). Recover one base64 string per member across mixed types (OOXML XML, PDF text, raw text, rendered-in-PNG; not pixel stego), strip trailing newline, split fixed prefix/suffix, reorder scrambled middle pieces (check archive mtime order as a hypothesis; no explicit marker guarantees it), rebuild flag-shaped output, verify every fragment byte-for-byte; ordering key is inferred unless confirmed. Prerequisites: RAR5 member extraction tool, OOXML zip parsing, PDF text extraction, printable-glyph reading; static analysis only; no flag stored.
+
+[Verified evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-11-27-jpeg-appended-rar5-base64-fragment-chain---jpeg-appended-rar5-base64-fragment-chain).
+
+---
+
+## Layered JPEG Morse Steghide Watermark Chain
+
+Delta over the multi-layer PDF and file-overlay material above: follow the JPEG stego chain from metadata/XMP Morse to the appended ZIP, steghide payload, faint watermark, and nested archives.
+
+- Date: 2026-12-03
+- Challenge type: JPEG stego chain with EXIF/XMP Morse, an appended encrypted ZIP, a steghide payload, a faint pixel watermark, and nested archives
+- Symptom / obstacle: The image looked like a normal photo; the appended ZIP was encrypted and named as a fake flag, the steghide payload was encrypted, the next password was rendered as faint near-white text, and the final archive password was the plaintext of a classical cipher.
+- What failed and why: Stopping after binwalk's appended ZIP or trusting the fakeflag entry did not reach the later layers; the steghide payload and inner archive stayed encrypted until the metadata and watermark clues were used.
+- What worked: Read the XMP description as Morse for the lower-case outer archive passphrase, carved the ZIP after the JPEG EOI marker, used the decoy file's passphrase for steghide, enhanced near-white pixels to read the watermark passphrase for the inner ZIP, then solved the cipher config and used the coherent plaintext as the final archive passphrase.
+- Generalizable rule and prerequisites: For a layered JPEG stego challenge, check metadata/XMP for Morse or passphrases, carve data after the FFD9 EOI marker, try discovered passphrases with steghide, inspect near-white or saturated pixel ranges for faint rendered text, and keep nested archives in the chain; each recovered passphrase should open the next container and be validated by CRC or extraction.
+
+[Verified evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-12-03-layered-jpeg-stego-with-morse-steghide-and-watermark---layered-jpeg-stego-with-morse-steghide-and-watermark).
+
+---

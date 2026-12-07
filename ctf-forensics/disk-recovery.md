@@ -12,6 +12,7 @@
 - [BTRFS Subvolume/Snapshot Recovery (BSidesSF 2026)](#btrfs-subvolumesnapshot-recovery-bsidessf-2026)
 - [FAT16 Free Space Data Recovery (BSidesSF 2026)](#fat16-free-space-data-recovery-bsidessf-2026)
 - [FAT16 Deleted File Recovery via Sleuth Kit (MetaCTF Flash 2026)](#fat16-deleted-file-recovery-via-sleuth-kit-metactf-flash-2026)
+- [FAT32 Zeroed-Chain Deleted-File Reconstruction](#fat32-zeroed-chain-deleted-file-reconstruction)
 - [Ext2 Orphaned Inode Recovery via fsck (BSidesSF 2026)](#ext2-orphaned-inode-recovery-via-fsck-bsidessf-2026)
 - [Corrupted ZIP Repair via Header Field Manipulation (PlaidCTF 2017)](#corrupted-zip-repair-via-header-field-manipulation-plaidctf-2017)
 - [Recovering Deleted .git Repository from FAT Image (Square CTF 2017)](#recovering-deleted-git-repository-from-fat-image-square-ctf-2017)
@@ -410,6 +411,23 @@ file recovered_flag.png
 - Manual hex editing: search for `0xE5` entries in directory clusters
 
 **References:** MetaCTF Flash CTF 2026 "rm -rf flag.png"
+
+---
+
+## FAT32 Zeroed-Chain Deleted-File Reconstruction
+
+**Counterexample to the `fls`/`icat` section above:** When FAT1 and FAT2 chains are zeroed, `icat` and contiguous-cluster assumptions mix live-file clusters into the deleted files; reconstruct from free nonzero runs and validate chain segment orders against the file format.
+
+- Date: 2026-12-05
+- Challenge type: FAT32 SD-card image with deleted JPEGs whose FAT chains were zeroed; deleted data survived in free cluster runs between live files
+- Symptom / obstacle: Deleted directory entries retained the start cluster and byte size, but FAT1 and its FAT2 mirror had zero chain entries. fls/istat listed the deleted entries, but icat and any contiguous-cluster assumption mixed live-file clusters into the deleted files, so the first extractions rendered corrupt images.
+- What failed and why: icat/contiguous extraction and a naive physical-order concatenation of the free runs both failed: the output contained a second JPEG SOI at a live-file cluster boundary, progressive scan order broke with inconsistent-progression warnings, and the EOI appeared before the declared file size. FAT2 gave no chain data because it was identical and zeroed. Treating every free run as fully nonzero was also wrong because a final cluster can be mostly zero padding.
+- What worked: Enumerated free nonzero clusters and grouped them into runs, then matched the run cluster totals to the deleted entries' cluster counts (ceil(size/512)). Split the runs between the two deleted files, then searched candidate chain segment orders and splits by parsing JPEG markers (SOF/SOS/DHT), requiring progressive scan order and requiring rfind(FFD9) to land exactly at the declared size minus two. The matching chains reconstructed both JPEGs and Pillow decoded them cleanly.
+- Generalizable rule and prerequisites: When a FAT image has zeroed deleted-file chains but the data remains in free cluster runs, reconstruct the files by matching run cluster counts to the directory-entry sizes, then validate candidate chain segment orders and splits against the file format (for JPEG, scan progression plus an EOI exactly at the declared size); do not trust icat's contiguous assumption or an identical zeroed FAT2.
+
+[Verified evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-12-05-fat32-zeroed-chain-deleted-file-reconstruction---fat32-zeroed-chain-deleted-file-reconstruction).
+
+> **Conflict flag (Invariant 3):** The FAT16 `fls`/`icat` guidance above assumes an intact cluster chain. This zeroed-chain case is a counterexample; the existing `icat` path is preserved unchanged and remains valid when the chain is intact. Both records stand.
 
 ---
 

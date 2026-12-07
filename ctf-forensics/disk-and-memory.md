@@ -18,6 +18,8 @@
 - [Brotli Blob Detection via ASCII-Art Signature (ASIS Finals 2018)](#brotli-blob-detection-via-ascii-art-signature-asis-finals-2018)
 - [corkami/pocs MD5 PDF Collision Generation (35C3 2018)](#corkamipocs-md5-pdf-collision-generation-35c3-2018)
 - [See Also](#see-also)
+- [Chrome DPAPI to VeraCrypt Userspace Decrypt](#chrome-dpapi-to-veracrypt-userspace-decrypt)
+- [Win7 Memory Triage with Volatility 3 and Shellbags](#win7-memory-triage-with-volatility-3-and-shellbags)
 
 ---
 
@@ -489,3 +491,42 @@ md5sum target1.pdf target2.pdf    # identical
 
 - [disk-advanced.md](disk-advanced.md) - Advanced disk and memory techniques (deleted partition recovery, ZFS forensics, GPT GUID encoding, VMDK sparse parsing, memory dump string carving, ransomware key recovery, WordPerfect macro XOR, minidump ISO 9660 recovery, APFS snapshot recovery, RAID 5 XOR recovery, Kyoto Cabinet hash DB forensics)
 - [disk-recovery.md](disk-recovery.md) - Disk recovery and extraction patterns (LUKS master key recovery, PRNG timestamp seed brute-force, VBA macro binary recovery, FemtoZip decompression, XFS reconstruction, tar duplicate entry extraction, nested matryoshka filesystem extraction, anti-carving via null byte interleaving)
+
+---
+
+## Chrome DPAPI to VeraCrypt Userspace Decrypt
+
+Delta over the KAPE and VeraCrypt mounting material above: when the Chrome masterkey chain is recoverable but root is unavailable to mount the container, decrypt the VeraCrypt header and data in userspace.
+
+**Scope note:** Mounting with a password remains the first path when privileges allow it; the userspace decryption path here is for triage copies without root.
+
+- Date: 2026-12-02
+- Challenge type: Windows KAPE triage with Chrome saved credentials and a VeraCrypt file container
+- Symptom / obstacle: A 100 MB file looked like random data with no magic or strings; the only readable credential was a Chrome Login Data v10 row whose key chain ran through Local State and the user's DPAPI masterkey; no veracrypt binary and no root to mount the container.
+- What failed and why: Guessing a second XTS decryption of the 256-byte key area after decrypting the header produced garbage because the header stores the data key raw. dpapi.py unprotect slices key[2:] as a 0x prefix, so a bare hex masterkey failed with 'Padding is incorrect' while impacket's DPAPI_BLOB.decrypt worked. cryptsetup tcryptDump ignored --key-file and returned 'Nothing to read on input'; the passphrase must be piped on stdin with --batch-mode.
+- What worked: Recovered the account password from the LSA DefaultPassword secret with secretsdump LOCAL and confirmed it against the SAM NTLM hash, decrypted the Protect masterkey with impacket dpapi.py masterkey, stripped the DPAPI prefix from Local State os_crypt.encrypted_key, unwrapped it with DPAPI_BLOB.decrypt, then AES-256-GCM decrypted the Login Data v10 blob (12-byte nonce, 16-byte tag). The saved login opened the container in cryptsetup tcryptDump --veracrypt (v5, AES-XTS, 512-byte sectors, PBKDF2 sha512). Without root, decrypted userspace: PBKDF2-HMAC-SHA512 500000 iterations over the 64-byte salt, AES-256-XTS over the 448 bytes at offset 64 with tweak 0 to find the VERA magic, raw 64-byte data key at decrypted offset 192, then the data area starting at encrypted-area-start with data unit number = file offset / 512. The first sector decrypted to an MSDOS5.0 FAT32 boot sector; fsstat/fls/icat parsed the full image and an invoice image inside the volume displayed the flag.
+- Generalizable rule and prerequisites: When a Windows triage includes the user's Protect DPAPI masterkey and Chrome Login Data and the suspect file is random-looking, recover the account password from LSA DefaultPassword or SAM, unwrap the masterkey and Local State key to read saved logins, test that credential with cryptsetup tcryptDump (passphrase on stdin), and if root is unavailable decrypt the VeraCrypt volume userspace with PBKDF2-HMAC-SHA512 500000 iterations, header tweak 0, raw data key at decrypted offset 192, and data unit number = file offset/512. Prerequisites: intact Protect masterkey and Login Data; a successful tcryptDump does not prove a hidden volume, so test --tcrypt-hidden separately.
+
+- Confirmed helpful uses:
+  - 2026-12-03 | Chrome Login Data decryption from a recovered Windows profile | observed_output: The lesson's DPAPI masterkey -> Local State -> AES-256-GCM workflow matched the recovered profile; after the masterkey was cracked, impacket DPAPI_BLOB unwrapped the os_crypt key and both Login Data v10 blobs decrypted to printable passwords.
+
+[Verified evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-12-02-recover-chrome-saved-passwords-via-dpapi-and-decrypt-veracry---recover-chrome-saved-passwords-via-dpapi-and-decrypt-veracrypt-userspace).
+
+---
+
+## Win7 Memory Triage with Volatility 3 and Shellbags
+
+Delta over the Volatility/KAPE material above: separate Windows 7 from Server 2008 R2 via the SOFTWARE hive, parse `UsrClass.dat` shellbags with regipy, and attribute IOCs only from per-PID memmap dumps.
+
+**Dependency note:** `regipy` shellbag parsing needs `libfwsi-python`; the PyPI name `pyfwsi` does not exist. This supplements, and does not replace, the existing Volatility/KAPE workflow.
+
+- Date: 2026-12-03
+- Challenge type: Windows 7 SP1 x64 memory image answered with Volatility 3, registry hive dumping, shellbag parsing and per-process memory strings
+- Symptom / obstacle: Volatility 3 has no shellbags plugin; the build number alone matches both Windows 7 and Server 2008 R2; whole-image strings cannot attribute IOCs to a process; and regipy shellbags parsing fails without the libfwsi bindings.
+- What failed and why: image-wide URL/IP greps returned thousands of cached domains; userassist and TypedPaths did not establish the last folder; regipy shellbags raised ModuleNotFoundError for pyfwsi, and the PyPI name pyfwsi does not exist because the package is libfwsi-python.
+- What worked: Confirmed the image hash, read ProductName from the dumped SOFTWARE hive, dumped the user hives, installed libfwsi-python, and used regipy ShellBagUsrclassPlugin with the MRUListEx order; ran netscan and malfind, dumped each flagged process address space with windows.memmap --dump, grepped those dumps for the IOC fragments, and diffed envars variable names across PIDs.
+- Generalizable rule and prerequisites: For a Windows build-7601 memory image, read the SOFTWARE hive ProductName to separate Windows 7 from Server 2008 R2; extract hives with windows.registry.hivelist --dump and parse UsrClass.dat BagMRU with regipy after installing libfwsi-python; attribute IOCs only from windows.memmap --dump of malfind PIDs; find a process-unique environment variable by diffing windows.envars names. Prerequisites: Volatility 3 symbols and a copied image.
+
+[Verified evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-12-03-win7-memory-triage-with-volatility-3-and-shellbags---win7-memory-triage-with-volatility-3-and-shellbags).
+
+---

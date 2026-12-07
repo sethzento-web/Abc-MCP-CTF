@@ -25,6 +25,7 @@
 - [NTFS EFSTMPWP Folder as cipher.exe Wipe Artifact (Security Fest CTF 2018)](#ntfs-efstmpwp-folder-as-cipherexe-wipe-artifact-security-fest-ctf-2018)
 - [Volatility clipboard Plugin for Copy-Paste Secret Recovery (OtterCTF 2018)](#volatility-clipboard-plugin-for-copy-paste-secret-recovery-otterctf-2018)
 - [Volatility Credential Recovery Toolkit (OtterCTF 2018)](#volatility-credential-recovery-toolkit-otterctf-2018)
+- [dissect.cim Custom WMI Class Defaults](#dissectcim-custom-wmi-class-defaults)
 
 ---
 
@@ -625,3 +626,22 @@ vol.py -f dump.vmem --profile=Win7SP1x64 dlllist -p PID
 **Key insight:** Don't hunt with `strings` alone. The Volatility plugin suite has a plugin for every artifact: mimikatz (plaintext), hashdump (hashes), printkey (registry), memdump (per-process memory), netscan (sockets), pstree (process hierarchy), dlllist (loaded modules). Run them in order from cheapest to most expensive.
 
 **References:** OtterCTF 2018 — multiple challenges, writeups 12569–12572, 12596
+
+---
+
+## dissect.cim Custom WMI Class Defaults
+
+Delta over the WMI/wmiexec artifacts above: parse the WMI repository with `dissect.cim` and inspect custom class property defaults, not only `ROOT\subscription` event consumers.
+
+**Scope note:** This supplements the event-consumer view; it does not replace the WMI persistence checklist. The common WMI finder can surface the consumer while missing custom class property defaults.
+
+- Date: 2026-12-01
+- Challenge type: Windows WMI repository forensic artifact set with a custom class payload
+- Symptom / obstacle: The WMI persistence was not in the usual autoruns; the event consumer ran only base64 PowerShell, and the final payload was stored in a custom WMI class property default rather than in the consumer itself. The common WMI persistence finder surfaces the event consumer but not the class default.
+- What failed and why: The first pass treated the repository as an ESE database, and the dissect.cim PropertyDefaultValues helper read the custom class default as a raw uint32 (76) because of the array/default layout; the class property's default_value held the base64 string. Uninitialized instance properties also had to be skipped.
+- What worked: Loaded the repository directory with dissect.cim.CIM.from_directory; enumerated ROOT\subscription and found an __EventFilter bound to a CommandLineEventConsumer; decoded the consumer's -enc UTF-16LE PowerShell, which read a custom ROOT\cimv2 class property named ConfigData; read the property's default_value (base64), raw-DEFLATE decoded it to a .NET assembly, and decompiled it with ilspycmd; the entry point's net user argument base64-decoded to the flag.
+- Generalizable rule and prerequisites: For a WMI repository, dissect.cim.CIM.from_directory parses OBJECTS.DATA, INDEX.BTR, and MAPPING*.MAP and exposes both ROOT\subscription event consumers and custom class defaults; read a class default via the class property's default_value (the PropertyDefaultValues helper may return only the array count) and decode custom class values as base64 + raw DEFLATE to recover embedded .NET payloads. This supplements the WMI_Forensics event-consumer view.
+
+[Verified evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-12-01-dissect-cim-exposes-custom-wmi-class-default-payloads---dissectcim-exposes-custom-wmi-class-default-payloads).
+
+---

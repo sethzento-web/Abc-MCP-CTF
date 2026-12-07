@@ -23,6 +23,8 @@ Techniques specific to hiding data in image formats (JPEG, PNG, BMP, GIF). For n
 - [ImageMagick +append Puzzle Stitching + gaps Solver (X-MAS CTF 2018)](#imagemagick-append-puzzle-stitching--gaps-solver-x-mas-ctf-2018)
 - [Steghide Passphrase in JPEG Header Metadata (Saudi/Oman CTF 2019)](#steghide-passphrase-in-jpeg-header-metadata-saudioman-ctf-2019)
 - [Corrupted PNG Magic and Lowercase Chunk Repair (Pragyan CTF 2019)](#corrupted-png-magic-and-lowercase-chunk-repair-pragyan-ctf-2019)
+- [Literal Escape-Text JPEG Header Repair](#literal-escape-text-jpeg-header-repair)
+- [Pixel-Wise Image Addition for Split Text](#pixel-wise-image-addition-for-split-text)
 
 ---
 
@@ -689,3 +691,35 @@ exiftool fixed.png | grep -Ei 'artist|comment|desc'
 **Key insight:** PNG has two orthogonal parseability gates: the 8-byte signature and the case of each chunk name (first letter uppercase = critical). Fix both before concluding the file is empty. `pngcheck -v` flags exactly which byte/chunk is wrong. Once readable, treat EXIF `Artist`, `Description`, and `tEXt`/`iTXt` chunks as prime hiding spots.
 
 **References:** Pragyan CTF 2019 — Magic PNGs, writeup 13833
+
+---
+
+## Literal Escape-Text JPEG Header Repair
+
+Delta over the corrupted PNG magic repair above: the same header-only repair principle applies when a JPEG's leading magic bytes are stored as literal escape text.
+
+- Date: 2026-11-24
+- Challenge type: Corrupted image triage where only the file header is damaged
+- Symptom / obstacle: The file was extensionless and the file command reported only data; its first bytes were the ASCII characters backslash and x (hex 5c 78) followed by ff e0, and no ff d8 signature existed anywhere in the file.
+- What failed and why: Assuming the file was encrypted or truncated was unnecessary; the JPEG body and ff d9 trailer were intact, and only the two header bytes had been replaced by the two-character text form of an escape sequence.
+- What worked: Compare the first bytes with the JPEG signature ff d8 ff e0. A leading 5c 78 is the literal text backslash-x, meaning an escaped byte was saved as text. On a copy, overwrite only the first two bytes with printf '\xff\xd8' piped to dd of=<COPY> bs=1 seek=0 conv=notrunc, then verify with file or identify and render the image.
+- Generalizable rule and prerequisites: If a file's leading magic bytes are replaced by their textual escape form (for example 5c 78 standing for a backslash-x byte escape) while the trailer and internal structure remain intact, patch only the header bytes on a copy, then validate with file or identify before assuming deeper corruption.
+
+[Verified evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-11-24-jpeg-magic-bytes-replaced-by-literal-escape-text---jpeg-magic-bytes-replaced-by-literal-escape-text).
+
+---
+
+## Pixel-Wise Image Addition for Split Text
+
+Delta over the image-combination techniques above: two same-size noise-like images may reveal text only when added modulo 256; also test subtraction and XOR.
+
+- Date: 2026-11-24
+- Challenge type: Two noise-like RGB images that combine to reveal a flag
+- Symptom / obstacle: Each image looked like random noise, and neither contained readable text, flag-shaped strings, or useful metadata on its own.
+- What failed and why: Inspecting either image alone, running strings, and checking metadata did not reveal the message.
+- What worked: Loaded both 256x256 RGB images with Pillow, converted them to numpy arrays, added them pixel-wise modulo 256, and saved the result. The summed image displayed the flag text clearly.
+- Generalizable rule and prerequisites: When given two same-size noise-like images, try pixel-wise addition modulo 256, subtraction, and XOR; text hidden across the pair may appear only in the combined image.
+
+[Verified evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-11-24-image-addition-reveals-split-text---image-addition-reveals-split-text).
+
+---
