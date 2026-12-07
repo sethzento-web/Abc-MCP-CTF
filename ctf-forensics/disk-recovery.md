@@ -645,8 +645,8 @@ binwalk --dd=".*" docx/word/media/image1.png
 
 # Layer 5: check for data appended after %%EOF of the inner PDF
 strings _image1.png.extracted/*.pdf | tail -n 10
-# -> ZmxhZ3tQMGxZdEByX0QwX3kwdV9HM3RfSXRfTjB3P30K
-echo 'ZmxhZ3tQMGxZdEByX0QwX3kwdV9HM3RfSXRfTjB3P30K' | base64 -d
+# -> [encoded flag redacted]
+echo '[encoded flag redacted]' | base64 -d
 ```
 
 **Key insight:** When `grep flag` on the outermost file fails, assume each extracted file is itself a carrier. DOCX/XLSX/PPTX/APK/JAR are all ZIPs, so `unzip` works directly. PDFs commonly carry data *after* the final `%%EOF`, so always `strings | tail` or seek past the trailer. `binwalk --dd=".*"` writes every signature hit to disk so you can recurse with minimal typing.

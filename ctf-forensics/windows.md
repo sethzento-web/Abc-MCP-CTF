@@ -147,8 +147,8 @@ def ntlm_hash(password):
 **Hex-encoded flag fragments:**
 ```bash
 cat '$R_InternSecret.txt'
-# Output: 4B4354467B72656330...
-echo "4B4354467B72656330..." | xxd -r -p
+# Output: [encoded flag fragment redacted]
+echo "[encoded flag fragment redacted]" | xxd -r -p
 ```
 
 ---
