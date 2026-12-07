@@ -156,3 +156,13 @@
 - Evidence / verification status: verified; executed_payload: The live server returned turns 1, 2, and 3 for three consecutive interval keys, and the third turn returned opened true with the vault contents.
 - Generalizable rule and prerequisites: In PostgreSQL LISTEN/NOTIFY apps, channel identifiers truncate to 63 bytes: a public stream whose channel shares that prefix with a private band receives its events, and a reserved band name can be collided by appending a single UTF-16 unit. Collect per-interval live keys from the band at interval boundaries and submit them in three consecutive intervals. Prerequisites: app channels are <workspace uuid>:<stream name>, the name-length budget allows one extra unit, and candidate streams can be created in the same workspace.
 - Confirmed helpful uses:
+
+## ctf-web-2026-12-07-no-op-button-hides-a-non-enumerable-console-decoder - No-op button hides a non-enumerable console decoder
+- Date: 2026-12-07
+- Challenge type: Client-side JavaScript puzzle with a decoy button and a hidden window function
+- Symptom / obstacle: Clicking the page button only logged random status strings. The real flag decoder was a non-enumerable window property whose name was assembled from character-code arrays, so it was not visible as a normal global in suggestions.
+- What failed and why: Following the button's mouseenter and click listeners produced only noise; the visible UI never calls the decoder.
+- What worked: Read the full inline script. XORed the two equal-length character-code arrays to recover the candidate string, and noted that the repeated XOR mask helper is an involution, so applying it twice is identity. Confirmed the candidate against the script's own checksum (sum of charCode * (index+1) mod 9973), then called the hidden window function from a headless browser console; it passed the check and printed the decoded result.
+- Evidence / verification status: verified; observed_output: In a live headless Chromium session, invoking the recovered non-enumerable window function printed the decoded flag after the page's integrity check passed; offline decoding produced the same value, while the click handler emitted only junk strings.
+- Generalizable rule and prerequisites: When a button is a deliberate no-op, inspect the inline script for non-enumerable window functions whose names are built from character codes; recover the name and call it from the console. Decode character-code arrays by applying the XOR masks, remembering that the same mask applied twice cancels, and confirm the candidate with any embedded checksum instead of trusting comments. Prerequisites: inline client-side JavaScript and a console-capable browser.
+- Confirmed helpful uses:
