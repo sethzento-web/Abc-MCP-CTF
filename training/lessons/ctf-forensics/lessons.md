@@ -117,6 +117,7 @@
 - Evidence / verification status: verified; observed_output: The OpenSSL CLI command with the cache banner string, the hidden MTIME tag, PBKDF2-HMAC-SHA256 100000 and AES-256-CBC decrypted the z.idx blob to flag-format text and the comment blob to a bait plaintext; the MTIME low bytes were read directly from the nine gzip headers. Flag values are not stored.
 - Generalizable rule and prerequisites: In a multi-member gzip artifact that gunzip abandons at a non-gzip gap, parse the hidden members, compare the MTIME low bytes of marked and unmarked members to recover a hidden tag, and try OpenSSL PBKDF2/AES-CBC passphrases of the form <extracted-key>-<tag>; validate ambiguous ASCII-art glyphs against a lock that decrypts to a known or bait plaintext.
 - Confirmed helpful uses:
+  - 2026-12-08 | blank.png palette-PNG locks: transfer of the marked/unmarked low-byte tag technique to private PNG chunks | observed_output: Sorting the eight private tgC chunks by their internal numbers and taking the low bytes of the a-marked chunks produced the tag 9c2e7a exactly as the gzip lesson's marked/unmarked MTIME-low-byte rule suggested; token-tag PBKDF2-SHA256-100000 + AES-256-CBC then decrypted the real ciPh lock to flag-format text (value not stored).
 
 ## ctf-forensics-2026-12-08-concatenated-palette-pngs-with-pixel-index-text-and-tag-keye - Concatenated palette PNGs with pixel-index text and tag-keyed OpenSSL locks
 - Date: 2026-12-08
