@@ -324,8 +324,8 @@ diff glyph_out/font.glyf/zero.ttx reference/zero.ttx
 **Pattern:** In Docker-hosted CTF infrastructures, all challenges in the same subnet often share an internal IP range. Leak the container's `REMOTE_ADDR` or routing table from one challenge (typically via a command-injection or SSRF), then apply that leaked IP to any other challenge that gates on `REMOTE_ADDR` hashes, `X-Forwarded-For` checks, or MD5(IP)-based upload paths.
 
 ```text
-# Challenge A leaks REMOTE_ADDR = 10.0.10.254
-# Challenge B expects upload at /uploads/md5(10.0.10.254)/md5(time()).ext
+# Challenge A leaks REMOTE_ADDR = <TARGET>
+# Challenge B expects upload at /uploads/md5(<TARGET>)/md5(time()).ext
 ```
 
 **Key insight:** Multi-challenge CTFs often leak infrastructure details cross-challenge. Always map the shared subnet first, then pivot info from the weakest challenge to the most constrained one.
