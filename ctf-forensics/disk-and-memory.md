@@ -392,7 +392,7 @@ with open('reconstructed.png', 'wb') as f:
 
 ## TrueCrypt / VeraCrypt Volume Mounting (GreHack CTF 2016)
 
-Encrypted volumes in CTF challenges may use TrueCrypt or VeraCrypt. Identify by logo/branding clues, then mount with a recovered keyfile or password.
+Encrypted volumes in CTF challenges may use TrueCrypt or VeraCrypt. Identify by logo/branding clues. The mounting examples are reference only; do not mount or loop-mount images.
 
 ```bash
 # Identify TrueCrypt volumes:
@@ -498,7 +498,7 @@ md5sum target1.pdf target2.pdf    # identical
 
 Delta over the KAPE and VeraCrypt mounting material above: when the Chrome masterkey chain is recoverable but root is unavailable to mount the container, decrypt the VeraCrypt header and data in userspace.
 
-**Scope note:** Mounting with a password remains the first path when privileges allow it; the userspace decryption path here is for triage copies without root.
+**Scope note:** Follow [AGENTS.md](../AGENTS.md#safety): work on a triage copy without mounting the image or running privileged commands, even when privileges are available.
 
 - Date: 2026-12-02
 - Challenge type: Windows KAPE triage with Chrome saved credentials and a VeraCrypt file container

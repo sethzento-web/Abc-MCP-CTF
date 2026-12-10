@@ -202,8 +202,8 @@ checked. Follow the active harness's tool names, permissions, and model choices.
 
 ## Similar search
 
-- Search exact challenge/event/year and distinctive source strings. Keep useful
-  words; there is no universal three-word cap. Broaden only after exact matches.
+- Search for challenge-specific solutions only at the user’s request and within event rules. Choose terms under the [outside-search restrictions](training/ENGAGEMENT.md#outside-searches); keep useful
+  words within those limits. Broaden only within the requested search, not to choose new challenges.
 - Use available search/fetch tools, GitHub, or local notes; Tavily is optional.
   A missing API key is a tooling limitation, not a reason to block solving.
 - Read original sources. Match version, constants, constraints, and objective
@@ -237,8 +237,8 @@ checked. Follow the active harness's tool names, permissions, and model choices.
 
 ## Practice loop
 
-Use [training/README.md](training/README.md) for reproducible local drills and a
-held-out competition practice schedule. At a completion trigger defined by the
+Consult [training/README.md](training/README.md) for the exercise the user assigned; do not start a practice cycle or choose another task.
+At a completion trigger defined by the
 [learning protocol](training/LESSONS.md), invoke `/ctf-learning` and label findings
 verified or unverified according to the observed evidence. Autonomous writes are
 limited to the three approved appends; other edits require exact-diff approval.

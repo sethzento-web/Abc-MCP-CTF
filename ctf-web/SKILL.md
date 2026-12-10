@@ -94,12 +94,12 @@ go install github.com/ffuf/ffuf/v2@latest
 
 ## Find Similar Writeups
 
-If you are stuck or want to see how others solved similar web challenges, follow the ctf-similar-search skill's methodology — describe the search request in natural language using the challenge name, competition name, or unique strings (code snippets, error messages) from the challenge:
+Search for reference writeups only when the user requests them and event rules permit it. Follow [the engagement policy](../training/ENGAGEMENT.md#outside-searches) when choosing query terms for the examples below:
 
 "DASCTF URL Storage"
 "def encrypt_flag(key)"
 
-This searches for reference writeups via Tavily API and can help identify the right exploitation path. Avoid generic terms like "SSRF" or "XSS" — use challenge-specific identifiers instead.
+Do not send active-machine details, hostnames, addresses, or live-competition challenge text in outside queries. Without a request for reference solutions, limit outside lookups to tool documentation and general techniques.
 
 ## First-Pass Workflow
 

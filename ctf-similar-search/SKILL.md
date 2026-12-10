@@ -1,6 +1,6 @@
 ---
 name: ctf-similar-search
-description: Searches for related CTF challenges, labs, and primary writeups using available search tools, GitHub, local notes, or optional Tavily. Use when the user requests reference solutions or when an evidence-based solve attempt reaches a specific blocker.
+description: Searches for related CTF challenges, labs, and primary writeups using available search tools, GitHub, local notes, or optional Tavily. Use for reference solutions when the user requests them; a solve blocker alone does not authorize a search.
 license: MIT
 compatibility: Requires available web search/fetch tools or local references. Optional Tavily helper requires Python 3, requests, and TAVILY_API_KEY.
 allowed-tools: Bash Read Write Glob Grep Skill WebFetch WebSearch
@@ -22,8 +22,8 @@ not a verified solution.
 
 1. Write the exact blocker: missing primitive, unknown format, version-specific
    behavior, or mathematical condition.
-2. Search the full event name, year, and challenge name when known. Quote
-   distinctive strings. Keep useful context; there is no three-word limit.
+2. For a user-requested reference search permitted by event rules, use only query terms allowed by the [engagement policy](../training/ENGAGEMENT.md#outside-searches).
+   When the user gives a writeup URL to learn from, fetch only that page; do not search for other sources.
 3. If no exact match exists, search the observed mechanism plus a distinguishing
    constraint, such as runtime version, oracle response, or unusual constant.
 4. Prefer organizer source and original author writeups. Read the actual page,
@@ -72,7 +72,7 @@ not evidence that the challenge has no solution.
 
 - Once the mechanism is identified, return to the relevant category skill.
 - For public-source investigation itself, use `ctf-osint`.
-- After a verified solve, use `ctf-writeup` and cite the useful source.
+- After a verified solve, use `ctf-writeup` only if the user requests documentation; cite the useful source in that writeup.
 
 ## Success criteria
 

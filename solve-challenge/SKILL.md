@@ -16,7 +16,7 @@ metadata:
 
 Read the [shared workflow and solver checks](../COMPETITION.md#solver).
 Use evidence-driven triage, bounded experiments, and reproducible flag validation.
-For preparation, follow the [practice loop](../training/README.md).
+For a user-assigned practice exercise, consult the [practice reference](../training/README.md); do not start a practice cycle or select the next challenge.
 Before touching a live target, follow the [engagement policy](../training/ENGAGEMENT.md)
 for scope confirmation and event rules.
 
