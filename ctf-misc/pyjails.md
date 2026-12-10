@@ -13,7 +13,7 @@
 - [Classic Escape Techniques](#classic-escape-techniques)
   - [Via Class Hierarchy](#via-class-hierarchy)
   - [Compile Bypass](#compile-bypass)
-  - [Unicode Bypass](#unicode-bypass)
+  - [Unicode Bypass](#unicode-bypass--nfkc-normalization)
   - [Getattr Alternatives](#getattr-alternatives)
 - [Walrus Operator Reassignment](#walrus-operator-reassignment)
   - [Octal Escapes](#octal-escapes)

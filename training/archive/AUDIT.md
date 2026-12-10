@@ -18,7 +18,7 @@ Practice set: `/home/neo/.config/opencode/ctf-practice/2026`
 
 Reviewed all 13 skill entrypoints, their routing, the existing evaluation design,
 and selected supporting references for concrete errors. Added
-[COMPETITION.md](../COMPETITION.md), linked from every skill, with evidence logs,
+[COMPETITION.md](../../COMPETITION.md), linked from every skill, with evidence logs,
 attack prerequisites, category-specific validation, and durable learning.
 
 | Skill | Main improvement |
@@ -110,7 +110,7 @@ Use a new destination when repeating them.
 
 ## Next training step
 
-Run the [practice protocol](README.md) without opening the reference answers,
+Run the [practice protocol](../README.md) without opening the reference answers,
 then choose unseen real challenges matching the upcoming CTF. Track time,
 evidence, hints, failures, and fresh-run reproducibility. Promote a lesson into
 the skill library only after verifying it and recording when it does not apply.
