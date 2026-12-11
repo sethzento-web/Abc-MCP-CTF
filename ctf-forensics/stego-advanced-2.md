@@ -294,7 +294,7 @@ print(hidden.decode(errors='ignore'))
 
 ## EXIF Zlib Data with Non-Default LSB Pixel Pattern (ASIS CTF Finals 2017)
 
-A JPG's EXIF `ImageDescription` field contains zlib-compressed then base64-encoded data. Detect via the `\x78\x9C` zlib magic bytes after base64 decoding. After decompression, the hint references the Stegano Python library with a `triangular_numbers` generator for non-sequential pixel selection (positions 1, 3, 6, 10, ...).
+In this example, the JPEG `ImageDescription` field held base64 text representing zlib-compressed data. The decoded prefix `78 9C` was consistent with that interpretation; it did not establish it on its own.
 
 ```bash
 # Step 1: Extract EXIF ImageDescription
@@ -323,13 +323,13 @@ print(lsb.reveal('image.png', generators.triangular_numbers()))
 "
 ```
 
-**Key insight:** Standard LSB tools (zsteg, stegsolve) fail with non-sequential pixel patterns. The Stegano library supports custom generators; always check EXIF metadata for hints about which generator to use. The `\x78\x9C` bytes are the deflate magic — a reliable indicator of zlib-compressed content.
+**Key insight:** `78 9C` is one possible zlib header, not a fixed signature for raw DEFLATE. The zlib wrapper adds header fields and an Adler-32 trailer around the compressed data.
 
 ---
 
 ## PDF Cross-Reference Table Covert Channel (SEC-T CTF 2017)
 
-PDF xref table entries normally use generation number 0 (live objects) or 65535 (free/deleted). Non-standard generation numbers encode data: read each non-zero, non-65535 generation number in order, interpret as hex -> ASCII characters (may need to reverse the string).
+In a classic PDF cross-reference table, `n` denotes an in-use entry and `f` a free entry. Generation numbers can change when an object is freed and reused. Object 0 is a special free entry with generation 65535.
 
 ```bash
 # Inspect raw xref entries with pdf-parser.py
@@ -359,7 +359,7 @@ print(flag)
 "
 ```
 
-**Key insight:** PDF xref generation numbers are rarely validated by viewers, making them a low-noise steganographic channel. Any value other than 0 (live) or 65535 (deleted) is suspicious. Use `pdf-parser.py --raw` to inspect raw xref entries without parser normalization.
+**Key insight:** Nonzero generations can be legitimate. Interpreting selected generation numbers as character codes was specific to this example, not a PDF rule or proof of hidden text.
 
 ---
 

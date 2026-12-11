@@ -428,7 +428,7 @@ RSA Session-ID:<hex_session_id> Master-Key:<hex_master_key>
 
 ## Split Archive Reassembly from HTTP Transfers (ASIS CTF Finals 2013)
 
-**Pattern:** PCAP contains multiple HTTP file transfers with MD5-hash filenames, all the same size except one smaller file. Files are fragments of a split archive (e.g., 7z) that must be reassembled in order. A separate TCP stream contains a chat conversation with the archive password.
+**Pattern:** In this example the transfers were identified as archive fragments. Similar sizes and 32-hex-character filenames are observations; a name is not a verified MD5 digest, and even a matching digest does not establish fragment order.
 
 **Identification:**
 - Multiple HTTP-transferred files with uniform size (e.g., 61440 bytes) and one smaller trailing fragment
@@ -520,7 +520,7 @@ wireshark capture-dec.pcapng
 
 ## Corrupted PCAP Repair with pcapfix (CSAW CTF 2016)
 
-Corrupted packet capture files can be repaired to make them openable in Wireshark.
+Some damaged captures can be made readable. Reconstructed fields are inferred, not observed; no parser can recover uncaptured payload bytes from a length field alone.
 
 ```bash
 # Install pcapfix
@@ -534,7 +534,7 @@ pcapfix -d corrupted.pcapng      # also handles pcapng format
 
 # Common corruption types pcapfix handles:
 # - Broken file header (magic bytes)
-# - Truncated packets
+# - Inconsistent record lengths (a shorter captured length can also be intentional)
 # - Invalid packet lengths
 # - Missing packet headers
 # - Wrong byte order
@@ -546,7 +546,7 @@ import struct
 with open('corrupted.pcap', 'rb') as f:
     data = bytearray(f.read())
 
-# Fix pcap magic bytes (0xa1b2c3d4 for microsecond, 0xa1b23c4d for nanosecond)
+# This example assumes little-endian, microsecond classic PCAP; these values are not inferred here.
 data[0:4] = struct.pack('<I', 0xa1b2c3d4)
 
 # Fix version (2.4)
@@ -561,7 +561,7 @@ with open('fixed.pcap', 'wb') as f:
 wireshark fixed_corrupted.pcap
 ```
 
-**Key insight:** Damaged PCAPs are common in forensics CTF challenges. Always try `pcapfix` first -- it handles most corruption automatically. For manual repair, the pcap header is 24 bytes: magic(4) + version(4) + timezone(4) + sigfigs(4) + snaplen(4) + linktype(4).
+**Key insight:** Classic PCAP magic indicates byte order and timestamp precision. Each packet record distinguishes captured length from original length. A snapshot limit can account for the difference. A readable reconstruction does not prove the original timestamp values. PCAPNG has a different block structure.
 
 ---
 

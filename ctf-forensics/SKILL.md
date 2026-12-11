@@ -155,7 +155,7 @@ stegsolve                    # Visual analysis
 - **Multi-layer PDF:** Check hidden comments, post-EOF data, XOR with keywords, ROT18 final layer
 - **SSTV + LSB:** SSTV signal may be red herring; check 2-bit LSB of audio samples with `stegolsb`
 - **SVG keyframes:** Animation `keyTimes`/`values` attributes encode binary/Morse via fill color alternation
-- **PNG chunk reorder:** Fix chunk order: IHDR → ancillary → IDAT (in order) → IEND
+- **PNG chunks:** `IHDR` is first, `IDAT` chunks are consecutive, and `IEND` is last. Indexed-color PNG requires `PLTE` before `IDAT`; ancillary chunks have type-specific ordering rules.
 - **File overlays:** Check after IEND for appended archives with overwritten magic bytes
 - **APNG frame extraction:** Animated PNG has multiple frames; extract with `apngdis` or parse `fdAT`/`fcTL` chunks. See [steganography.md](steganography.md#apng-animated-png-frame-extraction-icectf-2016).
 - **PNG height/CRC manipulation:** Modify IHDR height field, brute-force until CRC matches to reveal hidden rows. See [steganography.md](steganography.md#png-heightcrc-manipulation-for-hidden-content-h4ckit-ctf-2016).
@@ -172,7 +172,7 @@ See [steganography.md](steganography.md), [stego-advanced.md](stego-advanced.md)
 ## PDF Analysis
 
 ```bash
-exiftool document.pdf        # Metadata (often hides flags!)
+exiftool document.pdf        # Reports metadata values, not independently verified facts
 pdftotext document.pdf -     # Extract text
 strings document.pdf | grep -i flag
 binwalk document.pdf         # Embedded files
@@ -228,7 +228,7 @@ See [windows.md](windows.md) for SAM details and [network-advanced.md](network-a
 |-------|--------|-----------|-------|
 | `OggS` | Ogg container | `.ogg` | Audio/video |
 | `RIFF` | RIFF container | `.wav`,`.avi` | Check subformat |
-| `%PDF` | PDF | `.pdf` | Check metadata & embedded objects |
+| `%PDF-` | PDF header prefix | `.pdf` | A version follows the hyphen; the prefix alone does not validate the document |
 | `GCDE` | PrusaSlicer binary G-code | `.g`, `.bgcode` | See 3d-printing.md |
 
 ## Common Flag Locations
@@ -264,7 +264,7 @@ See [windows.md](windows.md#anti-forensics-detection-checklist) for the WMI repo
 - **USB audio:** Extract isochronous data with `tshark -e usb.iso.data`, import as raw PCM in Audacity
 - **NTLMv2 from PCAP:** Extract server challenge + NTProofStr + blob from NTLMSSP_AUTH, brute-force
 - **WPA/WEP WiFi decryption:** `aircrack-ng -w wordlist capture.pcap` cracks WPA handshake; WEP cracked with enough IVs. See [network.md](network.md#wpawep-wifi-decryption-from-pcap-defcamp-ctf-2016).
-- **PCAP repair:** `pcapfix -d corrupted.pcap` repairs broken PCAP headers/checksums for Wireshark loading. See [network.md](network.md#corrupted-pcap-repair-with-pcapfix-csaw-ctf-2016).
+- **PCAP integrity:** A reconstructed header may make a capture readable. Readability does not verify the original header values, packet checksums, or missing bytes. See [network.md](network.md#corrupted-pcap-repair-with-pcapfix-csaw-ctf-2016).
 - **USB HID keyboard decoding:** Extract 8-byte HID reports from USB captures; byte 2 = keycode, byte 0 = modifiers (Shift). See [peripheral-capture.md](peripheral-capture.md#usb-hid-keyboard-capture-decoding-ekoparty-ctf-2016).
 - **dnscat2 reassembly:** Decode hex/base32 subdomain labels, strip 9-byte dnscat2 header, deduplicate retransmissions, reassemble payload. See [network-advanced.md](network-advanced.md#dnscat2-traffic-reassembly-from-dns-pcap-bsidessf-2017).
 - **USB keyboard LED exfiltration:** Host-to-device HID SET_REPORT packets toggle Caps Lock LED. Timing encodes Morse code. See [peripheral-capture.md](peripheral-capture.md#usb-keyboard-led-morse-code-exfiltration-bitsctf-2017).
@@ -332,8 +332,8 @@ See [linux-forensics.md](linux-forensics.md) for full browser credential decrypt
 - **Windows KAPE triage:** Pre-collected artifact ZIPs; start with PowerShell history → Amcache → MFT → registry hives. See [disk-and-memory.md](disk-and-memory.md#windows-kape-triage-analysis-utctf-2026).
 - **WordPerfect macro XOR:** `.wcm` files contain macros with embedded encrypted data; XOR formula `(a+b)-2*(a&b)` = bitwise XOR. See [disk-advanced.md](disk-advanced.md#wordperfect-macro-xor-extraction-srdnlenctf-2026).
 - **TLS master key from coredump:** Search coredump for session ID (from Wireshark handshake); read 48 bytes before it as master key. Create Wireshark pre-master-secret log file. See [network.md](network.md#tls-master-key-extraction-from-coredump-plaidctf-2014).
-- **Corrupted git blob repair:** Single-byte corruption changes SHA-1; brute-force each byte position (256 × file_size) verifying with `git hash-object`. See [linux-forensics.md](linux-forensics.md#corrupted-git-blob-repair-via-byte-brute-force-csaw-ctf-2015).
-- **Split archive reassembly from PCAP:** Same-sized HTTP-transferred files with MD5-hash names are archive fragments; order by Apache directory listing timestamps, concatenate, extract password from TCP chat stream. See [network.md](network.md#split-archive-reassembly-from-http-transfers-asis-ctf-finals-2013).
+- **Git blob integrity:** An object ID mismatch establishes a mismatch with the expected object, not the cause or extent of damage. See [linux-forensics.md](linux-forensics.md#corrupted-git-blob-repair-via-byte-brute-force-csaw-ctf-2015).
+- **Split archive example:** Similar sizes and digest-like filenames suggested fragments in this case; neither establishes archive membership or order. See [network.md](network.md#split-archive-reassembly-from-http-transfers-asis-ctf-finals-2013).
 - **Video frame accumulation:** Video with flashing images at various positions; composite all frames (per-pixel maximum) reveals hidden QR code or image. See [stego-advanced-2.md](stego-advanced-2.md#video-frame-accumulation-for-hidden-image-asis-ctf-finals-2013).
 - **Reversed audio:** Garbled audio that sounds like speech played backwards; `sox audio.wav reversed.wav reverse` or Audacity Effect → Reverse reveals hidden message. See [stego-advanced-2.md](stego-advanced-2.md#reversed-audio-hidden-message-asis-ctf-finals-2013).
 - **Multi-stream video container stego:** MP4/MKV with multiple video streams; default stream is a red herring, flag in secondary stream. `ffprobe -hide_banner file.mp4` to enumerate, `ffmpeg -i file.mp4 -map 0:1 -frames:v 1 flag.jpg` to extract. See [steganography.md](steganography.md#multi-stream-video-container-steganography-bsidessf-2026).
@@ -391,10 +391,10 @@ echo "hexstring" | xxd -r -p
 Before a matching task, read `../training/lessons/ctf-forensics/lessons.md` if present.
 Append only eligible evidence-linked rules under the [learning protocol](../training/LESSONS.md); this entire section is limited to 60 lines.
 - When pcap frame order looks shuffled and TCP sequence numbers are zero, decode payloads independently, drop non-printable noise, and sort the surviving chunks by frame.time_epoch before concatenating. [Evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-11-24-timestamp-ordering-of-shuffled-pcap-payload-chunks---timestamp-ordering-of-shuffled-pcap-payload-chunks)
-- When a file's leading magic bytes appear as literal backslash-x escape text (5c 78) while the trailer is intact, patch only those header bytes on a copy and re-validate with file/identify. [Evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-11-24-jpeg-magic-bytes-replaced-by-literal-escape-text---jpeg-magic-bytes-replaced-by-literal-escape-text)
+- Literal ASCII `5C 78 38 39` spells `\x89`; it is not the single byte `89`. An intact trailer can support a format hypothesis, but a proposed original header is a reconstruction. [Evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-11-24-jpeg-magic-bytes-replaced-by-literal-escape-text---jpeg-magic-bytes-replaced-by-literal-escape-text)
 - When two same-size images look like noise, combine them pixel-wise with addition mod 256, subtraction, or XOR; hidden text may appear only in the combined image. [Evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-11-24-image-addition-reveals-split-text---image-addition-reveals-split-text)
 - When rebuilding a BitTorrent download from a pcap, place type-7 piece payloads at index*piece_length+begin on the reassembled TCP stream; infer the piece length from full-piece coverage and verify internal file structure, not just the magic header. [Evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-11-25-reassemble-bittorrent-piece-messages-by-index-and-begin---reassemble-bittorrent-piece-messages-by-index-and-begin)
-- When a DOCX contains word/embeddings/*.bin, treat it as an OLE Compound File and inspect the Ole10Native stream for the embedded payload; decode any base64 or ROT13 layer. [Evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-11-25-ole-package-in-docx-exposes-the-payload-via-ole10native---ole-package-in-docx-exposes-the-payload-via-ole10native)
+- A DOCX part named `word/embeddings/*.bin` need not be an OLE Compound File. Distinguish the declared relationship and content type from the observed bytes and streams. [Evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-11-25-ole-package-in-docx-exposes-the-payload-via-ole10native---ole-package-in-docx-exposes-the-payload-via-ole10native)
 - When 7z reports 'Unsupported Method' on RAR5-compressed members (RAR5 method v6...) and leaves empty outputs, extract the archive with unrar instead; stored members can still extract, so check output sizes. [Evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-11-27-jpeg-appended-rar5-base64-fragment-chain---jpeg-appended-rar5-base64-fragment-chain)
 - For a WMI repository, dissect.cim.CIM.from_directory parses OBJECTS.DATA, INDEX.BTR, and MAPPING*.MAP and exposes custom class defaults beyond the ROOT\subscription event consumer; read class defaults via the property's default_value and decode base64 + raw DEFLATE .NET payloads. [Evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-12-01-dissect-cim-exposes-custom-wmi-class-default-payloads---dissectcim-exposes-custom-wmi-class-default-payloads)
 - In a Windows triage with Chrome Login Data and the user's Protect masterkey, decrypt the masterkey with the account password, unwrap Local State, and recover saved logins; test the credential with cryptsetup tcryptDump (stdin) and decrypt VeraCrypt userspace when root is unavailable (PBKDF2-HMAC-SHA512 500000, header tweak 0, raw key at decrypted offset 192, data unit = file offset/512). [Evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-12-02-recover-chrome-saved-passwords-via-dpapi-and-decrypt-veracry---recover-chrome-saved-passwords-via-dpapi-and-decrypt-veracrypt-userspace)

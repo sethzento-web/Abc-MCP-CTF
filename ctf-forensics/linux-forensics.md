@@ -68,7 +68,7 @@ tshark -r capture.pcap -Y "tftp" -T fields -e tftp.source_file
 
 **Pattern (Plumbing):** Sensitive data leaked during Docker build but cleaned in later layers.
 
-**Key insight:** Docker image config JSON (`blobs/sha256/<config_hash>`) permanently preserves ALL `RUN` commands in the `history` array, regardless of subsequent cleanup.
+**Key insight:** An image configuration may include a `history` array, and an entry may include `created_by`. These are recorded metadata, not a complete build log; an absent command is not evidence that it never ran.
 
 ```bash
 tar xf app.tar
@@ -377,7 +377,7 @@ with open('sessionstore-backups/recovery.jsonlz4','rb') as f:
 
 ## Corrupted Git Blob Repair via Byte Brute-Force (CSAW CTF 2015)
 
-**Pattern (sharpturn):** Git repository with corrupted blob objects. Since git identifies objects by SHA-1 hash, a single-byte corruption changes the hash, making the object unreadable. Repair by brute-forcing each byte position until `git hash-object` produces the expected hash.
+**Pattern (sharpturn):** This example uses SHA-1 object IDs. Git also supports SHA-256 repositories. A blob can still be readable even when its content does not match a trusted expected object ID.
 
 ```python
 import subprocess, shutil
@@ -416,7 +416,7 @@ def repair_blob(filepath, target_hash):
 4. Brute-force each byte position (256 values * file_size attempts)
 5. Verify with `git hash-object` matching the expected hash
 
-**Key insight:** Git's content-addressable storage means the expected SHA-1 hash is known from the commit tree, even when the blob is corrupted. Single-byte corruption is brute-forceable in seconds. For multi-byte corruption, combine with contextual knowledge (e.g., source code must compile, numeric constants must be valid).
+**Key insight:** An intact tree entry can supply the expected blob ID. A mismatch alone does not identify a one-byte change, the damaged position, or the original contents.
 
 ---
 

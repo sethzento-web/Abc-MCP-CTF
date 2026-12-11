@@ -17,7 +17,7 @@ Delta over the VBA-macro material: an OOXML document can also carry an embedded 
 - Symptom / obstacle: The document looked normal and its document XML and media images contained no flag. The embedded object was an OLE Compound File with named streams, not a plain text or executable attachment.
 - What failed and why: Reading the document XML and extracting the media images did not reveal the flag. Treating the embedded object as a PE or ELF also failed because it is a Compound File with an Ole10Native stream.
 - What worked: Unzipped the DOCX, extracted word/embeddings/oleObject1.bin, listed its streams with 7z, and located the Ole10Native stream. Its printable payload was base64; decoding it and applying ROT13 produced a flag-format string.
-- Generalizable rule and prerequisites: For an OOXML document with an embedded OLE object, unzip it and inspect word/embeddings/*.bin as a Compound File. The Ole10Native stream contains the original path and embedded payload, which may have base64 or ROT13 layers.
+- Format evidence: The embedded part in this example was a Compound File with an `Ole10Native` stream. The Compound File signature is `D0 CF 11 E0 A1 B1 1A E1`; neither a `.bin` name nor that signature proves that this particular stream exists.
 
 [Verified evidence](../training/lessons/ctf-forensics/lessons.md#ctf-forensics-2026-11-25-ole-package-in-docx-exposes-the-payload-via-ole10native---ole-package-in-docx-exposes-the-payload-via-ole10native).
 

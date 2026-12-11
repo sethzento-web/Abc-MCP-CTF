@@ -670,7 +670,7 @@ steghide extract -sf info.jpg -p badisbad
 
 ## Corrupted PNG Magic and Lowercase Chunk Repair (Pragyan CTF 2019)
 
-**Pattern:** PNG is unreadable because the 8-byte magic is tampered (e.g. `89 50 4E 47 2E 0A 2E 0A` instead of the correct `89 50 4E 47 0D 0A 1A 0A`) and critical chunk names are lowercased (`idat` instead of `IDAT`). PNG decoders treat lowercase chunk names as "ancillary" and skip them, so the image looks empty until the case is fixed. Metadata (e.g. `exiftool` Artist field) then yields the next step.
+**Pattern:** The example has an altered PNG signature and altered chunk types. The PNG signature is `89 50 4E 47 0D 0A 1A 0A`. A lowercase first letter marks a chunk as ancillary, not necessarily ignored. `idat` is not `IDAT`; without an `IDAT` chunk the datastream is invalid, not an empty image.
 
 ```bash
 # Step 1: patch magic bytes
@@ -688,7 +688,7 @@ exiftool fixed.png | grep -Ei 'artist|comment|desc'
 # Artist : md5_MEf89jf4h9   -> use md5(...) as zip password
 ```
 
-**Key insight:** PNG has two orthogonal parseability gates: the 8-byte signature and the case of each chunk name (first letter uppercase = critical). Fix both before concluding the file is empty. `pngcheck -v` flags exactly which byte/chunk is wrong. Once readable, treat EXIF `Artist`, `Description`, and `tEXt`/`iTXt` chunks as prime hiding spots.
+**Key insight:** Chunk types are case-sensitive. A chunk CRC covers its type and data. Recognizing a signature or displaying an image does not validate every chunk; keep any proposed correction distinct from the original bytes.
 
 **References:** Pragyan CTF 2019 — Magic PNGs, writeup 13833
 

@@ -13,7 +13,7 @@
 
 **File magic:** `GCDE` (4 bytes)
 
-The `.g` extension is PrusaSlicer's binary G-code format (bgcode). It stores G-code in a block-based structure with compression.
+A `.g` suffix does not establish the format. An initial `GCDE` is evidence for binary G-code; the header and block structure determine whether that interpretation fits.
 
 **File structure:**
 ```text
@@ -114,8 +114,8 @@ grep "^G1" output.gcode | awk '{print $2, $3}' > coords.txt
 
 | Magic | Format | Extension | Notes |
 |-------|--------|-----------|-------|
-| `GCDE` | PrusaSlicer binary G-code | `.g`, `.bgcode` | 3D printing, heatshrink compressed |
+| `GCDE` | PrusaSlicer binary G-code | `.g`, `.bgcode` | Header prefix; block compression is optional |
 | `qoif` | Quite OK Image Format | `.qoi` | Lightweight image format, often embedded |
 | `OggS` | Ogg container | `.ogg` | Audio/video |
 | `RIFF` | RIFF container | `.wav`,`.avi` | Check subformat |
-| `%PDF` | PDF | `.pdf` | Check metadata & embedded objects |
+| `%PDF-` | PDF header prefix | `.pdf` | A version follows the hyphen; the prefix alone does not validate the document |

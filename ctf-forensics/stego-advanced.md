@@ -223,6 +223,8 @@ for i in range(0, len(bits) - 7, 8):
 print(data.decode('ascii', errors='ignore'))
 ```
 
+This is a lossy ASCII display: `errors='ignore'` drops non-ASCII bytes. For example, `41 FF 42` displays as `AB`, although the stored bytes are not `41 42`.
+
 **Key insight:** When standard LSB tools find nothing, the data may use different bit positions per channel. The hint "cycles" or "modular" suggests cycling through bit positions (0→1→2) across channels. Always try non-standard bit combinations: R[0]G[1]B[2], R[1]G[2]B[0], R[2]G[0]B[1], etc.
 
 **Detection:** Standard `zsteg -a` and `stegsolve` produce no results on an image that metadata hints contain hidden data.
