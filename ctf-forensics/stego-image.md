@@ -672,21 +672,7 @@ steghide extract -sf info.jpg -p badisbad
 
 **Pattern:** The example has an altered PNG signature and altered chunk types. The PNG signature is `89 50 4E 47 0D 0A 1A 0A`. A lowercase first letter marks a chunk as ancillary, not necessarily ignored. `idat` is not `IDAT`; without an `IDAT` chunk the datastream is invalid, not an empty image.
 
-```bash
-# Step 1: patch magic bytes
-printf '\x89PNG\r\n\x1a\n' | dd of=broken.png conv=notrunc bs=1 count=8
-
-# Step 2: re-capitalise critical chunk names (IHDR, IDAT, IEND, PLTE)
-python3 -c "
-d = open('broken.png','rb').read()
-d = d.replace(b'idat', b'IDAT').replace(b'iend', b'IEND')
-open('fixed.png','wb').write(d)
-"
-
-# Step 3: pull hidden metadata
-exiftool fixed.png | grep -Ei 'artist|comment|desc'
-# Artist : md5_MEf89jf4h9   -> use md5(...) as zip password
-```
+Preserve the original bytes. Only the four bytes in a chunk’s type field identify its type; the same letters inside chunk data are not a type declaration. A global substitution can therefore alter unrelated evidence. A proposed correction on a copy is a reconstruction, not proof of the original chunk type.
 
 **Key insight:** Chunk types are case-sensitive. A chunk CRC covers its type and data. Recognizing a signature or displaying an image does not validate every chunk; keep any proposed correction distinct from the original bytes.
 

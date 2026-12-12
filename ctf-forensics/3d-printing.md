@@ -21,7 +21,7 @@ Header: "GCDE"(4) + version(4) + checksum_type(2)
 Blocks: [type(2) + compression(2) + uncompressed_size(4)
          + compressed_size(4) if compressed
          + type-specific fields
-         + data + CRC32(4)]
+         + data + checksum (only if selected in the file header)]
 ```
 
 **Block types:**
@@ -36,40 +36,7 @@ Blocks: [type(2) + compression(2) + uncompressed_size(4)
 
 **Thumbnail formats:** 0=PNG, 1=JPEG, 2=QOI (Quite OK Image)
 
-**Parsing and extracting G-code:**
-```python
-import struct, zlib
-import heatshrink2  # pip install heatshrink2
-
-with open('file.g', 'rb') as f:
-    data = f.read()
-
-pos = 10  # After header
-while pos < len(data) - 8:
-    block_type = struct.unpack('<H', data[pos:pos+2])[0]
-    compression = struct.unpack('<H', data[pos+2:pos+4])[0]
-    uncompressed_size = struct.unpack('<I', data[pos+4:pos+8])[0]
-    pos += 8
-    if compression != 0:
-        compressed_size = struct.unpack('<I', data[pos:pos+4])[0]
-        pos += 4
-    else:
-        compressed_size = uncompressed_size
-    # Type-specific extra header fields
-    if block_type in [0,1,2,3,4]:
-        pos += 2  # encoding field
-    elif block_type == 5:
-        pos += 6  # format + width + height
-    block_data = data[pos:pos+compressed_size]
-    pos += compressed_size + 4  # data + CRC32
-
-    if block_type == 1:  # GCode block
-        if compression == 3:  # Heatshrink 12/4
-            gcode = heatshrink2.decompress(block_data, window_sz2=12, lookahead_sz2=4)
-        elif compression == 1:  # Deflate (zlib)
-            gcode = zlib.decompress(block_data)
-        # Search gcode for hidden comments/flags
-```
+**Block checksum:** In binary G-code version 1 the file header selects the checksum type for all blocks: `0` means no checksum bytes; `1` means a four-byte CRC32 per block. Assuming four extra bytes in a file that specifies none misidentifies the next block boundary.
 
 **Common hiding spots:**
 - G-code comments (`;=== FLAG_CHAR ... ===`) at specific layer heights

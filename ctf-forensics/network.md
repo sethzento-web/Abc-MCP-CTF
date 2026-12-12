@@ -431,8 +431,8 @@ RSA Session-ID:<hex_session_id> Master-Key:<hex_master_key>
 **Pattern:** In this example the transfers were identified as archive fragments. Similar sizes and 32-hex-character filenames are observations; a name is not a verified MD5 digest, and even a matching digest does not establish fragment order.
 
 **Identification:**
-- Multiple HTTP-transferred files with uniform size (e.g., 61440 bytes) and one smaller trailing fragment
-- First file has an archive magic number (e.g., `7z` header `37 7A BC AF 27 1C`)
+- Multiple HTTP-transferred files had the same size (e.g., 61440 bytes); one was smaller.
+- One file began with a 7z signature (`37 7A BC AF 27 1C`), consistent with a candidate first fragment.
 - Cover traffic and multiple ports used to obscure the transfers
 - Apache directory listing in PCAP provides file modification timestamps
 
@@ -449,23 +449,7 @@ xxd /tmp/http_objects/d33cf9e6230f3b8e5a0c91a0514ab476 | head -1
 # 00000000: 377a bcaf 271c ...  → 7z archive header
 ```
 
-2. Determine fragment order from Apache directory listing timestamps in PCAP:
-```bash
-# Extract the directory listing page
-tshark -r capture.pcap -Y "http.response and http.content_type contains html" \
-  -T fields -e http.file_data | head -1
-# Parse modification timestamps from the HTML table, sort chronologically
-```
-
-3. Concatenate fragments in timestamp order:
-```bash
-# Order files by modification timestamp (earliest first, smallest file last)
-cat d33cf9e6230f3b8e5a0c91a0514ab476 \
-    57f18f111f47eb9f7b5cdf5bd45144b0 \
-    1e13be50f05092e2a4e79b321c8450d4 \
-    ... \
-    c68cc0718b8b85e62c8a671f7c81e80a > archive.7z
-```
+2–3. In this example, ordering by the listed modification times was a hypothesis about fragment sequence. Those times describe files, not byte offsets in the archive.
 
 4. Extract password from TCP conversation stream:
 ```bash
@@ -479,7 +463,7 @@ tshark -r capture.pcap -q -z "follow,tcp,ascii,0"
 7z x archive.7z -p"M)m5s6S^[>@#Q3+10PD.KE#cyPsvqH"
 ```
 
-**Key insight:** When PCAP contains many same-sized file transfers, suspect a split archive. The fragment order is not the download order — look for an Apache/nginx directory listing page in the PCAP whose modification timestamps provide the correct reassembly sequence. The smallest file is the trailing fragment.
+**Key insight:** Neither transfer order, modification times, nor the size of the smallest file establishes fragment order. Without independent evidence such as documented offsets, describe the proposed sequence as inferred.
 
 ---
 
@@ -522,44 +506,7 @@ wireshark capture-dec.pcapng
 
 Some damaged captures can be made readable. Reconstructed fields are inferred, not observed; no parser can recover uncaptured payload bytes from a length field alone.
 
-```bash
-# Install pcapfix
-# apt install pcapfix  (or brew install pcapfix)
-
-# Repair corrupted pcap/pcapng file
-pcapfix -d corrupted.pcap        # basic repair with verbose output
-pcapfix -d corrupted.pcapng      # also handles pcapng format
-
-# Output: fixed_corrupted.pcap (repaired file)
-
-# Common corruption types pcapfix handles:
-# - Broken file header (magic bytes)
-# - Inconsistent record lengths (a shorter captured length can also be intentional)
-# - Invalid packet lengths
-# - Missing packet headers
-# - Wrong byte order
-# - Damaged section headers (pcapng)
-
-# If pcapfix fails, try manual repair:
-python3 -c "
-import struct
-with open('corrupted.pcap', 'rb') as f:
-    data = bytearray(f.read())
-
-# This example assumes little-endian, microsecond classic PCAP; these values are not inferred here.
-data[0:4] = struct.pack('<I', 0xa1b2c3d4)
-
-# Fix version (2.4)
-data[4:6] = struct.pack('<H', 2)
-data[6:8] = struct.pack('<H', 4)
-
-with open('fixed.pcap', 'wb') as f:
-    f.write(data)
-"
-
-# Then open in Wireshark
-wireshark fixed_corrupted.pcap
-```
+The original capture and each reconstruction are separate artifacts. A readability observation applies only to the specific copy examined. Assigning header values such as version, byte order, or timestamp precision does not establish that they were the original values.
 
 **Key insight:** Classic PCAP magic indicates byte order and timestamp precision. Each packet record distinguishes captured length from original length. A snapshot limit can account for the difference. A readable reconstruction does not prove the original timestamp values. PCAPNG has a different block structure.
 

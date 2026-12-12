@@ -77,13 +77,7 @@ python3 -m json.tool blobs/sha256/<config_hash> | grep -A2 "created_by"
 # Look for RUN commands with flag data, passwords, secrets
 ```
 
-**Analysis steps:**
-1. Extract the Docker image tar: `tar xf app.tar`
-2. Read `manifest.json` to find the config blob hash
-3. Parse the config blob JSON for `history[].created_by` entries
-4. Each entry shows the exact Dockerfile command that was run
-5. Secrets echoed, written, or processed in any `RUN` command are preserved in the history
-6. Even if a later layer `rm -f secret.txt`, the `RUN echo "flag{...}" > secret.txt` remains visible
+A `created_by` string describes an image-building step; it need not reproduce the original Dockerfile instruction or its inputs. Removing a file in a later layer does not erase its bytes from an earlier retained layer. A history entry and a file in a layer are different kinds of evidence.
 
 ---
 
@@ -379,42 +373,9 @@ with open('sessionstore-backups/recovery.jsonlz4','rb') as f:
 
 **Pattern (sharpturn):** This example uses SHA-1 object IDs. Git also supports SHA-256 repositories. A blob can still be readable even when its content does not match a trusted expected object ID.
 
-```python
-import subprocess, shutil
+A loose blob is stored compressed. Its decompressed representation consists of `blob`, a space, the payload length in decimal bytes, a NUL byte, and the payload. The object ID is the hash of that header and payload together, not of the compressed file.
 
-def repair_blob(filepath, target_hash):
-    """Brute-force single-byte corruption in a git blob."""
-    with open(filepath, 'rb') as f:
-        data = bytearray(f.read())
-
-    for pos in range(len(data)):
-        original = data[pos]
-        for val in range(256):
-            if val == original:
-                continue
-            data[pos] = val
-            with open(filepath, 'wb') as f:
-                f.write(data)
-            result = subprocess.run(
-                ['git', 'hash-object', filepath],
-                capture_output=True, text=True
-            )
-            if result.stdout.strip() == target_hash:
-                print(f"Fixed byte {pos}: 0x{original:02x} -> 0x{val:02x}")
-                return True
-            data[pos] = original
-
-    with open(filepath, 'wb') as f:
-        f.write(data)
-    return False
-```
-
-**Workflow:**
-1. `git fsck` to identify corrupted objects and their expected hashes
-2. Locate the corrupt blob files in `.git/objects/`
-3. Decompress with `python3 -c "import zlib; print(zlib.decompress(open('blob','rb').read()))"`
-4. Brute-force each byte position (256 values * file_size attempts)
-5. Verify with `git hash-object` matching the expected hash
+When hashing raw blob content, Git supplies the object header itself. Treating the entire decompressed representation as payload would count the header as data and identify a different object.
 
 **Key insight:** An intact tree entry can supply the expected blob ID. A mismatch alone does not identify a one-byte change, the damaged position, or the original contents.
 

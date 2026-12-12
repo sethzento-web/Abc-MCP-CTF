@@ -331,33 +331,7 @@ print(lsb.reveal('image.png', generators.triangular_numbers()))
 
 In a classic PDF cross-reference table, `n` denotes an in-use entry and `f` a free entry. Generation numbers can change when an object is freed and reused. Object 0 is a special free entry with generation 65535.
 
-```bash
-# Inspect raw xref entries with pdf-parser.py
-python pdf-parser.py --stats suspicious.pdf
-python pdf-parser.py --type /XRef suspicious.pdf
-
-# Or read the raw xref table directly
-python3 -c "
-with open('suspicious.pdf', 'rb') as f:
-    data = f.read().decode('latin-1')
-
-# Find xref section
-xref_idx = data.rfind('xref')
-xref_section = data[xref_idx:xref_idx+2000]
-gen_numbers = []
-for line in xref_section.splitlines():
-    parts = line.split()
-    if len(parts) == 3 and parts[2] in ('n', 'f'):
-        gen = int(parts[1])
-        if gen not in (0, 65535):
-            gen_numbers.append(gen)
-
-# Convert hex values to ASCII
-flag = bytes.fromhex(''.join(f'{g:02x}' for g in gen_numbers)).decode()
-print(flag)
-# Also try reversed: print(flag[::-1])
-"
-```
+In a classic table, the `xref` keyword introduces the table. The separate `startxref` keyword is followed by a byte offset; a text match for `xref` within that keyword is not a table. The generation field in a classic entry is five ASCII decimal digits, not hexadecimal text or an encoded character.
 
 **Key insight:** Nonzero generations can be legitimate. Interpreting selected generation numbers as character codes was specific to this example, not a PDF rule or proof of hidden text.
 
