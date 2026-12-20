@@ -176,3 +176,13 @@
 - Evidence / verification status: verified; executed_payload: the Lua os.execute payload ran curl callbacks to the listener, io.popen returned shell output, and a chosen numeric score appeared in the validated_score JSON response.
 - Generalizable rule and prerequisites: When a save or score import service evaluates official-client validation logic, recover the binary format from the client and test any client-supplied logic field as a code sink; check the Lua globals for os, io, and debug before assuming a sandbox.
 - Confirmed helpful uses:
+
+## ctf-web-2026-12-20-second-order-ssti-through-shared-database-display-name - Second-order SSTI through shared database display name
+- Date: 2026-12-20
+- Challenge type: Internal Flask leaderboard rendering a database display_name through render_template_string
+- Symptom / obstacle: An internal leaderboard API read display_name and score columns from a shared MySQL database that the save service database account could write, and the leaderboard service ran as a different account holding the user flag.
+- What failed and why: Attempts to set display_name through the save service API (player_name in the Lua result and in profile state) left the stored value as Anonymous; the cause was not determined, so the write was performed directly with the save service database grants.
+- What worked: Updating the leaderboard display_name to a Jinja expression and requesting the internal top endpoint rendered it: 7*7 became 49, and a cycler.__init__.__globals__.os.popen payload executed as the leaderboard account and read its 640 root-owned flag file.
+- Evidence / verification status: verified; executed_payload: the top endpoint response line contained the rendered expression output, and the os.popen payload returned the target account flag file content.
+- Generalizable rule and prerequisites: When two services share a database and one renders stored text as a template, treat columns writable by the other service account as second-order SSTI sinks and trigger the rendering endpoint after writing.
+- Confirmed helpful uses:
