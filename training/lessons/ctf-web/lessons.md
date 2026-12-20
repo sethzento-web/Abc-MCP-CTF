@@ -166,3 +166,13 @@
 - Evidence / verification status: verified; observed_output: In a live headless Chromium session, invoking the recovered non-enumerable window function printed the decoded flag after the page's integrity check passed; offline decoding produced the same value, while the click handler emitted only junk strings.
 - Generalizable rule and prerequisites: When a button is a deliberate no-op, inspect the inline script for non-enumerable window functions whose names are built from character codes; recover the name and call it from the console. Decode character-code arrays by applying the XOR masks, remembering that the same mask applied twice cancels, and confirm the candidate with any embedded checksum instead of trusting comments. Prerequisites: inline client-side JavaScript and a console-capable browser.
 - Confirmed helpful uses:
+
+## ctf-web-2026-12-20-client-supplied-lua-save-logic-executed-server-side - Client-supplied Lua save logic executed server-side
+- Date: 2026-12-20
+- Challenge type: Web save-import API that evaluates client-supplied Lua score logic from an upload
+- Symptom / obstacle: The save import endpoint accepted only an undocumented binary FSSV format and rejected raw JSON and plain numeric bodies with malformed or bad-magic errors.
+- What failed and why: Guessing JSON fields and plain score text did not pass the parser; the chunk layout and which chunk carried executable logic were unknown until the downloadable official client was inspected.
+- What worked: The client showed the format: FSSV magic, a u16 version, then [tag:u8][len:u32][payload] chunks, with a trailing tag 5 after which the rest of the file is Lua save logic; the server loads and runs that text with a save table, and the exposed globals included os, io, and debug, so os.execute ran callbacks and a chosen score was returned.
+- Evidence / verification status: verified; executed_payload: the Lua os.execute payload ran curl callbacks to the listener, io.popen returned shell output, and a chosen numeric score appeared in the validated_score JSON response.
+- Generalizable rule and prerequisites: When a save or score import service evaluates official-client validation logic, recover the binary format from the client and test any client-supplied logic field as a code sink; check the Lua globals for os, io, and debug before assuming a sandbox.
+- Confirmed helpful uses:
