@@ -295,6 +295,43 @@ def test_lesson_use_and_rule_are_three_separate_commits(lesson_root):
     assert not module.git(root, "status", "--porcelain=v1")
 
 
+def test_use_adds_missing_helpful_use_field_on_promoted_entry(lesson_root):
+    module, root = lesson_root
+    module.apply_learning(root, "ctf-web", "lesson", lesson_data())
+    module.apply_learning(
+        root, "ctf-web", "lesson",
+        lesson_data(title="Second lesson", general_rule="Second rule"),
+    )
+    path = root / "training/lessons/ctf-web/lessons.md"
+    text = path.read_text()
+    text = text.replace(
+        "- Confirmed helpful uses:\n",
+        "- Promoted to: [example](../ctf-web/SKILL.md)\n",
+        1,
+    )
+    path.write_text(text)
+    module.git(root, "add", "--", "training/lessons/ctf-web/lessons.md")
+    module.git(root, "commit", "-m", "fixture promotion")
+    use = {
+        "id": lesson_id(),
+        "date": "2026-11-21",
+        "task": "synthetic fixture B",
+        "evidence_kind": "observed_output",
+        "evidence": "Protected marker distinguished the successful response",
+    }
+    module.apply_learning(root, "ctf-web", "use", use)
+    after = path.read_text()
+    assert (
+        "- Promoted to: [example](../ctf-web/SKILL.md)\n"
+        "- Confirmed helpful uses:\n"
+    ) in after
+    assert "  - 2026-11-21 | synthetic fixture B | observed_output:" in after
+    assert "\n\n## ctf-web-2026-11-20-second-lesson - Second lesson\n" in after
+    assert after.count("## ctf-web-") == 2
+    assert changed_paths(module, root) == ["training/lessons/ctf-web/lessons.md"]
+    assert not module.git(root, "status", "--porcelain=v1")
+
+
 def test_unverified_lesson_cannot_be_promoted(lesson_root):
     module, root = lesson_root
     module.apply_learning(

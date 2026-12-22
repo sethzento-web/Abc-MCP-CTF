@@ -62,9 +62,10 @@ Otherwise add a dated helpful-use entry to the existing lesson, or write nothing
 `training/lessons/` is the inbox (250 lines per category; 60 lines of Learned
 rules). When a category nears a cap, or a lesson has proven itself in reuse,
 propose a promotion: add the technique as a section of the matching reference
-file, then shorten the lesson to its heading, its evidence line, and a
-`Promoted to:` link so existing rule links keep working. Show the exact diff
-and wait for approval. Never delete reference content to make room.
+file, then shorten the lesson to its heading, its evidence line, its
+`- Confirmed helpful uses:` field (keeping recorded uses), and a `Promoted to:`
+link so existing rule links keep working. Show the exact diff and wait for
+approval. Never delete reference content to make room.
 
 ## Reuse and consolidation
 

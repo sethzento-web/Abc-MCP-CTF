@@ -364,11 +364,21 @@ def apply_learning(root: Path, skill: str, action: str, data: dict) -> str:
                 r"^- Confirmed helpful uses:\n(?:  - .*\n)*", entry, re.M
             )
             if uses is None:
-                raise ValueError(
-                    "helpful-use field missing; request an approved correction"
+                # Shortened promoted entries may omit the field; add it at the
+                # end of the entry so reuse can still be recorded.
+                body = entry.rstrip("\n")
+                separator = "\n" if end < len(lessons) else ""
+                new = (
+                    lessons[:start]
+                    + body
+                    + "\n- Confirmed helpful uses:\n"
+                    + line
+                    + separator
+                    + lessons[end:]
                 )
-            position = start + uses.end()
-            new = lessons[:position] + line + lessons[position:]
+            else:
+                position = start + uses.end()
+                new = lessons[:position] + line + lessons[position:]
             message = f"lesson: {skill} reuse {identifier}"
         else:
             if not re.search(

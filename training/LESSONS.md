@@ -114,6 +114,8 @@ Dates use YYYY-MM-DD and default to today. Evidence kinds are
 Verified lessons and helpful-use records require one of those kinds.
 Put prerequisites and counterexamples in general_rule; label unknown failure
 causes unverified in failed. Use the [entry template](lessons/TEMPLATE.md).
+Shortened promoted entries may omit the `- Confirmed helpful uses:` field; the
+writer adds it at the end of the entry when a `use` record is appended.
 
 ## Commit isolation
 
