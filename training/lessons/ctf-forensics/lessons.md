@@ -16,6 +16,7 @@
 - Evidence / verification status: verified; observed_output: The reconstruction matched the reference PDF byte-for-byte, rendered 484 pages, and the page-two image contained the flag; the capture-order and wrong-piece-length attempts produced corrupt documents.
 - Promoted to: [BitTorrent piece reassembly](../../../ctf-forensics/network.md#bittorrent-peer-wire-piece-reassembly)
 - Confirmed helpful uses:
+  - 2026-12-22 | practice drill: reassemble TCP segments by sequence with gap and overlap checks | observed_output: placed payloads by sequence offset and passed the drill grader; a synthetic gap and conflicting overlap were rejected and an identical retransmission was dropped
 
 ## ctf-forensics-2026-11-25-ole-package-in-docx-exposes-the-payload-via-ole10native - OLE package in DOCX exposes the payload via Ole10Native
 - Evidence / verification status: verified; observed_output: The Ole10Native stream contained a base64 value; base64 decoding followed by ROT13 produced a flag-format string with readable words.
