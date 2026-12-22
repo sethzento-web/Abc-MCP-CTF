@@ -129,6 +129,7 @@
 - Evidence / verification status: verified; observed_output: The recovered 30-character input made the binary print Access Granted; a wrong 30-character input printed Access Denied in the same binary.
 - Generalizable rule and prerequisites: For a checker whose transform is auto-vectorized, recover the per-byte semantics from the scalar tail loop instead of decoding the SIMD block first, confirm the vector body mirrors it including index-parity add or subtract, then invert the stored target bytes per index and replay the result against the binary.
 - Confirmed helpful uses:
+  - 2026-12-22 | practice drill: invert a per-byte affine-rotate-XOR checker | observed_output: the inverted candidate was printed accepted by the unmodified checker; changing the last byte printed rejected, and an exhaustive 0..255 preimage check was unique
 
 ## ctf-reverse-2026-12-04-post-check-certificate-keys-off-expected-buffer - Post-check certificate keys off expected buffer
 - Date: 2026-12-04
