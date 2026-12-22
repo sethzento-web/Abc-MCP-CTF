@@ -19,6 +19,26 @@ from evidence sufficient to identify the requested location or artifact.
 
 Quick reference for OSINT CTF challenges. Each technique has a one-liner here; see supporting files for full details.
 
+## Fast triage (first 60 seconds)
+
+1. Inventory every clue: names, usernames, emails, domains, images,
+   coordinates, timestamps, EXIF.
+2. Metadata first: `exiftool`, GPS, camera/device, reverse image
+   (Lens/Yandex/Baidu), Wayback.
+3. Username enumeration across platforms (WhatsMyName, GitHub API); cross-link
+   profiles.
+4. DNS/WHOIS: `dig TXT/ANY`, crt.sh, Shodan, Wayback; old pages and leaks.
+5. Geolocation: landmarks, Overpass Turbo, Street View, shadows/sun,
+   what3words/MGRS.
+6. Corroborate every claim with a source URL or screenshot path.
+7. Extract the flag from the discovered content.
+
+See [Quick Start Commands](#quick-start-commands) and [When to Pivot](#when-to-pivot).
+
+Stalled after three tests? Run the [Hard challenges](../COMPETITION.md#hard-challenges) protocol and grep this skill's references for the observed symptom before repeating a probe.
+
+After the exercise: run the [Learning loop](../COMPETITION.md#learning-loop) debrief and record the reusable cue.
+
 ## Prerequisites
 
 **Python packages (all platforms):**

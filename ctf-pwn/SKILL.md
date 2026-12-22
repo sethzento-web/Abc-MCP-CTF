@@ -22,6 +22,25 @@ For a lab workflow, ctf-pentest owns enumeration and privilege progression;
 this skill owns native exploitation. Use pwn when the blocker is memory
 corruption or a low-level primitive.
 
+## Fast triage (first 60 seconds)
+
+1. `checksec`, `file`, `readelf -h -l -s`, libc/build ID, `seccomp-tools dump`;
+   record protections, ABI, and seccomp rules.
+2. Run the binary; capture normal I/O, menu layout, and the win path
+   (`strings` / xrefs to flag, win, system).
+3. Classify the bug: cyclic offset (overflow), `%p` index (format string),
+   menu alloc/free (heap), length or sign bugs (truncation).
+4. Establish the smallest primitive: RIP overwrite, arbitrary read/write, leak.
+5. Check leaks before building the chain (PIE/ASLR/canary), then
+   ROP/ret2libc/ret2csu/FSOP/heap.
+6. Match libc, loader, and build ID to the remote before replaying.
+
+See [Quick Start Commands](#quick-start-commands) and [When to Pivot](#when-to-pivot).
+
+Stalled after three tests? Run the [Hard challenges](../COMPETITION.md#hard-challenges) protocol and grep this skill's references for the observed symptom before repeating a probe.
+
+After the exercise: run the [Learning loop](../COMPETITION.md#learning-loop) debrief and record the reusable cue.
+
 ## Prerequisites
 
 **Python packages (all platforms):**

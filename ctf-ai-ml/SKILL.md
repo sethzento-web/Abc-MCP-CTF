@@ -19,6 +19,28 @@ and perturbation constraints after saving and reloading the candidate.
 
 Quick reference for AI/ML CTF challenges. Each technique has a one-liner here; see supporting files for full details.
 
+## Fast triage (first 60 seconds)
+
+1. Identify the surface: chatbot/API, local weights, image classifier,
+   notebook, or training pipeline; record inputs, outputs, and success metric.
+2. Probe the oracle with positive and negative controls; note determinism,
+   rate limits, and preprocessing.
+3. LLM: system-prompt extraction, instruction override, tool abuse, jailbreak,
+   data exfiltration.
+4. Adversarial: FGSM/PGD/C&W within the stated epsilon/norm budget; verify
+   after save and reload.
+5. Extraction/inference: query budgets, logits, membership inference, gradient
+   leakage, poisoning.
+6. Weights: `pickletools`, `safetensors`, torch/ONNX inspection; search
+   tensors and layers for encoded data, backdoors, or flags.
+7. Validate against the real grader and report the success rate.
+
+See [Quick Start Commands](#quick-start-commands) and [When to Pivot](#when-to-pivot).
+
+Stalled after three tests? Run the [Hard challenges](../COMPETITION.md#hard-challenges) protocol and grep this skill's references for the observed symptom before repeating a probe.
+
+After the exercise: run the [Learning loop](../COMPETITION.md#learning-loop) debrief and record the reusable cue.
+
 ## Prerequisites
 
 **Python packages (all platforms):**

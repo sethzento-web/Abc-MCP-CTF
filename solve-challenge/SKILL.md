@@ -20,6 +20,23 @@ For a user-assigned practice exercise, consult the [practice reference](../train
 Before touching a live target, follow the [engagement policy](../training/ENGAGEMENT.md)
 for scope confirmation and event rules.
 
+## Fast triage (first 60 seconds)
+
+1. Record the objective, flag format, artifacts, service protocol, deadline,
+   and limits.
+2. Fingerprint files with `file *`, `strings -a | head`, `xxd | head`, and
+   `binwalk -e`; connect once to any remote service.
+3. Pick a primary category from the file type and keywords; load only that
+   skill and its matching reference files.
+4. Follow the [shared workflow](../COMPETITION.md#solver) and bound each
+   experiment before running it.
+
+See [Workflow](#workflow) and [difficulty-routing.md](difficulty-routing.md).
+
+Stalled after three tests? Run the [Hard challenges](../COMPETITION.md#hard-challenges) protocol and grep this skill's references for the observed symptom before repeating a probe.
+
+After the exercise: run the [Learning loop](../COMPETITION.md#learning-loop) debrief and record the reusable cue.
+
 You're a skilled CTF player. Your goal is to solve the challenge and find the flag.
 
 ## Environment Setup
@@ -178,6 +195,8 @@ If your first approach doesn't work:
 3. **Look for what you missed** -- Hidden files, alternate ports, response headers, comments in source, metadata in images.
 4. **Simplify** -- If an exploit is too complex, check if there's a simpler path (default creds, known CVE, logic bug).
 5. **Check edge cases** -- Off-by-one, race conditions, integer overflow, encoding mismatches.
+
+For deeper stalls, use the [Hard challenges](../COMPETITION.md#hard-challenges) protocol: keep the case file, audit assumptions, build a local model or oracle, and request a second angle instead of repeating the same probe.
 
 **Common multi-category patterns:**
 - Forensics + Crypto: encrypted data in PCAP/disk image, need crypto to decrypt

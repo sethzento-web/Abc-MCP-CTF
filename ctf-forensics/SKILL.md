@@ -19,6 +19,28 @@ recovered objects rather than relying on flag-shaped strings alone.
 
 Quick reference for forensics CTF challenges. Each technique has a one-liner here; see supporting files for full details.
 
+## Fast triage (first 60 seconds)
+
+1. Hash and fingerprint: `file`, `exiftool`, `strings -a`, `binwalk -e`,
+   `xxd | head`; note metadata and timestamps.
+2. Classify the artifact (disk, memory, pcap, image, audio, USB, mobile) and
+   open only the matching section.
+3. Disk: `mmls`, `fls -r`, `icat` / `tsk_recover`; check deleted files, home
+   dirs, browser history, keys.
+4. Memory: Volatility `windows.info`, `pslist`, `cmdline`, `netscan`,
+   `filescan`; dump process memory and grep it.
+5. PCAP: protocol hierarchy → `tshark` fields → export objects; check DNS
+   exfil, TLS keys, USB HID.
+6. Image/audio: `zsteg`, `stegsolve`, `steghide`, bitplanes, spectrogram,
+   DTMF/SSTV; metadata.
+7. Scan carved content and blobs for flag patterns and entropy spikes.
+
+See [Quick Start Commands](#quick-start-commands) and [When to Pivot](#when-to-pivot).
+
+Stalled after three tests? Run the [Hard challenges](../COMPETITION.md#hard-challenges) protocol and grep this skill's references for the observed symptom before repeating a probe.
+
+After the exercise: run the [Learning loop](../COMPETITION.md#learning-loop) debrief and record the reusable cue.
+
 ## Prerequisites
 
 **Python packages (all platforms):**

@@ -22,6 +22,25 @@ Use this skill as a routing and execution guide for web-heavy challenges. Keep t
 For a multi-stage box or infrastructure lab, ctf-pentest owns the workflow;
 this skill owns the web mechanism. Return to ctf-pentest after the web foothold.
 
+## Fast triage (first 60 seconds)
+
+1. Capture a baseline: `curl -i` the root, headers, cookies, `robots.txt`,
+   HTML, and JS source; note routes, params, and auth state.
+2. Fingerprint the stack from headers, error pages, source maps, lockfiles,
+   `/.git/`, and dependency files.
+3. Test access control first: anonymous / user A / user B / admin x endpoint.
+4. Send one control + one probe per injection family (SQLi, SSTI, command
+   injection, XXE, traversal); compare status, length, and timing.
+5. Read client JS for hidden endpoints, JWT claims, DOM sinks, CSP, and
+   prototype-pollution gadgets before fuzzing.
+6. Replay the real sink, origin, and CSP before escalating to any admin bot.
+
+Full command sets: [Quick Start Commands](#quick-start-commands), [High-Value Recon Checks](#high-value-recon-checks).
+
+Stalled after three tests? Run the [Hard challenges](../COMPETITION.md#hard-challenges) protocol and grep this skill's references for the observed symptom before repeating a probe.
+
+After the exercise: run the [Learning loop](../COMPETITION.md#learning-loop) debrief and record the reusable cue.
+
 ## Prerequisites
 
 **Python packages (all platforms):**

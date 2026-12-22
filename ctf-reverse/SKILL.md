@@ -19,6 +19,29 @@ input against the original artifact.
 
 Quick reference for RE challenges. For detailed techniques, see supporting files.
 
+## Fast triage (first 60 seconds)
+
+1. `file`, `strings -a`, entropy, `binwalk`, run it; save full output to files
+   and grep for success/failure strings.
+2. Find the win path: xrefs to `flag`/`correct`/`wrong`, or the first
+   `strace`/`ltrace` calls.
+3. Try cheap dynamic wins: `ltrace`, `strace -f -s 500`, Frida hook on
+   `strcmp`/`memcmp`.
+4. Decompile statically (Ghidra/radare2/objdump); reconstruct `main` and the
+   validation function.
+5. Pin the shape: `transform(input)==constant` vs `input==transform(constant)`;
+   check comparison direction and width.
+6. Solve with the lightest tool that fits: inverse transform → Z3 → angr →
+   Unicorn; patch branches to understand, never to fake a flag.
+7. Validate the recovered input against the real binary.
+
+See [Quick Wins (Try First!)](#quick-wins-try-first) and
+[Problem-Solving Workflow](#problem-solving-workflow).
+
+Stalled after three tests? Run the [Hard challenges](../COMPETITION.md#hard-challenges) protocol and grep this skill's references for the observed symptom before repeating a probe.
+
+After the exercise: run the [Learning loop](../COMPETITION.md#learning-loop) debrief and record the reusable cue.
+
 ## Prerequisites
 
 **Python packages (all platforms):**

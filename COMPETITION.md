@@ -46,6 +46,64 @@ checked. Follow the active harness's tool names, permissions, and model choices.
 - A copied exploit requires matching prerequisites, offsets, versions, and
   success criteria. Verify candidate answers against the original checker.
 
+## Hard challenges
+
+Use this escalation when the fast pass stalls: three tests added no evidence,
+or a plausible exploit failed twice. Keep the case file from
+[solve-challenge/difficulty-routing.md](solve-challenge/difficulty-routing.md)
+and update it after each step.
+
+1. **Name the blocker.** Write the exact missing primitive, fact, or oracle and
+   what success would look like. A vague "it doesn't work" is not a blocker.
+2. **Audit assumptions.** List what you assume about input shape, parser,
+   version, oracle behavior, environment, and success condition. Test the
+   cheapest assumption first; hard challenges usually hinge on one wrong one.
+3. **Deepen the model.** Build a local replica: trace the real data/control
+   flow, reimplement the checker or oracle, emulate the target (qemu, Unicorn,
+   gdb), and differential-test it against the real artifact.
+4. **Enumerate, then rank.** Grep the skill references for the observed
+   symptom, constant, or error; list three or more candidate mechanisms, each
+   with one cheap discriminating test and its expected signal. Run tests in
+   parallel batches, not one after another.
+5. **Build the primitive.** Aim for a reusable oracle, leak, write, model, or
+   solver; script it so it reproduces deterministically. Prefer symbolic,
+   emulated, or exhaustive search over hand-guessing when the state space can
+   be bounded.
+6. **Change the axis.** If the primitive is clear but the chain fails: invert
+   the direction (decrypt/encrypt, read/write, forward/inverse transform),
+   relax one constraint at a time, or reclassify and reload the owning skill.
+7. **Second opinion.** Hand the case file to a fresh specialist or the leader
+   for a different angle; do not repeat the same first-pass ladder.
+8. **References and hints.** Use the [similar-search rules](#similar-search)
+   only at the user's request and within event rules; cite the source and
+   reproduce the primitive. If hints are allowed, ask the one question whose
+   answer unblocks the next test.
+
+Stop conditions: a verified primitive or flag, a bounded computation still
+running, or a written case file that lets someone else continue. Never present
+a rephrased explanation as progress.
+
+## Learning loop
+
+Every exercise ends with the learning protocol
+([training/LESSONS.md](training/LESSONS.md)) through the `ctf-learning` skill.
+A failed or abandoned exercise is evidence too.
+
+- Before: read the category Learned rules and
+  `training/lessons/<category>/lessons.md`; grep for the observed symptom;
+  state which lessons apply (or none), and pass relevant cues in the dispatch
+  packet.
+- During: focus on solving. Note the recognition cue, the wrong assumption, the
+  reusable primitive, and time-costly dead ends for the retro.
+- After: collect the specialist `LESSONS` lines, classify each finding
+  `verified` or `unverified` from observed evidence, apply the new-or-stronger
+  gate, and append only eligible lessons, dated helpful-use entries, or
+  one-line rules with `python3 training/new_lesson.py`. Commit each update
+  separately with its exact path.
+- Corrections, promotion, consolidation, and behavior changes need the user's
+  approval of the exact diff. Redact flags, credentials, and target IPs.
+- Report: `lessons added=N; rules added=N; lessons reused=N; uncertainty=<none or details>`.
+
 ## Crypto
 
 - Classify encoding, hashing, encryption, MAC, and signature operations first.

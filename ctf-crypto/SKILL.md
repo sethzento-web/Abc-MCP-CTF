@@ -19,6 +19,31 @@ against the original equations; small toy tests do not validate a full attack.
 
 Quick reference for crypto CTF challenges. Each technique has a one-liner here; see supporting files for full details with code.
 
+## Fast triage (first 60 seconds)
+
+1. Write down every primitive and parameter: key size, `n,e,c`, mode,
+   IV/nonce, curve, hash, and encoding.
+2. Hunt reuse and degeneracy: repeated nonce/IV/`r`, shared modulus (GCD),
+   tiny or huge `e`, small factors, low-entropy keys, linear relations.
+3. RSA quick pass: small factors, Fermat, Pollard p-1, small-e root, common
+   modulus, broadcast, Coppersmith; verify `p*q==n` and `pow(m,e,n)==c`.
+4. Block ciphers: mode (ECB block equality), padding oracle, bit flip,
+   CTR/GCM nonce reuse, key derivation.
+5. ECC/DH: invalid points, small subgroups/torsion, ECDSA nonce reuse,
+   shared prime, smooth order.
+6. PRNG: identify the algorithm and outputs consumed (MT19937 state recovery,
+   LCG, xorshift, time seeds).
+7. Lattice: derive equations and bounds first; verify candidates in every
+   original equation.
+8. Classical/encoding: quick frequency/XOR/known-plaintext pass; check layered
+   encodings.
+
+See [Quick Start Commands](#quick-start-commands) and [When to Pivot](#when-to-pivot).
+
+Stalled after three tests? Run the [Hard challenges](../COMPETITION.md#hard-challenges) protocol and grep this skill's references for the observed symptom before repeating a probe.
+
+After the exercise: run the [Learning loop](../COMPETITION.md#learning-loop) debrief and record the reusable cue.
+
 ## Prerequisites
 
 **Python packages (all platforms):**

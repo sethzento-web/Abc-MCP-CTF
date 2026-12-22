@@ -23,6 +23,28 @@ For ordinary box enumeration, configuration-based escalation, Active Directory,
 or network and cloud labs, use ctf-pentest. Keep jails, encodings, and logic
 puzzles here.
 
+## Fast triage (first 60 seconds)
+
+1. `file`, `strings -a`, `binwalk -e`, `xxd`; detect the encoding chain
+   (base64 → hex → custom alphabet).
+2. Classify early: jail, encoding, RF/SDR, esolang, game theory, custom VM,
+   or privesc.
+3. Jails: enumerate allowed globals/builtins; try `__import__`, `os`,
+   `subprocess`, `__builtins__`, f-strings, class hierarchy, `help()` /
+   `breakpoint()`.
+4. Esolang/encoding: identify language or alphabet, decode layer by layer,
+   check zero-width and Unicode tricks.
+5. RF/audio: spectrogram/FFT, symbol timing, DTMF/SSTV/Morse.
+6. Constraints/games: model in Z3 or minimax; verify the winning strategy.
+7. Custom VM: dump bytecode, map opcodes, emulate; hand off to `ctf-reverse`
+   when it is a native binary VM.
+
+See [Quick Start Commands](#quick-start-commands) and [When to Pivot](#when-to-pivot).
+
+Stalled after three tests? Run the [Hard challenges](../COMPETITION.md#hard-challenges) protocol and grep this skill's references for the observed symptom before repeating a probe.
+
+After the exercise: run the [Learning loop](../COMPETITION.md#learning-loop) debrief and record the reusable cue.
+
 ## Prerequisites
 
 **Python packages (all platforms):**
