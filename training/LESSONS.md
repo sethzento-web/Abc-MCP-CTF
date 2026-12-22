@@ -88,9 +88,12 @@ Blanket numeric-body rejection would also reject valid regex syntax such as
 actual flag format and redact every recovered flag manually before calling the
 writer.
 
-Stop before exceeding 250 physical lines in a category lessons.md or 60 lines
-in a Learned rules section, including its heading and guidance. Propose
-consolidation rather than creating another store or increasing limits.
+Stop before exceeding 250 active lines in a category lessons.md or 60 lines
+in a Learned rules section, including its heading and guidance. Promoted
+entries shortened to an anchor stub (heading, evidence line, helpful-use
+field, and `Promoted to:` link) do not count toward the 250-line limit, so
+long-term detail lives in reference files without consuming the inbox budget.
+Propose consolidation rather than creating another store or increasing limits.
 
 ## Writer interface
 

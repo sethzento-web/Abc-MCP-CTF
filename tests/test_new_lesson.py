@@ -400,6 +400,35 @@ def test_limits_stop_before_writing(lesson_root, target):
     assert module.git(root, "rev-parse", "HEAD") == head
 
 
+def test_promoted_anchor_stubs_do_not_count_toward_lesson_limit(lesson_root):
+    module, root = lesson_root
+    module.apply_learning(root, "ctf-web", "lesson", lesson_data())
+    path = root / "training/lessons/ctf-web/lessons.md"
+    text = path.read_text()
+    text = text.replace(
+        "- Confirmed helpful uses:\n",
+        "- Promoted to: [example](../ctf-web/SKILL.md)\n",
+        1,
+    )
+    stub = (
+        "## ctf-web-2026-11-20-stub-{n} - Stub {n}\n"
+        "- Evidence / verification status: verified; observed_output: fixture\n"
+        "- Promoted to: [stub](../ctf-web/SKILL.md)\n"
+        "\n"
+    )
+    text += "".join(stub.format(n=n) for n in range(80))
+    path.write_text(text)
+    module.git(root, "add", "--", "training/lessons/ctf-web/lessons.md")
+    module.git(root, "commit", "-m", "fixture promoted stubs")
+    assert len(path.read_text().splitlines()) > module.LESSON_LINE_LIMIT
+    module.apply_learning(
+        root, "ctf-web", "lesson", lesson_data(title="Another observation")
+    )
+    assert "Another observation" in path.read_text()
+    assert changed_paths(module, root) == ["training/lessons/ctf-web/lessons.md"]
+    assert not module.git(root, "status", "--porcelain=v1")
+
+
 def test_unknown_category_is_rejected(lesson_root):
     module, root = lesson_root
     with pytest.raises(ValueError, match="unknown category"):

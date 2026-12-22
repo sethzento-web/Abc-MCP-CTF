@@ -39,7 +39,7 @@ INPUT_FIELDS = {
 }
 
 
-LESSON_LINE_LIMIT = 250  # max lines per category lessons.md (the inbox); promote to reference files when near it
+LESSON_LINE_LIMIT = 250  # max active lines per category lessons.md (promoted anchor stubs excluded)
 RULE_LINE_LIMIT = 60  # max lines in a SKILL.md Learned rules section
 
 
@@ -257,6 +257,27 @@ def rules_section(text: str) -> str:
     return section
 
 
+def active_lesson_lines(text: str) -> int:
+    """Count lesson lines outside promoted anchor stubs.
+
+    A promoted entry keeps its heading, evidence line, helpful-use field, and
+    `- Promoted to:` link; its detail lives in a reference file, so the stub
+    does not consume the inbox line budget.
+    """
+    total = 0
+    block: list[str] = []
+    for line in text.splitlines():
+        if line.startswith("## ") and block:
+            if not any(x.startswith("- Promoted to:") for x in block):
+                total += len(block)
+            block = [line]
+        else:
+            block.append(line)
+    if block and not any(x.startswith("- Promoted to:") for x in block):
+        total += len(block)
+    return total
+
+
 def entry_bounds(text: str, identifier: str) -> tuple[int, int, str]:
     entries = list(re.finditer(r"^## ([a-z0-9-]+) - (.+)$", text, re.M))
     for index, match in enumerate(entries):
@@ -302,7 +323,7 @@ def apply_learning(root: Path, skill: str, action: str, data: dict) -> str:
     if not lessons.endswith("\n") or not skill_text.endswith("\n"):
         raise ValueError("missing final newline; request an approved correction")
     section = rules_section(skill_text)
-    if len(lessons.splitlines()) > LESSON_LINE_LIMIT or len(section.splitlines()) > RULE_LINE_LIMIT:
+    if active_lesson_lines(lessons) > LESSON_LINE_LIMIT or len(section.splitlines()) > RULE_LINE_LIMIT:
         raise ValueError("learning limit exceeded; propose consolidation")
     if action == "lesson":
         title = value(data, "title", single=True)
@@ -419,7 +440,7 @@ def apply_learning(root: Path, skill: str, action: str, data: dict) -> str:
             relative, old = f"{skill}/SKILL.md", skill_text
             message = f"rule: {skill} {title}"
         reject_sensitive(line)
-    if action != "rule" and len(new.splitlines()) > LESSON_LINE_LIMIT:
+    if action != "rule" and active_lesson_lines(new) > LESSON_LINE_LIMIT:
         raise ValueError("lesson limit would be exceeded; propose consolidation")
     return commit_update(root, relative, old, new, message)
 
