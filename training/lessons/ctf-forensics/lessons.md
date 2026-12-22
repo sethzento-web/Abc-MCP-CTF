@@ -15,6 +15,7 @@
 ## ctf-forensics-2026-11-25-reassemble-bittorrent-piece-messages-by-index-and-begin - Reassemble BitTorrent piece messages by index and begin
 - Evidence / verification status: verified; observed_output: The reconstruction matched the reference PDF byte-for-byte, rendered 484 pages, and the page-two image contained the flag; the capture-order and wrong-piece-length attempts produced corrupt documents.
 - Promoted to: [BitTorrent piece reassembly](../../../ctf-forensics/network.md#bittorrent-peer-wire-piece-reassembly)
+- Confirmed helpful uses:
 
 ## ctf-forensics-2026-11-25-ole-package-in-docx-exposes-the-payload-via-ole10native - OLE package in DOCX exposes the payload via Ole10Native
 - Evidence / verification status: verified; observed_output: The Ole10Native stream contained a base64 value; base64 decoding followed by ROT13 produced a flag-format string with readable words.
@@ -35,6 +36,7 @@
 ## ctf-forensics-2026-12-03-smb2-upload-carve-and-net-aes-container - SMB2 upload carve and .NET AES container
 - Evidence / verification status: verified; observed_output: 1,150 Write records reconstructed a 75,361,952-byte file with zero gaps and overlaps; AES-CBC decryption produced a PK ZIP header and unzip listed the profile; both Chrome Login Data v10 blobs decrypted after the DPAPI masterkey was cracked.
 - Promoted to: [SMB2 upload carve](../../../ctf-forensics/network.md#smb2-upload-write-reassembly-and-net-aes)
+- Confirmed helpful uses:
 
 ## ctf-forensics-2026-12-03-win7-memory-triage-with-volatility-3-and-shellbags - Win7 memory triage with Volatility 3 and shellbags
 - Evidence / verification status: verified; observed_output: Observed: the hash matched; windows.info showed build 7601 x64 and the SOFTWARE hive showed ProductName Windows 7 Ultimate; the shellbag MRU key and unique env-var diff produced single results; netscan and malfind identified the listener and three VadS/RWX PIDs; per-PID memmap strings contained the masked IOC fragments. Platform answer acceptance was not available.
