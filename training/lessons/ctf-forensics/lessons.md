@@ -38,6 +38,7 @@
 - Evidence / verification status: verified; observed_output: 1,150 Write records reconstructed a 75,361,952-byte file with zero gaps and overlaps; AES-CBC decryption produced a PK ZIP header and unzip listed the profile; both Chrome Login Data v10 blobs decrypted after the DPAPI masterkey was cracked.
 - Promoted to: [SMB2 upload carve](../../../ctf-forensics/network.md#smb2-upload-write-reassembly-and-net-aes)
 - Confirmed helpful uses:
+  - 2026-12-22 | practice drill: reassemble TCP segments by sequence with gap and overlap checks | observed_output: enforced zero-gap and zero-overlap coverage and passed the drill grader; a synthetic gap and conflicting overlap were rejected
 
 ## ctf-forensics-2026-12-03-win7-memory-triage-with-volatility-3-and-shellbags - Win7 memory triage with Volatility 3 and shellbags
 - Evidence / verification status: verified; observed_output: Observed: the hash matched; windows.info showed build 7601 x64 and the SOFTWARE hive showed ProductName Windows 7 Ultimate; the shellbag MRU key and unique env-var diff produced single results; netscan and malfind identified the listener and three VadS/RWX PIDs; per-PID memmap strings contained the masked IOC fragments. Platform answer acceptance was not available.
