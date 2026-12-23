@@ -22,6 +22,7 @@
 - [Glulx Interactive Fiction Bytecode Matrix Validation (PlaidCTF 2018)](#glulx-interactive-fiction-bytecode-matrix-validation-plaidctf-2018)
 - [Android Smali Injection to Defeat LocalBroadcastManager (TAMUctf 2019)](#android-smali-injection-to-defeat-localbroadcastmanager-tamuctf-2019)
 - [Obfuscated Node.js DCT-Coefficient Exfiltration and Permutation Replay (L3akCTF 2025 Quantam Exfil)](#obfuscated-nodejs-dct-coefficient-exfiltration-and-permutation-replay-l3akctf-2025-quantam-exfil)
+- [VM-Obfuscated JavaScript with Source-Hash Anti-Tamper (L3akCTF 2025 I Did a Thing)](#vm-obfuscated-javascript-with-source-hash-anti-tamper-l3akctf-2025-i-did-a-thing)
 
 For core language reversing (Python, BF/esolangs, DOS, Unity, OPAL), see [languages.md](languages.md).
 For Go and Rust binary reversing, see [languages-compiled.md](languages-compiled.md).
@@ -609,3 +610,18 @@ adb logcat | grep -i flag
 **Key insight:** when a JS PRNG keeps full 128-bit state and masks only the returned output, the internal unmasked values the shuffle uses are the state; never treat a masked output as the whole state. Byte-identical re-encoding is the strongest proof that the inverse is correct.
 
 **References:** L3akCTF 2025 - Quantam Exfil (hard).
+
+---
+
+## VM-Obfuscated JavaScript with Source-Hash Anti-Tamper (L3akCTF 2025 I Did a Thing)
+
+**Pattern (I Did a Thing):** 2207 XOR/LCG-encoded bytecode records form a custom VM whose handler names are shuffled; the loader hashes its own source and feeds that hash into key derivation, and a `Date.now`-derived value feeds the cipher.
+
+**Steps:**
+1. **Never edit the source.** Load the unmodified script with `node --require hook.js` preload hooks (override `Buffer.from`) to capture the original source hash and the `crypto.randomBytes` IV.
+2. **Instrument the VM:** patch the expected-hash record to match the instrumented source, log VM dispatch and nested closures, and recover the handler table despite the name shuffle (bootstrap handlers decode push/install records and the custom RC4 does not reset `j` between KSA and PRGA).
+3. **Recover the cipher:** HMAC-SHA256-derived S-box, 4x4 GF(2^8) matrix (poly 0x1b), 10 round keys, 4-byte-block CBC with random 4-byte IV, PKCS#7-like padding to 4 bytes, and an HMAC output mask at an offset derived from `sum(matrix) + sum(roundkeys)`.
+4. **Brute the timestamp:** `Math.floor(Date.now()/1000)` seed around the handout ZIP mtime; the hit can sit seconds away (here 3 s before the mtime).
+5. **Validate:** with `Date.now` and `crypto.randomBytes` fixed, the unmodified script must re-encrypt the recovered plaintext to exactly the given ciphertext; also match a simulation against the original script on a control input.
+
+**Key insight:** a self-hashing loader makes in-place edits silently break key derivation; a `--require` preload hook reads the original hash without touching the file. Timestamp-derived keys are brute-forceable in a narrow window around artifact mtimes, and byte-identical re-encryption with the unmodified script is the proof.
