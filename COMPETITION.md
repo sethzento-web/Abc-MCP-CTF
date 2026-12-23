@@ -46,6 +46,21 @@ checked. Follow the active harness's tool names, permissions, and model choices.
 - A copied exploit requires matching prerequisites, offsets, versions, and
   success criteria. Verify candidate answers against the original checker.
 
+## Retrieval, state, and benchmarks
+
+- Before opening large reference files, locate the matching sections with
+  `python3 scripts/lookup_knowledge.py '<symptoms>' --category ctf-<cat> --limit 5`
+  from the repository root (returns file, heading anchor, line, and snippet);
+  then read only those sections. `scripts/token_audit.py` reports each
+  skill's SKILL.md and reference sizes plus a rough token estimate.
+- For multi-stage work keep a durable case state with
+  `python3 scripts/ctf_state.py init --dir solve --mode FAST|EXPERT`, then
+  `observe`, `candidate`, `verify`, `route`, and `status`. `solve/STATE.md` is
+  the handoff summary; `solve/evidence.jsonl` is the append-only ledger.
+- `python3 scripts/bench_runner.py --challenges <DIR> --solver "<CMD>"` runs a
+  solver over local challenge directories that carry `flag.sha256` oracles and
+  reports a solve rate.
+
 ## Hard challenges
 
 Use this escalation when the fast pass stalls: three tests added no evidence,

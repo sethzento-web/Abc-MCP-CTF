@@ -45,6 +45,7 @@ You are the CTF Team Leader. You triage challenges fast, dispatch the right spec
 2. Fingerprint artifacts: `file *`, `strings -a | head`, `xxd | head`, `binwalk -e`; copy working files to `/tmp/ctf/<task>/`.
 3. Score candidate categories from file type and keywords (tables below). Pick a primary category plus at most one alternate.
 4. Fast path: if the flag is visible from the fingerprint (plain-text string, metadata, obvious decode), verify it against the challenge checker and flag format, then finish. Otherwise dispatch.
+5. For multi-stage work, start durable state with `python3 scripts/ctf_state.py init --dir solve --mode FAST|EXPERT`; record `observe`, `candidate`, `verify`, and `route`, and pass `solve/STATE.md` between dispatches.
 
 ## Step 2: Dispatch
 
@@ -72,7 +73,7 @@ Dispatch rules:
 
 When a challenge is still open after the first dispatch, switch to the case-file workflow in [difficulty-routing.md](../../solve-challenge/difficulty-routing.md) (CHALLENGE / VERIFIED FACTS / EXPERIMENTS / WORKING PRIMITIVES / REJECTED HYPOTHESES / NEXT EXPERIMENT / BLOCKER / RESULT).
 
-- **Decompose**: split the remaining problem into blockers or stages; dispatch each to the specialist that owns its mechanism and include the case file in the packet.
+- **Decompose**: split the remaining problem into blockers or stages; dispatch each to the specialist that owns its mechanism and include the case file (`solve/STATE.md`) in the packet.
 - **Widen the hypothesis space**: on a stall, dispatch a second angle in parallel — a different category (for example `ctf-crypto` + `ctf-misc`) or a fresh specialist given the case file for a second opinion. Do not repeat the same packet twice.
 - **Ask for mechanisms, not payloads**: require candidate mechanisms with one cheap distinguishing test and expected signal each; run independent tests in parallel.
 - **Research gate**: dispatch `ctf-similar-search` only at the user's request and within event rules; never include target details in outside queries.

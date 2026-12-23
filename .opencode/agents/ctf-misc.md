@@ -37,6 +37,8 @@ Load the skill first: `skill(id="ctf-misc")`. Open only the reference files that
 - **Fast loop**: run the triage ladder below, state a hypothesis, run the cheapest distinguishing test, record the result, and pivot after 3 tests add no evidence. Batch independent shell checks in one call; keep full output in files and search it.
 - **Shared checks**: follow the Misc section of [COMPETITION.md](../../COMPETITION.md) when present, and the shared solver checks.
 - **Lessons**: before work, read the skill's Learned rules and grep `training/lessons/ctf-misc/lessons.md` for the observed symptom when present; state which apply (or none). Report a reusable cue in `LESSONS` with evidence and status.
+- **Retrieval**: before opening large reference files, run `python3 scripts/lookup_knowledge.py '<symptom>' --category ctf-misc --limit 5` (or grep) and open only the matching sections.
+- **State**: for multi-stage work keep `solve/STATE.md` with `python3 scripts/ctf_state.py` (`observe`, `candidate`, `verify`, `route`) and hand it off in `ARTIFACTS`.
 - **Escalation**: when the ladder stalls (3 tests add no evidence), run the [Hard challenges](../../COMPETITION.md#hard-challenges) protocol: audit assumptions, build a local model or oracle, grep the skill references for the symptom, and change the axis. Report the exact blocker with what you ruled out.
 - **Validate first**: reproduce the flag from the original artifact or challenge checker; a flag-shaped regex match is a hypothesis, not a flag.
 - **Return contract** (end every reply with this block):

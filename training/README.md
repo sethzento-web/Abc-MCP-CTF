@@ -78,6 +78,22 @@ Reference-solver results are **software correctness checks**, not blind agent
 benchmark results. The drills are small mechanics exercises, not evidence of
 full-scale pwn, live-web, lattice, malware, or geolocation competence.
 
+## Local benchmark runner
+
+`scripts/bench_runner.py` runs any solver command over challenge directories
+that carry a `flag.sha256` oracle (the hex SHA-256 of the exact expected flag)
+and reports a solve rate:
+
+```bash
+python3 scripts/bench_runner.py --challenges <DIR> --solver "<CMD>" \
+  --timeout 300 --json --out report.json
+```
+
+The solver runs with the challenge directory as its working directory and
+`CTF_CHALLENGE_DIR` in the environment; every flag-shaped match in its output
+is hashed and compared with the oracle. `--fail-under <fraction>` exits non-zero
+when the solve rate is too low for a regression gate.
+
 ## Skill reasoning rubric
 
 Use these contrasting cases when reviewing a solve or practicing with an agent.

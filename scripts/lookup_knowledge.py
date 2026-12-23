@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""Symptom-based lookup over the CTF skill reference files.
+
+Usage (from the repository root):
+    python3 scripts/lookup_knowledge.py "coppersmith unknown divisor" --category ctf-crypto
+    python3 scripts/lookup_knowledge.py "jwt none algorithm" --limit 5 --json
+
+Prints the best matching sections with file paths and heading anchors so only
+those sections need to be opened, instead of loading a whole skill reference.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
+WORD = re.compile(r"[a-z0-9_]+")
+STOPWORDS = {
+    "a", "an", "and", "are", "as", "at", "be", "by", "can", "do", "for",
+    "from", "how", "in", "is", "it", "of", "on", "or", "that", "the", "this",
+    "to", "use", "using", "what", "when", "where", "which", "with",
+}
+
+
+def slug(text: str) -> str:
+    value = text.lower().strip()
+    value = re.sub(r"[*`~]", "", value)
+    value = re.sub(r"<[^>]+>", "", value)
+    value = re.sub(r"[^\w\s-]", "", value)
+    return value.replace(" ", "-")
+
+
+def query_terms(query: str) -> list[str]:
+    return [t for t in WORD.findall(query.lower()) if len(t) >= 2 and t not in STOPWORDS]
+
+
+def iter_sections(path: Path):
+    """Yield (heading, line_number, body) chunks split at markdown headings."""
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    title = path.stem
+    line_no = 1
+    body: list[str] = []
+    in_fence = False
+    for number, line in enumerate(lines, 1):
+        if line.lstrip().startswith("```"):
+            in_fence = not in_fence
+            body.append(line)
+            continue
+        match = None if in_fence else HEADING.match(line)
+        if match:
+            if body or title != path.stem:
+                yield title, line_no, "\n".join(body)
+            title = match.group(2).strip()
+            line_no = number
+            body = []
+        else:
+            body.append(line)
+    if body or title != path.stem:
+        yield title, line_no, "\n".join(body)
+
+
+def score_section(heading: str, body: str, terms: list[str], query: str,
+                  weights: dict[str, float]):
+    head = heading.lower()
+    text = body.lower()
+    score = 0.0
+    snippet = ""
+    for term in terms:
+        weight = weights[term]
+        if term in head:
+            score += 12.0 * weight
+        count = text.count(term)
+        if count:
+            score += min(count, 10) * weight
+    phrase = query.strip().lower()
+    if phrase and phrase in (head + "\n" + text):
+        score += 5.0
+    if score == 0:
+        return 0.0, ""
+    for line in body.splitlines():
+        low = line.lower()
+        if any(term in low for term in terms):
+            snippet = line.strip()
+            break
+    if not snippet:
+        snippet = heading
+    if len(snippet) > 160:
+        snippet = snippet[:157].rstrip() + "..."
+    return score, snippet
+
+
+def search(root: Path, query: str, category: str = "all", limit: int = 5) -> list[dict]:
+    terms = query_terms(query)
+    if not terms:
+        return []
+    directories = sorted(
+        p for p in root.glob("ctf-*") if (p / "SKILL.md").is_file()
+    )
+    if category and category != "all":
+        directories = [p for p in directories if p.name == category]
+    corpus = []
+    for directory in directories:
+        for path in sorted(directory.rglob("*.md")):
+            if not path.is_file():
+                continue
+            for heading, line_no, body in iter_sections(path):
+                corpus.append((directory, path, heading, line_no, body))
+    weights = {}
+    for term in terms:
+        df = sum(
+            1 for _, _, heading, _, body in corpus
+            if term in heading.lower() or term in body.lower()
+        )
+        weights[term] = 1.0 + math.log((1 + len(corpus)) / (1 + df))
+    hits: list[dict] = []
+    for directory, path, heading, line_no, body in corpus:
+        score, snippet = score_section(heading, body, terms, query, weights)
+        if score <= 0:
+            continue
+        hits.append({
+            "score": round(score, 1),
+            "category": directory.name,
+            "file": path.relative_to(root).as_posix(),
+            "line": line_no,
+            "heading": heading,
+            "anchor": slug(heading),
+            "snippet": snippet,
+        })
+    hits.sort(key=lambda h: (-h["score"], h["file"], h["line"]))
+    return hits[:limit]
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("query")
+    parser.add_argument("--category", default="all",
+                        help="ctf-* skill name, or 'all' (default)")
+    parser.add_argument("--limit", type=int, default=5)
+    parser.add_argument("--json", action="store_true")
+    parser.add_argument("--root", type=Path, default=ROOT, help=argparse.SUPPRESS)
+    args = parser.parse_args(argv)
+    if args.category != "all" and not (args.root / args.category / "SKILL.md").is_file():
+        print(f"lookup_knowledge: unknown category {args.category!r}", file=sys.stderr)
+        return 2
+    hits = search(args.root, args.query, args.category, max(1, args.limit))
+    if args.json:
+        print(json.dumps(hits, indent=2))
+        return 0
+    if not hits:
+        print("no matches")
+        return 0
+    for index, hit in enumerate(hits, 1):
+        print(
+            f"{index}. score={hit['score']} "
+            f"{hit['file']}#{hit['anchor']} line={hit['line']}"
+        )
+        print(f"   {hit['heading']}")
+        print(f"   {hit['snippet']}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

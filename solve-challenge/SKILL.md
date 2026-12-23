@@ -20,6 +20,12 @@ For a user-assigned practice exercise, consult the [practice reference](../train
 Before touching a live target, follow the [engagement policy](../training/ENGAGEMENT.md)
 for scope confirmation and event rules.
 
+Use `python3 scripts/lookup_knowledge.py '<symptom>' --category <skill> --limit 5`
+to load only matching reference sections, and `python3 scripts/ctf_state.py`
+(`init`, `observe`, `candidate`, `verify`, `route`, `status`) to keep
+`solve/STATE.md` for multi-stage work
+([retrieval, state, and benchmarks](../COMPETITION.md#retrieval-state-and-benchmarks)).
+
 ## Fast triage (first 60 seconds)
 
 1. Record the objective, flag format, artifacts, service protocol, deadline,
