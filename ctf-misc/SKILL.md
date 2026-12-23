@@ -59,6 +59,7 @@ One-shot decode helper: `python3 scripts/ctf_quick.py auto-decode '<blob>'` (lay
 | Puzzle with constraints | Z3/SAT; model the exact constraints | [games-and-vms.md](games-and-vms.md) |
 | Game / strategy / minimax | Sprague-Grundy, minimax, cycle-following | [games-and-vms.md](games-and-vms.md), [games-and-vms-3.md](games-and-vms-3.md) |
 | Audio / QR / radio | spectrogram, QR decode, SDR | [audio.md](audio.md), [rf-sdr.md](rf-sdr.md) |
+| Archive upload re-archived by zip/7z; symlink, split-volume, traversal quirks | `unzip -:` traversal, `zip -y`, 7z multivolume `.z01/.z02` | [archives.md](archives.md) |
 | DNS oddities / exfil | TXT, zone transfer, ECS, rebinding | [dns.md](dns.md) |
 | Local Linux privesc | sudo wildcards, SUID, cron, NFS | [linux-privesc.md](linux-privesc.md) |
 | Custom VM / game server | state transfer, sandbox escape | [games-and-vms.md](games-and-vms.md), [games-and-vms-2.md](games-and-vms-2.md) |
@@ -112,6 +113,7 @@ brew install ffmpeg qrencode
 - [games-and-vms-4.md](games-and-vms-4.md) - Part 4 (2018-era): XSLT as Turing-complete VM, JavaScript MAX_SAFE_INTEGER successor equality, binary search oracle in comparison-only DSL, blind SQLi via script-engine timeout error, OEIS sequence lookup automation, QR code reassembly from format-string constraints, matrix exponentiation for Fibonacci recurrence, Tribonacci for frog-jump counting, Selenium + Tesseract dynamic CAPTCHA, Brainfuck→Piet multi-layer polyglot, bytebeat synth code recognition
 - [linux-privesc.md](linux-privesc.md) - Sudo wildcard parameter injection (fnmatch), crafted pcap for sudoers.d, monit confcheck process injection, Apache -d override, backup cronjob SUID, PostgreSQL COPY TO PROGRAM RCE, PostgreSQL backup credential extraction, NFS share exploitation, SSH Unix socket tunneling, PaperCut Print Deploy privesc, Squid proxy pivoting, Zabbix admin password reset via MySQL, WinSSHTerm credential decryption
 - [ctfd-navigation.md](ctfd-navigation.md) - CTFd platform API navigation without browser: detection, token auth, challenge listing, file download, flag submission, scoreboard, hints, notifications, Python client class
+- [archives.md](archives.md) - Archive tool quirks: split-ZIP volume symlink read through a 7-Zip extractor, `unzip -:` traversal planting, `zip -y` symlink behavior
 
 ---
 
