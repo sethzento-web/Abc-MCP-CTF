@@ -14,6 +14,7 @@ Continuation of [heap-techniques.md](heap-techniques.md). Part 2 collects CTF-sp
 - [IS_MMAPED Bit-Flip for Unsorted Bin Leak on Calloc'd Chunk (0CTF 2017)](#is_mmaped-bit-flip-for-unsorted-bin-leak-on-callocd-chunk-0ctf-2017)
 - [Filename-Regex-Constrained Fastbin via LSB-Only Heap Pointer Overwrite (BSidesSF 2019)](#filename-regex-constrained-fastbin-via-lsb-only-heap-pointer-overwrite-bsidessf-2019)
 - [Custom Allocator Unsafe Unlink to GOT (DEF CON Qualifier 2014)](#custom-allocator-unsafe-unlink-to-got-def-con-qualifier-2014)
+- [Negative Vector Index to Fake Cpp Object Read and Write (L3akCTF 2025 Notes++)](#negative-vector-index-to-fake-cpp-object-read-and-write-l3akctf-2025-notes)
 
 For FILE-structure (_IO_FILE) exploitation see [heap-fsop.md](heap-fsop.md). For the foundational houses (Apple 2, Einherjar, Orange, Spirit, Lore, Force), unsafe unlink, tcache stashing, and musl, see [heap-techniques.md](heap-techniques.md).
 - [Revived Freed Buffer Aliased by a Same-Size Struct](#revived-freed-buffer-aliased-by-a-same-size-struct)
@@ -350,3 +351,18 @@ Delta over the UAF variants above: when a revive command reactivates a freed obj
 [Verified evidence](../training/lessons/ctf-pwn/lessons.md#ctf-pwn-2026-12-04-revived-freed-buffer-aliased-by-same-size-struct-yields-arbi---revived-freed-buffer-aliased-by-same-size-struct-yields-arbitrary-read-and-write).
 
 ---
+
+## Negative Vector Index to Fake Cpp Object Read and Write (L3akCTF 2025 Notes++)
+
+**Pattern (Notes++):** A C++ note manager keeps a `std::vector<Note*>` with three classes (RandomNote, FixedNote, DynamicNote). The Set/Display/Delete handlers compare the user index to `std::ssize(vector)` with a signed `jge` and never check a lower bound, so a negative index reads a pointer before the vector buffer. Clang's vtable range check accepts only the four real class vtables, but a fake object that reuses a genuine vtable passes.
+
+**Exploit chain (glibc 2.43: tcache count 16, no legacy fastbins):**
+
+1. **PIE leak:** a `RandomNote` sits in a 0x20 chunk and its `string_view` is `{len at +8, data ptr at +16}`. Put a `DynamicNote` in a 0x30 chunk, fill tcache 0x30, free it, and reuse it unsplit for a `RandomNote` so its phrase pointer does not overlap `next->prev_size`. Free that plus the adjacent 0x20 `RandomNote` after filling tcache 0x20 to coalesce into a 0x50 unsorted chunk; a `FixedNote` takes the whole chunk, overwrites 8 array bytes of the header, and leaks the untouched phrase pointer -> PIE base.
+2. **libc + heap leak:** a long `DynamicNote` buffer followed by a guard `FixedNote` is freed to unsorted; a `FixedNote` split from it exposes the largebin `bk` pointer (libc), and after overwriting 8 array bytes exposes a heap `fd_nextsize` self-pointer.
+3. **Arbitrary read/write:** store a fake `DynamicNote` (DynamicNote vtable + crafted `std::string`) in a `FixedNote` 40-byte array, and aim a vector slot at it with index `-99` from a `DynamicNote` SSO buffer placed before the vector. Display = arbitrary read, Set Content (`getline`) = arbitrary write.
+4. **Code execution:** read `libc environ`, scan the stack for the vector triple `(begin, end, cap)` to locate main's frame, write `cmd = "cat flag.txt"` into writable PIE padding, and overwrite main's saved RIP with `ret; pop rdi; ret; cmd; system`; exit triggers the chain.
+
+**Key insight:** a signed compare against `vector::size` with no lower-bound check is a pointer-select primitive (`notes[-k]` reads any qword before the buffer); the vtable check only restricts the fake object to reusing a real class vtable. On modern glibc, plan chunk sizes around the 16-entry tcache and absent fastbins, and use `environ` plus the vector triple to find the saved return address without a stack leak.
+
+**References:** L3akCTF 2025 - Notes++ (medium/hard).

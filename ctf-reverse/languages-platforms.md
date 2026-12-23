@@ -21,6 +21,7 @@
 - [Intel SGX Enclave Reverse Engineering (Pwn2Win 2017)](#intel-sgx-enclave-reverse-engineering-pwn2win-2017)
 - [Glulx Interactive Fiction Bytecode Matrix Validation (PlaidCTF 2018)](#glulx-interactive-fiction-bytecode-matrix-validation-plaidctf-2018)
 - [Android Smali Injection to Defeat LocalBroadcastManager (TAMUctf 2019)](#android-smali-injection-to-defeat-localbroadcastmanager-tamuctf-2019)
+- [Obfuscated Node.js DCT-Coefficient Exfiltration and Permutation Replay (L3akCTF 2025 Quantam Exfil)](#obfuscated-nodejs-dct-coefficient-exfiltration-and-permutation-replay-l3akctf-2025-quantam-exfil)
 
 For core language reversing (Python, BF/esolangs, DOS, Unity, OPAL), see [languages.md](languages.md).
 For Go and Rust binary reversing, see [languages-compiled.md](languages-compiled.md).
@@ -590,3 +591,21 @@ adb logcat | grep -i flag
 **Key insight:** `LocalBroadcastManager`-registered receivers cannot be invoked from `adb`, so the obvious "send the intent yourself" trick fails and static deobfuscation of Paranoid strings is painful. Smali patching sidesteps both: move the deobfuscation call to a path that runs automatically and redirect its output to `Log.d()`, turning a local-only receiver into a logcat-visible primitive.
 
 **References:** TAMUctf 2019 — Local News, writeup 13565
+
+---
+
+## Obfuscated Node.js DCT-Coefficient Exfiltration and Permutation Replay (L3akCTF 2025 Quantam Exfil)
+
+**Pattern (Quantam Exfil):** a 2.5 MB obfuscated `chal.js` plus a native addon `helper.node` encode a file into the DCT coefficients of a JPEG; given original.jpg, exfil.jpg and the program, recover the exfiltrated payload.
+
+**Runtime instrumentation first:** static reading stalls when builtins are reached through dynamic `call`/`apply` sites. Instrument those sites and the native `Buffer` methods to log the real builtins and dataflow; that exposes:
+- a SHA-512 hash chain `H_next = SHA512(T(H) || chunk)` where `T` reverses 8-byte groups in the first 32 bytes;
+- an xorshift128+ whose BigInt state is unmasked (only returned outputs are masked to 64 bits);
+- Fisher-Yates permutations consuming 255 + 127 + 7175 PRNG draws;
+- carrier selection over all 7176 nonzero AC coefficients of original.jpg, shuffled with a seed taken from `rev8(H1[32:48])`.
+
+**Inverse:** decode chunk by chunk with the bit permutation (`P = bitperm_gather(A256[chunk bytes]) XOR rev8(H1[0:16])`), checking the declared length. Validate by feeding the recovered payload back through the original encoder: re-encoding must be byte-identical (0 differing DCT coefficients), and the decoder must round-trip all known encoder outputs (test several payload lengths).
+
+**Key insight:** when a JS PRNG keeps full 128-bit state and masks only the returned output, the internal unmasked values the shuffle uses are the state; never treat a masked output as the whole state. Byte-identical re-encoding is the strongest proof that the inverse is correct.
+
+**References:** L3akCTF 2025 - Quantam Exfil (hard).

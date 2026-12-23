@@ -13,6 +13,7 @@ Advanced CTF-specific PRNG attacks from 2017 onward. For foundational PRNG recov
 - [randcrack-Fed DSA k Prediction (CSAW CTF 2018)](#randcrack-fed-dsa-k-prediction-csaw-ctf-2018)
 - [Time-Seeded PRNG Offset via Format-String Global Write (FireShell 2019)](#time-seeded-prng-offset-via-format-string-global-write-fireshell-2019)
 - [NTP-Poisoned PRNG State Leak via UUID XOR (RuCTFe 2018)](#ntp-poisoned-prng-state-leak-via-uuid-xor-ructfe-2018)
+- [Dual Mersenne Twister Additive-Combiner Recovery (L3akCTF 2025)](#dual-mersenne-twister-additive-combiner-recovery-l3akctf-2025)
 
 ---
 
@@ -255,3 +256,20 @@ predicted = [libc.rand() for _ in range(n)]
 **Key insight:** Any randomness mixed via XOR with a user-controlled value is the same as giving the attacker the state directly. Check all time sources for user control.
 
 **References:** RuCTFe 2018 — vch, writeup 12146
+
+---
+
+## Dual Mersenne Twister Additive-Combiner Recovery (L3akCTF 2025)
+
+**Pattern:** The service draws from two independent Python `random.Random` (MT19937) instances seeded with `os.urandom(32)` and prints one combined value per query: `L = (v1 + (v2 ^ rotr1(v2))) & 0xffffffff` where `v1 = r1.getrandbits(32)`, `v2 = r2.getrandbits(32)` and `rotr1(v2) = (v2 >> 1) | ((v2 & 1) << 31)`. It then asks for the next 624 outputs of each stream.
+
+**Key insight - carry-free low bits are GF(2) equations:** addition is not linear, but carries stop at trailing 1-bits of the sum. Write `x = v1`, `y = v2 ^ rotr1(v2)` (both linear in the 2*19937 state bits). If `L` has `t` trailing 1-bits and bit `t` is 0:
+- for `i < t`, `x_i ^ y_i = 1` and the carry out is 0 (since `x_i != y_i`);
+- bit `t`: `x_t ^ y_t = 0` (carry in 0), so the carry into bit `t+1` equals `x_t`;
+- bit `t+1`: `x_{t+1} ^ y_{t+1} ^ x_t = L_{t+1}`, linear.
+
+That averages ~3 equations per sample (`t + 2`), so ~16k samples give more equations than unknowns. Build the system over packed state bits, solve with bit-sliced GF(2) elimination (a bit-packed C solver is seconds), untemper to recover both states, then predict the next 624 outputs of each stream.
+
+**CPython in-place twist pitfall:** `randommodule.c` twists in place: the new word 0 comes from the old state with the `& 0xffffffff` mask, leaving the low 31 bits of word 0 a kernel per stream that the next twist destroys. A snapshot-style textbook twist (recomputing word 0 from updated words) is inconsistent after the first block; model the exact in-place twist and temper (temper is invertible: `y ^= y >> 11; y ^= (y << 7) & 0x9d2c5680; y ^= (y << 15) & 0xefc60000; y ^= y >> 18`). Only `L[0]` shows the kernel ambiguity; later outputs are unaffected.
+
+**Verification:** the recovered state must reproduce every observed `L` (allow `L[0]` only), then submit both predicted blocks to the real checker.

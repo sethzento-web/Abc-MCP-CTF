@@ -54,7 +54,9 @@ One-shot cyclic helpers: `python3 scripts/ctf_quick.py cyclic` and `cyclic-find 
 | Canary present | leak the canary (format string or byte-wise brute on a forking server) | [overflow-basics.md](overflow-basics.md), [format-string.md](format-string.md) |
 | NX enabled | ROP / ret2libc / ret2csu / SROP | [rop-and-shellcode.md](rop-and-shellcode.md), [rop-advanced.md](rop-advanced.md) |
 | seccomp filter | ORW chain with open/read/write; check allowed syscalls first | [rop-advanced.md](rop-advanced.md) |
+| Input validated then run from a fixed RWX mmap | zero-filled tail gives `00 00` add bytes; self-modify a gate into `push` | [rop-and-shellcode.md](rop-and-shellcode.md) |
 | Menu with malloc/free, UAF, double free | tcache/fastbin/unsorted-bin grooming | [heap-techniques.md](heap-techniques.md), [heap-techniques-2.md](heap-techniques-2.md) |
+| Signed index compared to vector size with no lower bound | negative index -> OOB pointer select; fake object reusing a real vtable | [heap-techniques-2.md](heap-techniques-2.md) |
 | `_IO_FILE`, vtable, stdout leak | FSOP chains | [heap-fsop.md](heap-fsop.md) |
 | Kernel module / ioctl / device | kernel exploit + KASLR/SMEP/SMAP bypass | [kernel.md](kernel.md), [kernel-bypass.md](kernel-bypass.md) |
 | Kernel heap / SLUB / race | kernel heap techniques, cross-cache, userfaultfd | [kernel-techniques.md](kernel-techniques.md) |

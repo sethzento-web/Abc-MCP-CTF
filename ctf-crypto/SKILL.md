@@ -57,11 +57,13 @@ One-shot crypto helpers: `python3 scripts/ctf_quick.py xor-crack|caesar-brutefor
 | Given `p+q`, close primes, many primes, small factors | `phi = n - (p+q) + 1`; Fermat; trial division | [rsa-attacks.md](rsa-attacks.md), [rsa-attacks-2.md](rsa-attacks-2.md) |
 | Huge `e`, tiny `d`, or leaked `dp`/`dq`/`d` | Wiener, Boneh-Durfee, partial-key recovery | [rsa-attacks.md](rsa-attacks.md), [rsa-attacks-2.md](rsa-attacks-2.md) |
 | Decryption oracle / padding error / parity bit | Bleichenbacher/Manger, parity oracles, low-exponent signature forgery | [rsa-attacks.md](rsa-attacks.md), [modern-ciphers-2.md](modern-ciphers-2.md) |
+| Signature check compares only the leading bytes of a short hash | subset-product of known signatures; Wagner 4-list search | [rsa-attacks-2.md](rsa-attacks-2.md) |
 | Equal ciphertext blocks / repeated 16-byte blocks | ECB: byte-at-a-time, cut-and-paste, block splice | [modern-ciphers.md](modern-ciphers.md), [modern-ciphers-2.md](modern-ciphers-2.md) |
 | Padding error / tamperable CBC / IV reuse | CBC padding oracle, bit flip, error oracle | [modern-ciphers.md](modern-ciphers.md), [modern-ciphers-3.md](modern-ciphers-3.md) |
 | Same nonce/IV/keystream across messages | CTR/GCM reuse, `C1 xor C2 = P1 xor P2`, Poly1305 forbidden attack | [modern-ciphers-4.md](modern-ciphers-4.md) |
 | Bitstream, LFSR, many outputs | Berlekamp-Massey, correlation, GF(2) linear algebra | [stream-ciphers.md](stream-ciphers.md) |
 | Predictable outputs (MT/LCG/xorshift/time seed) | state recovery (`randcrack`, Z3), seeded-RNG matching | [prng.md](prng.md), [prng-attacks.md](prng-attacks.md) |
+| Two MT19937 streams combined with `+` and a rotate, one value per sample | trailing-1 carry split -> GF(2) rows; model the CPython in-place twist | [prng-attacks.md](prng-attacks.md) |
 | ECDSA/DSA reused `r`, shared prime, small subgroup | nonce reuse, GCD, invalid/torsion points | [ecc-attacks.md](ecc-attacks.md) |
 | Partial bits, small roots, hints | Coppersmith, LLL/BKZ, HNP, LWE/CVP | [lattice-and-lwe.md](lattice-and-lwe.md), [advanced-math.md](advanced-math.md) |
 | Custom hash/CRC/XOR pipeline over GF(2) | build a linear system; Gaussian elimination | [advanced-math.md](advanced-math.md) |

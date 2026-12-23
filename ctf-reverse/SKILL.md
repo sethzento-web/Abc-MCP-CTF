@@ -58,6 +58,7 @@ After the exercise: run the [Learning loop](../COMPETITION.md#learning-loop) deb
 | Python bytecode (`pyc`) | decompile; match the Python version/opcodes | [languages.md](languages.md) |
 | Go / Rust / Swift / Kotlin / C++ binary | platform-aware decompilation | [languages-compiled.md](languages-compiled.md) |
 | Android / Electron / Node / Roblox / Godot | platform-specific extraction | [languages-platforms.md](languages-platforms.md) |
+| Huge obfuscated JS + native addon; payload hidden in an image | instrument call/apply sites and Buffer methods; replay PRNG shuffle | [languages-platforms.md](languages-platforms.md) |
 | WASM / .NET / odd platform | identify the runtime and its tooling | [platforms.md](platforms.md), [tools.md](tools.md) |
 | Obfuscated arithmetic (MBA) | simplification before solving | [mba-simplification.md](mba-simplification.md) |
 | Hand inversion too slow | symbolic execution (angr, Z3) or emulation | [tools-dynamic.md](tools-dynamic.md), [tools-emulation.md](tools-emulation.md) |

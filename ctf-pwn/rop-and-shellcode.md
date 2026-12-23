@@ -24,6 +24,7 @@
 For double stack pivot, SROP with UTF-8 constraints, RETF architecture switch, seccomp bypass, .fini_array hijack, ret2vdso, pwntools template, and shellcode with input reversal, see [rop-advanced.md](rop-advanced.md).
 - [Fake-Frame Arguments via leave;ret](#fake-frame-arguments-via-leaveret)
 - [Ret2Shellcode from a Printed Adjusted Stack Address](#ret2shellcode-from-a-printed-adjusted-stack-address)
+- [SSE-Only Validator Bypass via Zero-Filled mmap Tail (L3akCTF 2025 SShEllcode)](#sse-only-validator-bypass-via-zero-filled-mmap-tail-l3akctf-2025-sshellcode)
 
 ---
 
@@ -692,3 +693,15 @@ Delta over the shellcode sections above: when the program prints `buf +/- K`, in
 [Verified evidence](../training/lessons/ctf-pwn/lessons.md#ctf-pwn-2026-11-26-leaked-stack-address-printed-as-buf-minus-constant-ret2shell---leaked-stack-address-printed-as-buf-minus-constant-ret2shellcode).
 
 ---
+
+## SSE-Only Validator Bypass via Zero-Filled mmap Tail (L3akCTF 2025 SShEllcode)
+
+**Pattern (SShEllcode):** the service hex-decodes input, validates it with capstone (at most 0x200 bytes; every instruction must belong to the SSE1/SSE2 groups; no operand of type `CS_OP_MEM`; no `MASKMOVDQU`; decoded bytes must cover the whole input), then mmaps 0x1000 bytes RWX at a fixed address (0x13370000), copies the code and calls it.
+
+**Key insight - the tail after the code is zero data:** the mapping is 0x1000 bytes while only the validated input is copied, so the rest is zero. With a register pointing into that tail, `00 00` decodes as repeated `add byte ptr [rax], al` (self-modifying). Aim RAX at a future gate byte and let the loop add until it becomes `0x53` (`push rbx`, one byte); the push then supplies a stub address.
+
+**Chain:** using only SSE reg-only instructions and the entry state (`R11 = 0x13370000`, `RAX = 0`), synthesize: a `ff e1` (`jmp rcx`) stub followed by `sh\0` in the tail, `rcx = system@plt`, `rbx = stub address`, `rdi = stub+2`, `rsp = stub+8`. Set RAX to the gate byte; the zero-add loop makes it `push rbx`, execution runs the stub, `jmp rcx` enters `system("sh")`.
+
+**Key insight:** treat the executable mapping size, not the validated length, as the attack surface; zero fill inside a fixed RWX region is attacker-controlled instruction stream once a register points at it. Mirror the validator check before submitting and run locally with a control (no flag file) to prove the shell reads the file.
+
+**References:** L3akCTF 2025 - SShEllcode (medium/hard).

@@ -32,6 +32,7 @@
 - [Textbook RSA Signature Blinding via Message Factoring (P.W.N. CTF 2018)](#textbook-rsa-signature-blinding-via-message-factoring-pwn-ctf-2018)
 - [Last-Byte Modulus Overwrite via strlen-1 Null Truncation (OTW Advent 2018)](#last-byte-modulus-overwrite-via-strlen-1-null-truncation-otw-advent-2018)
 - [CRC32 Collision Oracle + RSA Homomorphic Signature Forgery (BSidesSF 2019)](#crc32-collision-oracle--rsa-homomorphic-signature-forgery-bsidessf-2019)
+- [Short-Hash RSA Signature Forgery via Subset Product (DUCTF 2025 SH-RSA)](#short-hash-rsa-signature-forgery-via-subset-product-ductf-2025-sh-rsa)
 
 See also: [rsa-attacks.md](rsa-attacks.md) for foundational RSA attacks (small e, Wiener, Fermat, Pollard, Hastad, common modulus, Manger oracle, Coppersmith).
 
@@ -1026,3 +1027,17 @@ send_priv(priv_cmd, sig=hex(t % N))              # forged signature for get-flag
 ```
 
 **Key insight:** Textbook RSA signatures are multiplicative: `sign(a) * sign(b) = sign(a*b) mod N`. If the "hash" is actually a linear/factorable function (CRC32, fold-XOR), factor the target digest into pieces small enough to fit in CRC output space, then use a CRC collision finder (`crchack`) to realise each factor as an innocuous message the oracle will sign. Multiply the signatures mod `N` to forge the privileged signature. Works for any signature scheme over a hash that is both homomorphic-friendly *and* collidable to specific targets.
+
+---
+
+## Short-Hash RSA Signature Forgery via Subset Product (DUCTF 2025 SH-RSA)
+
+**Pattern:** An unpadded RSA verifier compares only a prefix of the message representative: `long_to_bytes(pow(s, e, N))[:8] == H(N, m)` with a 64-bit hash (e.g. `shake_128(long_to_bytes(N) + m).digest(8)`). The signer signs many small messages (`m = long_to_bytes(i)` for `i in range(92)`) but never the target.
+
+**Key insight:** textbook signatures are multiplicative: a subset product of known signatures is a root of the matching subset product `P = Prod(H_i)` of hashes. Verification constrains only the leading 8 bytes of the minimal big-endian representative, which is a condition on `floor(log_256 P)`, i.e. the fractional base-256 log of `P`. Keep the subset size small enough that `P < N` (e.g. 40 hashes of 64 bits = 2560 bits is below a 4096-bit `N`), so no modular reduction interferes.
+
+**Wagner 4-list search:** split 92 signatures into four groups of 23, list all `2^23` subset products per group in fractional `log_256` space, sort, and pair lists (1+2, 3+4) so the combined fractional log lands in the target's leading-byte bin; refine with exact products to pick the tuple. This runs in a few seconds in C++.
+
+**Carry scoring:** the top-byte prefix depends on the carry across the 64-bit boundary; an Irwin-Hall model of the carry distribution selects the right bin(s) and keeps the candidate hit rate high. Finish by multiplying the chosen signatures mod `N` and checking the verifier's own `verify()` (and that `P < N`) before submitting.
+
+**References:** DUCTF 2025 - SH-RSA (hard).
