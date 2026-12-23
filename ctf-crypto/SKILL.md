@@ -86,8 +86,8 @@ No row matches? Read [Additional Resources](#additional-resources) and grep the 
 **Python packages (all platforms):**
 ```bash
 pip install pycryptodome z3-solver sympy gmpy2 hashpumpy fpylll py_ecc
-# Coppersmith (optional): pip install coppersmith
-# Alternative Coppersmith lib: git clone https://github.com/jvdsn/crypto-attacks ~/.ctf-tools/crypto-attacks  (no requirements.txt; deps come from this venv)
+# Coppersmith (optional) is not a PyPI package; never install a PyPI name
+# for it. Use: git clone https://github.com/jvdsn/crypto-attacks ~/.ctf-tools/crypto-attacks  (no requirements.txt; deps come from this venv)
 ```
 
 **Linux (apt):**
@@ -103,7 +103,7 @@ brew install hashcat
 **Manual install:**
 - SageMath (optional — only for legacy Sage fallback snippets (collapsed sections)) — Linux: `apt install sagemath`, macOS: `brew install --cask sage`
 - RsaCtfTool — `git clone https://github.com/RsaCtfTool/RsaCtfTool` (automated RSA attacks)
-- crypto-attacks (Coppersmith) — `git clone https://github.com/jvdsn/crypto-attacks ~/.ctf-tools/crypto-attacks` (the repo has no requirements.txt; the installer venv already provides pycryptodome/sympy/gmpy2/fpylll; alternative to `pip install coppersmith`)
+- crypto-attacks (Coppersmith) — `git clone https://github.com/jvdsn/crypto-attacks ~/.ctf-tools/crypto-attacks` (the repo has no requirements.txt; the installer venv already provides pycryptodome/sympy/gmpy2/fpylll; pure-Python fpylll Coppersmith in advanced-math.md)
 
 > **Note:** `gmpy2` requires libgmp — Linux: `apt install libgmp-dev`, macOS: `brew install gmp`.
 
