@@ -71,3 +71,92 @@ def test_state_requires_init(tmp_path):
     result = run("status", "--dir", str(tmp_path / "missing"))
     assert result.returncode == 1
     assert "not initialized" in result.stderr
+
+
+def test_engagement_graph_workflow(tmp_path):
+    solve = tmp_path / "solve"
+    assert run("init", "--dir", str(solve), "--mode", "EXPERT",
+               "--objective", "web box").returncode == 0
+
+    assert run("evidence", "add", "--dir", str(solve), "--kind", "screenshot",
+               "--path", "shots/login.png").returncode == 0
+    capture = run("capture", "--dir", str(solve), "--cmd", "echo POC_OUTPUT_MARKER")
+    assert capture.returncode == 0, capture.stderr
+    capture_id = capture.stdout.split()[0]
+    assert capture_id.startswith("E")
+
+    goal = run("goal", "add", "--dir", str(solve), "--text", "get the admin flag")
+    goal_id = goal.stdout.strip()
+    assert goal_id == "G1"
+    intent = run("intent", "add", "--dir", str(solve), "--text",
+                 "test idor on /api/users", "--goal", goal_id)
+    intent_id = intent.stdout.strip()
+    assert intent_id == "I1"
+    assert run("intent", "start", "--dir", str(solve), "--id", intent_id,
+               "--owner", "alice").returncode == 0
+    state = json.loads((solve / "state.json").read_text())
+    assert state["intents"][0]["status"] == "running"
+    assert state["intents"][0]["owner"] == "alice"
+    assert run("intent", "done", "--dir", str(solve), "--id", intent_id,
+               "--note", "found").returncode == 0
+
+    fact = run("fact", "add", "--dir", str(solve), "--text",
+               "user 5 returns admin data", "--intent", intent_id,
+               "--evidence", "E1")
+    assert fact.returncode == 0
+    assert fact.stdout.strip() == "F1"
+
+    hint = run("hint", "add", "--dir", str(solve), "--text", "check user id param")
+    assert run("hint", "ack", "--dir", str(solve), "--id",
+               hint.stdout.strip()).returncode == 0
+    assert run("constraint", "add", "--dir", str(solve), "--kind", "deny",
+               "--text", "no denial of service").returncode == 0
+
+    asset = run("asset", "add", "--dir", str(solve), "--kind", "endpoint",
+                "--text", "/api/users")
+    assert asset.stdout.strip() == "A1"
+    assert run("asset", "add", "--dir", str(solve), "--kind", "host",
+               "--text", "app.local").returncode == 0
+    assert run("coverage", "add", "--dir", str(solve), "--asset", "A1",
+               "--risk", "idor", "--result", "finding").returncode == 0
+    untested = run("asset", "untested", "--dir", str(solve), "--json")
+    assert [item["id"] for item in json.loads(untested.stdout)] == ["A2"]
+    gaps = json.loads(run("coverage", "gaps", "--dir", str(solve), "--json").stdout)
+    assert gaps["untested_assets"] == ["A2"]
+    assert gaps["unmet_goals"] == ["G1"]
+
+    finding = run("finding", "add", "--dir", str(solve), "--title",
+                  "IDOR on users", "--severity", "high", "--evidence", "E1")
+    finding_id = finding.stdout.strip()
+    assert finding_id == "FD1"
+    assert run("finding", "bind", "--dir", str(solve), "--id", finding_id,
+               "--evidence", capture_id).returncode == 0
+    assert run("goal", "met", "--dir", str(solve), "--id", goal_id,
+               "--evidence", finding_id).returncode == 0
+
+    change = run("change", "add", "--dir", str(solve), "--text",
+                 "created user testadmin")
+    assert run("change", "restore", "--dir", str(solve), "--id",
+               change.stdout.strip()).returncode == 0
+
+    changes = run("changes", "--dir", str(solve), "--json", "--ack")
+    items = json.loads(changes.stdout)
+    assert any(item["id"] == finding_id for item in items)
+    assert json.loads(run("changes", "--dir", str(solve), "--json").stdout) == []
+
+    report_path = tmp_path / "report.md"
+    assert run("report", "--dir", str(solve), "--out", str(report_path)).returncode == 0
+    report = report_path.read_text()
+    assert "IDOR on users" in report
+    assert goal_id in report
+
+    export = run("export", "--dir", str(solve), "--file", str(tmp_path / "dump.json"))
+    assert export.returncode == 0
+    imported = tmp_path / "solve2"
+    assert run("import", "--dir", str(imported), "--file",
+               str(tmp_path / "dump.json")).returncode == 0
+    assert (imported / "STATE.md").exists()
+    assert run("import", "--dir", str(imported), "--file",
+               str(tmp_path / "dump.json")).returncode == 1
+    assert run("import", "--dir", str(imported), "--file",
+               str(tmp_path / "dump.json"), "--force").returncode == 0

@@ -71,3 +71,56 @@ MCP ecosystem.
   skills rather than bundled pure-Python tools.
 - **Upstream sync**: our corpus derives from `ljagiello/ctf-skills`; periodically
   diff upstream for new technique references.
+
+## ARTEX comparison (2026-12-23)
+
+Compared against ARTEX / ARTEX-CC (`SREsAreHumanToo/ARTEX-CC`, upstream
+`BaaRai/ARTEX`): an autonomous pentest platform whose MCP server exposes 73
+tools in 10 categories backed by PostgreSQL — exploration graph, assets and
+scope, findings, credentials, evidence, enrichment/ingestion, engagement
+management, activity, reporting/export, and a recording MITM proxy with 11
+traffic tools. It also ships egress governance, approval gates, budgets, a
+noise governor, prompt-injection framing, a web UI, hands-free mode and
+published real-box evals (HTB Forest blind).
+
+### Gaps found
+
+- **G1 — engagement graph state**: goals, intent frontier with claims/leases,
+  fact–intent links, hints, constraints, assets, coverage (`record_coverage`,
+  `list_untested_assets`, `list_coverage_gaps`), target-change/restore ledger,
+  `list_changes`, multi-session claims. Our `ctf_state.py` had observations,
+  candidates and routes only.
+- **G2 — traffic capture proxy**: recording MITM proxy, traffic
+  search/get/blob/messages/replay/hosts/HAR/stats/timeline/patterns/clear,
+  WebSocket and SOCKS5 streams. We have no traffic store.
+- **G3 — scope/guardrail engine**: allow/deny rules over domain/IP/URL/CIDR,
+  company vs task scope, egress governor, approval gates (argv-prefix), token
+  and turn budgets, noise governor. Ours is `ctf_scope.py check` with one
+  `CTF_SCOPE` list.
+- **G4 — findings, evidence, reporting**: report/list/dismiss/merge findings,
+  bind evidence/traffic, save/list/get evidence, `capture_command_output`,
+  `generate_report`, export/import engagement JSON, credential ledger.
+- **G5 — enrichment and ingestion**: DNS/TLS/service enrichment, scanner
+  output and masscan ingestion.
+- **G6 — prompt-injection framing** of untrusted tool output (still open).
+- **G7 — real-box evals** (HTB Forest / Winforge CTF).
+
+### Closed in this pass (G1 + G4 core)
+
+Extended `scripts/ctf_state.py` (stdlib only, still `solve/STATE.md` +
+`state.json` + `evidence.jsonl`) with: `goal add/met/list`, `intent
+add/start/done/cancel/release/list` (claims via `--owner`), `fact add/list`,
+`hint add/ack/list`, `constraint add/list`, `asset add/list/untested`,
+`coverage add/list/gaps`, `finding add/list/dismiss/bind`, `evidence
+add/list/get`, `capture` (run a command, store output as evidence),
+`change add/restore/list`, `changes [--ack]`, `export`/`import`, `report`.
+Wired into `COMPETITION.md`, the leader Step 1 and the specialist State
+bullet. Tests: `tests/test_ctf_state.py::test_engagement_graph_workflow`.
+
+### Still open from ARTEX
+
+- G2 traffic capture proxy (largest build; requires a proxy + traffic store)
+- G3 scope rule layers, deny rules, approval gates, budgets, noise governor
+- G5 enrichment/ingestion helpers
+- G6 prompt-injection framing
+- G7 real-box evaluation harness

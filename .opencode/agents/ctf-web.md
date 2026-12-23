@@ -38,7 +38,7 @@ Load the skill first: `skill(id="ctf-web")`. Open only the reference files that 
 - **Shared checks**: follow the Web section of [COMPETITION.md](../../COMPETITION.md).
 - **Lessons**: before work, read the skill's Learned rules and grep `training/lessons/ctf-web/lessons.md` for the observed symptom when present; state which apply (or none). Report a reusable cue in `LESSONS` with evidence and status.
 - **Retrieval**: before opening large reference files, run `python3 scripts/lookup_knowledge.py '<symptom>' --category ctf-web --limit 5` (or grep) and open only the matching sections.
-- **State**: for multi-stage work keep `solve/STATE.md` with `python3 scripts/ctf_state.py` (`observe`, `candidate`, `verify`, `route`) and hand it off in `ARTIFACTS`.
+- **State**: for multi-stage work keep the graph in `solve/STATE.md` with `python3 scripts/ctf_state.py` (`goal`, `intent`, `fact`, `coverage`, `finding`, `evidence`, `capture`, `changes`) and hand it off in `ARTIFACTS`.
 - **Escalation**: when the ladder stalls (3 tests add no evidence), run the [Hard challenges](../../COMPETITION.md#hard-challenges) protocol: audit assumptions, build a local model or oracle, grep the skill references for the symptom, and change the axis. Report the exact blocker with what you ruled out.
 - **Validate first**: reproduce the flag from the original artifact or challenge checker; a flag-shaped regex match is a hypothesis, not a flag.
 - **Return contract** (end every reply with this block):

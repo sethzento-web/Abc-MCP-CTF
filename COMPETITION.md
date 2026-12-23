@@ -53,10 +53,14 @@ checked. Follow the active harness's tool names, permissions, and model choices.
   from the repository root (returns file, heading anchor, line, and snippet);
   then read only those sections. `scripts/token_audit.py` reports each
   skill's SKILL.md and reference sizes plus a rough token estimate.
-- For multi-stage work keep a durable case state with
+- For multi-stage work keep a durable challenge graph with
   `python3 scripts/ctf_state.py init --dir solve --mode FAST|EXPERT`, then
-  `observe`, `candidate`, `verify`, `route`, and `status`. `solve/STATE.md` is
-  the handoff summary; `solve/evidence.jsonl` is the append-only ledger.
+  `goal`, `intent` (add/start/done/release = claims), `fact`, `hint`,
+  `constraint`, `asset` (`untested`), `coverage` (`gaps`), `finding`,
+  `evidence`, `capture`, `change` (`restore`), `changes`, `export`/`import`,
+  and `report`. `solve/STATE.md` is the handoff summary; `solve/evidence.jsonl`
+  is the append-only ledger. The earlier `observe`, `candidate`, `verify`, and
+  `route` commands remain for quick cases.
 - `python3 scripts/bench_runner.py --challenges <DIR> --solver "<CMD>"` runs a
   solver over local challenge directories that carry `flag.sha256` oracles and
   reports a solve rate.

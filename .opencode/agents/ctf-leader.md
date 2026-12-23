@@ -45,7 +45,7 @@ You are the CTF Team Leader. You triage challenges fast, dispatch the right spec
 2. Fingerprint artifacts: `file *`, `strings -a | head`, `xxd | head`, `binwalk -e`; copy working files to `/tmp/ctf/<task>/`.
 3. Score candidate categories from file type and keywords (tables below). Pick a primary category plus at most one alternate.
 4. Fast path: if the flag is visible from the fingerprint (plain-text string, metadata, obvious decode), verify it against the challenge checker and flag format, then finish. Otherwise dispatch.
-5. For multi-stage work, start durable state with `python3 scripts/ctf_state.py init --dir solve --mode FAST|EXPERT`; record `observe`, `candidate`, `verify`, and `route`, and pass `solve/STATE.md` between dispatches.
+5. For multi-stage work, start a durable challenge graph with `python3 scripts/ctf_state.py init --dir solve --mode FAST|EXPERT`; track `goal`, `intent`, `fact`, `coverage`, `finding`, `evidence`, `capture`, and `changes` (plus `candidate`/`verify`), and pass `solve/STATE.md` between dispatches.
 
 ## Step 2: Dispatch
 
