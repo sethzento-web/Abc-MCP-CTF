@@ -19,3 +19,13 @@
 - Evidence / verification status: verified; observed_output: The diagonal nonzero values decoded to the challenge flag, and every other tensor entry was zero.
 - Generalizable rule and prerequisites: For a .pth or tensor artifact with a structured nonzero pattern, map the coordinates and reinterpret the nonzero values as ASCII or bytes before trying bit-plane stego; read data/0 raw as float32 without unpickling. A diagonal of small integers is a strong signal.
 - Confirmed helpful uses:
+
+## ctf-ai-ml-2026-12-23-llm-tool-argument-sql-injection-when-a-tool-string-feeds-raw - LLM tool-argument SQL injection when a tool string feeds raw SQL
+- Date: 2026-12-23
+- Challenge type: AI agent challenge (ductfbank 3): LLM tool-call path with raw SQL interpolation and no ownership check
+- Symptom / obstacle: The live LLM bot service was unavailable offline and the handout redacts tool descriptions and omits the model, system prompt, config and DB seed, so the real flag could not be recovered by running the target.
+- What failed and why: No way to make the remote model emit the attacker-chosen tool parameter offline; the web routes sanitize the account number to digits so the injection is reachable only through the AI tool path.
+- What worked: Static source trace: BankService.getAccount interpolates the number into raw SQL and get_account_details takes an unrestricted z.string() without an ownership check while create_outgoing_transfer does verify customer_id; reproduced a UNION payload against the exact schema in local SQLite with dummy fixtures, mapping exfil columns to the returned nickname field (number is echoed from input) and keeping the chat message under the 300-char limit.
+- Evidence / verification status: unverified; observed_output: Local SQLite reproduction returned dummy flag rows and all tables via the UNION payload; static lines show bank_service.ts raw interpolation, agent_snip.ts unrestricted string parameter, and digit sanitization in routes/dashboard.ts; live model compliance and the real flag were not verifiable.
+- Generalizable rule and prerequisites: In LLM-agent challenges, trace every tool string parameter to its service sink: a z.string() argument feeding raw SQL interpolation enables UNION tool-argument injection, and exfil columns must map to fields the tool actually returns. When the live model is unavailable, reproduce the application-layer injection against the schema with dummy data and report model compliance as the remaining blocker.
+- Confirmed helpful uses:
