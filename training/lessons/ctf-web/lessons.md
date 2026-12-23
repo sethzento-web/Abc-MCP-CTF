@@ -190,3 +190,13 @@
 - Evidence / verification status: verified; executed_payload: the top endpoint response line contained the rendered expression output, and the os.popen payload returned the target account flag file content.
 - Generalizable rule and prerequisites: When two services share a database and one renders stored text as a template, treat columns writable by the other service account as second-order SSTI sinks and trigger the rendering endpoint after writing.
 - Confirmed helpful uses:
+
+## ctf-web-2026-12-23-unicode-normalized-url-scheme-bypass-plus-header-gated-forma - Unicode-normalized URL scheme bypass plus header-gated format leak
+- Date: 2026-12-23
+- Challenge type: Web: SSRF scheme-blacklist bypass, proxy header trust gate, second-order str.format injection
+- Symptom / obstacle: A Flask URL fetcher blocked file/gopher/dict schemes; an internal h11 RPC service behind a Host-routed proxy allowed only loopback clients, required a shared key stored in the app .env, and its /stats template formatted a debug log.
+- What failed and why: Plain file:// URLs were blocked; the RPC 403 named the expected auth header and specified the allowlisted loopback value; no direct endpoint echoed the env FLAG.
+- What worked: Prefixed file:// with U+00A0 so urlparse/urlsplit saw an empty scheme while urlopen's unwrap().strip() restored file:// (leaking the shared key from the app .env); Pound had no xHTTP directive so a client-supplied X-Forwarded-For loopback value satisfied the allowlist; sent the key as auth-key, injected x={config.__init__.__globals__[FLAG]} as a query parameter that /stats logs, then requested /stats?get_log=1 so str.format(config=config) substituted the FLAG value into the 200 response.
+- Evidence / verification status: verified; observed_output: Local lab: plain file:// leaked no key while the U+00A0 variant returned it; wrong auth-key or wrong X-Forwarded-For gave 403; the get_log request returned HTTP 200 with the substituted FLAG placeholder in the body. No outside help used.
+- Generalizable rule and prerequisites: When a blocklist checks urlparse(url).scheme and a later urlopen(url) strips/unwraps the string, try Unicode whitespace prefixes that the parsing libraries treat differently (NBSP before file://). Combine a leaked shared key with proxy header trust (missing xHTTP on Pound) to pass an internal allowlist, and look for log-then-format sinks for second-order template injection.
+- Confirmed helpful uses:
