@@ -34,6 +34,7 @@ exercised. Without the proxy flag the two servers never see each other's traffic
   - [Collaborator: Blind SSRF / XXE / OOB](#collaborator-blind-ssrf--xxe--oob)
   - [Scanner, Encoding & Utilities](#scanner-encoding--utilities)
   - [Fast Path: Zero to Flag](#fast-path-zero-to-flag)
+- [Web Tool Wrappers (CLI and MCP): nuclei, sqlmap, ffuf, arjun, smuggler, waybackurls](#web-tool-wrappers-cli-and-mcp-nuclei-sqlmap-ffuf-arjun-smuggler-waybackurls)
 - [When to Use Burp MCP vs curl vs Playwright MCP](#when-to-use-burp-mcp-vs-curl-vs-playwright-mcp)
 
 For interacting with the CTF *platform* itself (reading challenges, downloading
@@ -654,6 +655,32 @@ expensive, creative work (step 6 onward) should only ever run against a surface
 history has already mapped.
 
 ---
+
+## Web Tool Wrappers (CLI and MCP): nuclei, sqlmap, ffuf, arjun, smuggler, waybackurls
+
+Wrapper MCP servers or CLIs expose the standard web scanners with structured
+output. Use them in this order and stay in scope (`scripts/ctf_scope.py check
+<host>`, event rules):
+
+- **ffuf** - content discovery with a wordlist seeded from the app's own names
+  (`ffuf -u https://target/FUZZ -w list.txt -mc all -fc 404`); bound the rate.
+- **arjun** - HTTP parameter discovery for hidden query/body parameters
+  (`arjun -u https://target/api/user -m GET,POST`); then re-test findings with
+  a control.
+- **smuggler** - HTTP desync / request smuggling probe
+  (`smuggler -u https://target/ -m POST`); confirm with a differential reply,
+  not with a timeout.
+- **sqlmap** - only after a manual probe (`'`, `1 OR 1=1`, boolean/length
+  diff) shows SQLi: `sqlmap -u '...' --batch --level 2 --risk 1 --dbs`.
+- **nuclei** - template scan for known CVEs/misconfigurations
+  (`nuclei -u https://target -t cves -severity critical,high`); verify every
+  hit by hand.
+- **waybackurls / gau** - historical URLs for hidden endpoints and parameters.
+- Prefer the matching MCP server if configured (tool names vary); the reasoning
+  and verification burden is the same. Save tool output to files and diff it
+  against the baseline; a scanner hit is a candidate, not a finding.
+- Do not run parallel aggressive scans that trip rate limits or break event
+  rules.
 
 ## When to Use Burp MCP vs curl vs Playwright MCP
 

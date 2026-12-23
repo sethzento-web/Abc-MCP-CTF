@@ -62,6 +62,8 @@ After the exercise: run the [Learning loop](../COMPETITION.md#learning-loop) deb
 | 3D print file | PrusaSlicer G-code, heatshrink | [3d-printing.md](3d-printing.md) |
 | Logs cleared / gaps | reconstruct from backups, registry, memory | [windows.md](windows.md) |
 
+| Suspect LSB / need statistics | chi-square, RS analysis, JPEG DCT/F5 checks | [steganalysis-stats.md](steganalysis-stats.md) |
+| PCAP needs indexing, beacons, tunnels | index flows, detect beacons/DNS tunnels, Zeek/Suricata | [pcap-triage.md](pcap-triage.md) |
 No row matches? Read [Additional Resources](#additional-resources) and grep the reference files before assuming the technique is missing.
 
 ## Verification and Pitfalls
@@ -115,6 +117,8 @@ gem install zsteg
 - [stego-advanced-2.md](stego-advanced-2.md) - Advanced steganography part 2: video, image transform, and format-specific techniques (video frame accumulation, reversed audio, video frame averaging, JPEG XL TOC permutation steganography, Arnold's Cat Map descrambling, high-resolution SSTV custom FM demodulation, MJPEG FFD9 trailing byte stego, EXIF zlib + Stegano pixel patterns, PDF xref covert channel, ANSI escape code stego, pixel-wise ECB deduplication)
 - [linux-forensics.md](linux-forensics.md) - Linux/app forensics (log analysis, Docker image forensics, attack chains, browser credentials, Firefox history, TFTP, TLS weak RSA, USB audio, Git directory recovery, KeePass v4 cracking, Git reflog/fsck squash recovery, browser artifact analysis (Chrome/Chromium/Firefox history, cookies, downloads, local storage, session restore), corrupted git blob repair via byte brute-force, VBA macro Excel cell data to ELF binary extraction, Python in-memory source recovery via pyrasite)
 - [signals-and-hardware.md](signals-and-hardware.md) - Hardware signal decoding with decode code (VGA frame parsing, HDMI TMDS symbol decode, DisplayPort 8b/10b + LFSR descrambler), Voyager Golden Record audio, Saleae Logic 2 UART decode, Flipper Zero .sub files, side-channel power analysis (DPA), keyboard acoustic side-channel, CD audio disc image steganography (CIRC de-interleaving + spiral rendering), caps-lock LED Morse code from video, Linux input_event keylogger dump parsing, serial UART from WAV audio, USB MIDI Launchpad grid reconstruction
+- [steganalysis-stats.md](steganalysis-stats.md) - Statistical steganalysis: chi-square attack, RS analysis, JPEG DCT/F5/JSteg/OutGuess detection, payload-rate hints, bit-plane ordering, validation with positive/negative controls.
+- [pcap-triage.md](pcap-triage.md) - PCAP case workflow: hashing, field indexing, stream/object extraction, TLS keys, beacon detection, DNS tunneling heuristics, lateral movement, Zeek/Suricata/Plaso, evidence validation.
 
 ---
 

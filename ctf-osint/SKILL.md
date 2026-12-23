@@ -50,6 +50,7 @@ After the exercise: run the [Learning loop](../COMPETITION.md#learning-loop) deb
 | Homoglyph steganography | map lookalike characters to bits | [social-media.md](social-media.md) |
 | Service banner / fingerprint mismatch | nmap fingerprinting, banner validation | [web-and-dns.md](web-and-dns.md) |
 
+| API / aggregator enrichment (Shodan, Censys, SecurityTrails, CT, BGP) | key handling, rate limits, attribution caveats | [web-and-dns.md](web-and-dns.md) |
 No row matches? Read [Additional Resources](#additional-resources) and grep the reference files before assuming the technique is missing.
 
 ## Verification and Pitfalls

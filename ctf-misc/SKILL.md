@@ -147,6 +147,11 @@ python3 -c "from z3 import *; x=BitVec('x',32); s=Solver(); s.add(x^0xdead==0xbe
 python3 -c "__import__('os').system('id')"
 ```
 
+**CyberChef MCP (optional):** if an MCP server exposes CyberChef (about 500
+operations plus the Magic auto-detect op), Magic can brute-force a layered
+decode chain faster than hand-chaining; confirm each step with an exact
+round-trip, and fall back to the local `auto_decode` example above.
+
 ## General Tips
 
 - Read all provided files carefully

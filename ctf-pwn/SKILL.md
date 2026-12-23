@@ -62,6 +62,7 @@ One-shot cyclic helpers: `python3 scripts/ctf_quick.py cyclic` and `cyclic-find 
 | Length/sign/truncation bug in source | integer truncation, OOB read/write | [advanced.md](advanced.md), [advanced-exploits.md](advanced-exploits.md) |
 | Binary does not make sense yet | switch to ctf-reverse before trying to exploit | [attack-playbook.md](attack-playbook.md), [static-signals.md](static-signals.md) |
 
+| Live debugging / heap introspection | pwndbg-MCP (heap, bins, telescope), pwno-mcp, gdb-mcp | [tools-mcp.md](tools-mcp.md) |
 No row matches? Read [Additional Resources](#additional-resources) and grep the reference files before assuming the technique is missing.
 
 ## Verification and Pitfalls

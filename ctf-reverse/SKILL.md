@@ -64,6 +64,7 @@ After the exercise: run the [Learning loop](../COMPETITION.md#learning-loop) deb
 | Need decompiler output at scale | r2/r2ghidra batch, dogbolt, Ghidra headless | [radare2-r2pipe.md](radare2-r2pipe.md), [tools.md](tools.md) |
 | Firmware / hardware target | UART/JTAG extraction, platform RE | [platforms.md](platforms.md), [platforms-hardware.md](platforms-hardware.md) |
 
+| MCP-driven decompilation | one server per tool: official IDA, GhidraMCP, Binary Ninja, r2mcp; read-only for untrusted binaries | [tools-mcp.md](tools-mcp.md) |
 No row matches? Read [Additional Resources](#additional-resources) and grep the reference files before assuming the technique is missing.
 
 ## Verification and Pitfalls

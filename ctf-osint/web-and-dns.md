@@ -341,3 +341,22 @@ diff glyph_out/font.glyf/zero.ttx reference/zero.ttx
 - **VirusTotal** - File/URL reputation
 - **WHOIS** - Domain registration
 - **Wayback Machine** - Historical snapshots
+
+## API-driven enrichment (Shodan, Censys, SecurityTrails, CT, BGP, Wayback)
+
+When public data matters, combine a small set of infrastructure APIs. There is
+no mature MCP for image/photo geolocation, so that stays manual (see
+geolocation-and-media.md).
+
+- **Shodan / Censys / SecurityTrails / FOFA** - host and certificate search;
+  use certificate SANs and historical DNS for subdomains; keys from env;
+  respect rate limits.
+- **crt.sh** - Certificate Transparency search
+  (`https://crt.sh/?q=%25.domain&output=json`); wildcard names and old certs.
+- **BGP / ASN** (`whois -h whois.radb.net`, bgp.he.net, BGP tools): map an
+  IP/ASN to an organization and its ranges.
+- **Wayback / Wayback CDX** - historical pages, deleted content, old JS.
+- **VirusTotal / URLhaus / ThreatFox** - URL/domain/IP reputation.
+- Caveats: results can be stale, shared, or honeypot-ish; corroborate with a
+  second source; never paste live target details into unapproved searches;
+  an API "no result" is not evidence of absence.

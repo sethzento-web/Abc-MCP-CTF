@@ -51,6 +51,8 @@ After the exercise: run the [Learning loop](../COMPETITION.md#learning-loop) deb
 | LoRA adapter / model extraction / inversion | scaling rules and weight math | [model-attacks.md](model-attacks.md) |
 | Training-time manipulation | poisoning, backdoor detection | [adversarial-ml.md](adversarial-ml.md) |
 
+| MCP server / poisoned tool descriptions | inspect tools/list, rug pull, confused deputy | [agent-and-mcp-security.md](agent-and-mcp-security.md) |
+| Agent with tools / indirect injection | carrier in file/page/result, canary exfil, least privilege | [agent-and-mcp-security.md](agent-and-mcp-security.md) |
 No row matches? Read [Additional Resources](#additional-resources) and grep the reference files before assuming the technique is missing.
 
 ## Verification and Pitfalls
@@ -85,6 +87,7 @@ brew install python@3
 - [model-attacks.md](model-attacks.md) - Model weight perturbation negation, model inversion via gradient descent, neural network encoder collision, LoRA adapter weight merging, model extraction via query API, membership inference attack
 - [adversarial-ml.md](adversarial-ml.md) - Adversarial example generation (FGSM, PGD, C&W), adversarial patch generation, evasion attacks on ML classifiers, data poisoning, backdoor detection in neural networks
 - [llm-attacks.md](llm-attacks.md) - Prompt injection (direct/indirect), LLM jailbreaking, token smuggling, context window manipulation, tool use exploitation
+- [agent-and-mcp-security.md](agent-and-mcp-security.md) - Agent and MCP security: prompt-injection carriers (user/data/tool descriptions/results/resources), tool poisoning, rug pull, confused deputy, exfil canaries, defenses (least privilege, egress DLP), red-team evaluation method.
 
 ---
 

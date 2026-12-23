@@ -9,6 +9,7 @@ this file covers the pwn-specific angle plus **WinDbg MCP** for Windows targets.
 ## Table of Contents
 - [WinDbg MCP (Windows Crash Dumps, Live & Kernel Debugging)](#windbg-mcp-windows-crash-dumps-live--kernel-debugging)
 - [IDA / Ghidra MCP for Exploit Development](#ida--ghidra-mcp-for-exploit-development)
+- [pwndbg, pwntools, and GDB MCP servers (live debugging)](#pwndbg-pwntools-and-gdb-mcp-servers-live-debugging)
 
 ---
 
@@ -233,3 +234,28 @@ disassemble_function address=<gadget_addr>  # ONLY when hunting exact bytes for 
 function and *which* check to attack. Start every pwn target by decompiling the
 input handler; move to `disassemble_function` / ROPgadget once you know the target
 and need instruction-level precision.
+
+## pwndbg, pwntools, and GDB MCP servers (live debugging)
+
+When a pwn target needs live debugger state (heap, registers, memory, process
+I/O), a debugger MCP returns structured state instead of pasted terminal
+output:
+
+- **pwndbg-mcp** (two active forks, ~96 to ~169 tools) - GDB/pwndbg over MCP:
+  load/attach by PID or name, breakpoints, registers/memory/stack, `heap`,
+  `bins`, `telescope`, `vmmap`, process I/O, and pwntools offline helpers
+  (cyclic, ELF, ROP, shellcode, fmtstr). Some forks add kernel views and
+  remote gdbserver/pwncat sessions.
+- **pwno-mcp** - stateful GDB + pwndbg container with GDB/MI control, context
+  snapshots, pwncli exploit-driver workflows.
+- **gdb-mcp** (Mistyovo) - live GDB sessions, crash triage, core dumps.
+- **pao-tools** - heap parsers, allocator detection, ROP chain construction and
+  validation, typed evidence envelopes.
+- **mcp-pwntools** - pwntools 4.15 functions as MCP tools (pack, asm, ELF,
+  process, ROP, fmtstr, cyclic).
+- **Workflow**: initialize/attach -> confirm protections -> breakpoint at input
+  or comparison -> inspect heap/registers -> prefer a reproducible pwntools
+  script for the final exploit. MCP debugging is for exploration; success is
+  measured by the service reply.
+- **Safety**: prefer stdio/loopback; debugger MCPs can execute commands and
+  write memory - never expose them publicly. Start with read-only tools.
