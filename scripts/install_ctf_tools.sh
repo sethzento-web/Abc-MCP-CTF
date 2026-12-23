@@ -834,7 +834,6 @@ print_manual() {
     fi
     if grep -qw "crypto-attacks" <<<"$manuals_lc"; then
       echo "  crypto-attacks (Coppersmith) — git clone https://github.com/jvdsn/crypto-attacks ~/.ctf-tools/crypto-attacks"
-      echo "               && pip install -r ~/.ctf-tools/crypto-attacks/requirements.txt"
       echo "               Alternative (flaky): pip install coppersmith  # no reliable PyPI package as of 2026-09"
       echo "               Pure-Python Coppersmith lattice via fpylll + sympy works without Sage"
     fi
@@ -865,7 +864,6 @@ Manual installs (cannot be automated reliably):
   SageMath   — Linux: apt install sagemath (optional — only for legacy Sage fallback snippets)
                macOS: brew install --cask sage (optional)
   crypto-attacks (Coppersmith) — git clone https://github.com/jvdsn/crypto-attacks ~/.ctf-tools/crypto-attacks
-               && pip install -r ~/.ctf-tools/crypto-attacks/requirements.txt
                Alternative (flaky): pip install coppersmith  # no reliable PyPI package as of 2026-09
                Pure-Python Coppersmith lattice via fpylll + sympy works without Sage
   steghide   — Linux: apt install steghide
@@ -938,7 +936,7 @@ verify() {
 
   # Coppersmith lattice helper — manual clone (no reliable PyPI package)
   local crypto_attacks_dir="${HOME}/.ctf-tools/crypto-attacks"
-  if [ -d "$crypto_attacks_dir/.git" ] || [ -d "$crypto_attacks_dir" ] && [ -f "$crypto_attacks_dir/requirements.txt" ]; then
+  if [ -d "$crypto_attacks_dir/.git" ] || { [ -d "$crypto_attacks_dir" ] && [ -d "$crypto_attacks_dir/attacks" ]; }; then
     found+=("crypto-attacks")
   else
     missing+=("crypto-attacks (git clone https://github.com/jvdsn/crypto-attacks ~/.ctf-tools/crypto-attacks)")

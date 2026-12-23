@@ -45,6 +45,25 @@ def skill_dirs(root: Path) -> list[Path]:
     return sorted(path.parent for path in root.glob("*/SKILL.md"))
 
 
+def _symlinks(root: Path) -> list[Path]:
+    """Return symlinks in installable paths (ignored directories are skipped)."""
+    found: list[Path] = []
+
+    def walk(directory: Path) -> None:
+        entries = sorted(directory.iterdir())
+        ignored = IGNORE(str(directory), [path.name for path in entries])
+        for path in entries:
+            if path.name in ignored:
+                continue
+            if path.is_symlink():
+                found.append(path)
+            elif path.is_dir():
+                walk(path)
+
+    walk(root)
+    return found
+
+
 def check_source(root: Path) -> list[Path]:
     skills = skill_dirs(root)
     if len(skills) != 14:
@@ -52,7 +71,7 @@ def check_source(root: Path) -> list[Path]:
     names = [path.name for path in skills]
     if len(set(names)) != len(names):
         raise ValueError("duplicate skill directory names")
-    if any(path.is_symlink() for path in root.rglob("*")):
+    if _symlinks(root):
         raise ValueError("source tree contains symlinks; refusing to install")
     for name in ("COMPETITION.md", "training/README.md"):
         if not (root / name).is_file():
