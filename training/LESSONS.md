@@ -104,6 +104,7 @@ python3 training/new_lesson.py --skill ctf-web --action lesson
 python3 training/new_lesson.py --skill ctf-web --action use
 python3 training/new_lesson.py --skill ctf-web --action rule
 python3 training/new_lesson.py --list
+python3 training/new_lesson.py --candidates
 ```
 
 Each write command reads one JSON object from stdin:
@@ -119,6 +120,8 @@ Put prerequisites and counterexamples in general_rule; label unknown failure
 causes unverified in failed. Use the [entry template](lessons/TEMPLATE.md).
 Shortened promoted entries may omit the `- Confirmed helpful uses:` field; the
 writer adds it at the end of the entry when a `use` record is appended.
+`--candidates` lists unpromoted lessons with at least two dated helpful-use
+records; those have proven themselves in reuse and are promotion candidates.
 
 ## Commit isolation
 

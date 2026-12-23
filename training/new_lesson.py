@@ -41,6 +41,7 @@ INPUT_FIELDS = {
 
 LESSON_LINE_LIMIT = 250  # max active lines per category lessons.md (promoted anchor stubs excluded)
 RULE_LINE_LIMIT = 60  # max lines in a SKILL.md Learned rules section
+PROMOTION_USE_THRESHOLD = 2  # dated helpful-use records that prove reuse
 
 
 def reject_sensitive(text: str) -> None:
@@ -278,6 +279,32 @@ def active_lesson_lines(text: str) -> int:
     return total
 
 
+def helpful_use_count(entry: str) -> int:
+    """Count dated helpful-use records inside a lesson entry."""
+    return len(re.findall(r"^  - \d{4}-\d{2}-\d{2} \|", entry, re.M))
+
+
+def promotion_candidates(root: Path) -> list[tuple[str, str, int]]:
+    """Unpromoted lessons at or above the helpful-use promotion threshold."""
+    candidates: list[tuple[str, str, int]] = []
+    for path in sorted((root / "training/lessons").glob("*/lessons.md")):
+        skill = path.parent.name
+        text = path.read_text(encoding="utf-8")
+        matches = list(re.finditer(r"^## ([a-z0-9-]+) - .+$", text, re.M))
+        for index, match in enumerate(matches):
+            end = (
+                matches[index + 1].start()
+                if index + 1 < len(matches) else len(text)
+            )
+            entry = text[match.start():end]
+            if "- Promoted to:" in entry:
+                continue
+            uses = helpful_use_count(entry)
+            if uses >= PROMOTION_USE_THRESHOLD:
+                candidates.append((skill, match.group(1), uses))
+    return candidates
+
+
 def entry_bounds(text: str, identifier: str) -> tuple[int, int, str]:
     entries = list(re.finditer(r"^## ([a-z0-9-]+) - (.+)$", text, re.M))
     for index, match in enumerate(entries):
@@ -452,6 +479,7 @@ def main() -> None:
         "--action", choices=("lesson", "use", "rule"), default="lesson"
     )
     parser.add_argument("--list", action="store_true")
+    parser.add_argument("--candidates", action="store_true")
     parser.add_argument("--root", type=Path, default=ROOT, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.list:
@@ -459,6 +487,10 @@ def main() -> None:
             (args.root / "training/lessons").glob("*/lessons.md")
         ):
             print(path.relative_to(args.root))
+        return
+    if args.candidates:
+        for skill, identifier, uses in promotion_candidates(args.root):
+            print(f"{skill}\t{identifier}\tuses={uses}")
         return
     if not args.skill:
         parser.error("--skill is required; provide a JSON object on stdin")

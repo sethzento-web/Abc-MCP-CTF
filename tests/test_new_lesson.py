@@ -550,6 +550,58 @@ def test_redaction_error_does_not_echo_input(lesson_root, monkeypatch, capsys):
     assert "redaction check failed" in captured.err
 
 
+def test_promotion_candidates_after_two_helpful_uses(lesson_root):
+    module, root = lesson_root
+    module.apply_learning(root, "ctf-web", "lesson", lesson_data())
+    use = {
+        "id": lesson_id(),
+        "date": "2026-11-21",
+        "task": "synthetic fixture B",
+        "evidence_kind": "observed_output",
+        "evidence": "Protected marker distinguished the successful response",
+    }
+    module.apply_learning(root, "ctf-web", "use", use)
+    assert module.promotion_candidates(root) == []
+    module.apply_learning(
+        root, "ctf-web", "use",
+        {**use, "date": "2026-11-22", "task": "synthetic fixture C"},
+    )
+    assert module.promotion_candidates(root) == [
+        ("ctf-web", lesson_id(), module.PROMOTION_USE_THRESHOLD)
+    ]
+    path = root / "training/lessons/ctf-web/lessons.md"
+    path.write_text(
+        path.read_text().replace(
+            "- Confirmed helpful uses:\n",
+            "- Promoted to: [example](../ctf-web/SKILL.md)\n",
+            1,
+        )
+    )
+    assert module.promotion_candidates(root) == []
+
+
+def test_candidates_cli_lists_promotion_candidates(lesson_root, monkeypatch, capsys):
+    module, root = lesson_root
+    module.apply_learning(root, "ctf-web", "lesson", lesson_data())
+    use = {
+        "id": lesson_id(),
+        "date": "2026-11-21",
+        "task": "synthetic fixture B",
+        "evidence_kind": "observed_output",
+        "evidence": "Protected marker distinguished the successful response",
+    }
+    module.apply_learning(root, "ctf-web", "use", use)
+    module.apply_learning(
+        root, "ctf-web", "use",
+        {**use, "date": "2026-11-22", "task": "synthetic fixture C"},
+    )
+    monkeypatch.setattr(
+        sys, "argv", ["new_lesson.py", "--root", str(root), "--candidates"]
+    )
+    module.main()
+    assert lesson_id() in capsys.readouterr().out
+
+
 def test_list_works_without_skill_or_title(lesson_root, monkeypatch, capsys):
     module, root = lesson_root
     module.apply_learning(root, "ctf-web", "lesson", lesson_data())

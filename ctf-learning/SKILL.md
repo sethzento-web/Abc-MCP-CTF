@@ -60,9 +60,10 @@ Otherwise add a dated helpful-use entry to the existing lesson, or write nothing
 ## Promotion and line caps
 
 `training/lessons/` is the inbox (250 active lines per category, excluding
-promoted anchor stubs; 60 lines of Learned rules). When a category nears a
-cap, or a lesson has proven itself in reuse,
-propose a promotion: add the technique as a section of the matching reference
+promoted anchor stubs; 60 lines of Learned rules). A lesson has proven itself
+in reuse at two or more dated helpful-use records (`new_lesson.py
+--candidates` lists them). When a category nears a cap, or a lesson has proven
+itself in reuse, propose a promotion: add the technique as a section of the matching reference
 file, then shorten the lesson to its heading, its evidence line, its
 `- Confirmed helpful uses:` field (keeping recorded uses), and a `Promoted to:`
 link so existing rule links keep working. Show the exact diff and wait for
