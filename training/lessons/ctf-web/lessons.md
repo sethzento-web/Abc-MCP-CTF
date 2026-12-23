@@ -11,6 +11,8 @@
 ## ctf-web-2026-11-24-client-controlled-header-access-gate-bypass - Client-controlled header access gate bypass
 - Evidence / verification status: verified; observed_output: A direct request was denied; adding the Referer value named in the denial returned the protected page and the next credential. The studied writeup uses the same pattern with a User-Agent gate.
 - Promoted to: [Client-controlled header-gate variant](../../../ctf-web/auth-and-access.md#host-header-bypass)
+- Confirmed helpful uses:
+  - 2026-12-23 | DUCTF 2025 web sodium (hard): RPC allowlist gate behind Pound reverse proxy | observed_output: The RPC 403 response named the allowlisted loopback value, so replaying X-Forwarded-For with that loopback value changed 403 Access denied into an accepted stats request in the local lab
 
 ## ctf-web-2026-11-24-php-session-file-newline-injection - PHP session file newline injection
 - Evidence / verification status: verified; observed_output: After the newline injection, the next request with the same session ID reported an admin session and returned the next credential; the initial request reported a regular user.
