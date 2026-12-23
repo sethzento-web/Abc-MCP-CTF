@@ -39,6 +39,19 @@ Stalled after three tests? Run the [Hard challenges](../COMPETITION.md#hard-chal
 
 After the exercise: run the [Learning loop](../COMPETITION.md#learning-loop) debrief and record the reusable cue.
 
+## Fast Pattern Map
+
+| Symptom / clue | Try first | Reference |
+|---|---|---|
+| Domain, DNS, WHOIS, Google dorks, Wayback, GitHub | enumerate records, archives, dorks | [web-and-dns.md](web-and-dns.md) |
+| Username / social profile | cross-platform enumeration, platform APIs | [social-media.md](social-media.md) |
+| Image EXIF, reverse image, geolocation | metadata, reverse search, maps/overpass | [geolocation-and-media.md](geolocation-and-media.md) |
+| JS-rendered page, screenshot, interactive browse | Playwright MCP flows | [tools-mcp.md](tools-mcp.md) |
+| Homoglyph steganography | map lookalike characters to bits | [social-media.md](social-media.md) |
+| Service banner / fingerprint mismatch | nmap fingerprinting, banner validation | [web-and-dns.md](web-and-dns.md) |
+
+No row matches? Read [Additional Resources](#additional-resources) and grep the reference files before assuming the technique is missing.
+
 ## Prerequisites
 
 **Python packages (all platforms):**

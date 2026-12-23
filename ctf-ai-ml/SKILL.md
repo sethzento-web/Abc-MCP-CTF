@@ -41,6 +41,18 @@ Stalled after three tests? Run the [Hard challenges](../COMPETITION.md#hard-chal
 
 After the exercise: run the [Learning loop](../COMPETITION.md#learning-loop) debrief and record the reusable cue.
 
+## Fast Pattern Map
+
+| Symptom / clue | Try first | Reference |
+|---|---|---|
+| Chatbot / prompt / system prompt | injection, override, tool abuse, extraction | [llm-attacks.md](llm-attacks.md) |
+| Classifier or image model | FGSM/PGD/C&W within the stated norm budget | [adversarial-ml.md](adversarial-ml.md) |
+| Weights file (pickle/safetensors/ONNX) | inspect structure, diff, search layers | [model-attacks.md](model-attacks.md) |
+| LoRA adapter / model extraction / inversion | scaling rules and weight math | [model-attacks.md](model-attacks.md) |
+| Training-time manipulation | poisoning, backdoor detection | [adversarial-ml.md](adversarial-ml.md) |
+
+No row matches? Read [Additional Resources](#additional-resources) and grep the reference files before assuming the technique is missing.
+
 ## Prerequisites
 
 **Python packages (all platforms):**

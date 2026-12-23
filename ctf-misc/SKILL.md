@@ -47,6 +47,25 @@ After the exercise: run the [Learning loop](../COMPETITION.md#learning-loop) deb
 
 One-shot decode helper: `python3 scripts/ctf_quick.py auto-decode '<blob>'` (layered encodings + flag candidates).
 
+## Fast Pattern Map
+
+| Symptom / clue | Try first | Reference |
+|---|---|---|
+| Several nested encodings | decode layer by layer (`scripts/ctf_quick.py auto-decode`); preserve bytes | [encodings.md](encodings.md), [encodings-advanced.md](encodings-advanced.md) |
+| Weird alphabet / custom encoding | identify the alphabet; check UTF-16, pixel, RTF, Verilog | [encodings-advanced.md](encodings-advanced.md) |
+| Restricted Python eval/exec | enumerate allowed globals/builtins; class chains, f-strings | [pyjails.md](pyjails.md) |
+| Restricted bash / shell | builtins, HISTFILE, `bash -v`, ctypes | [bashjails.md](bashjails.md) |
+| Esolang / whitespace / Brainfuck | identify, run, instrument | [encodings.md](encodings.md), [games-and-vms-2.md](games-and-vms-2.md) |
+| Puzzle with constraints | Z3/SAT; model the exact constraints | [games-and-vms.md](games-and-vms.md) |
+| Game / strategy / minimax | Sprague-Grundy, minimax, cycle-following | [games-and-vms.md](games-and-vms.md), [games-and-vms-3.md](games-and-vms-3.md) |
+| Audio / QR / radio | spectrogram, QR decode, SDR | [audio.md](audio.md), [rf-sdr.md](rf-sdr.md) |
+| DNS oddities / exfil | TXT, zone transfer, ECS, rebinding | [dns.md](dns.md) |
+| Local Linux privesc | sudo wildcards, SUID, cron, NFS | [linux-privesc.md](linux-privesc.md) |
+| Custom VM / game server | state transfer, sandbox escape | [games-and-vms.md](games-and-vms.md), [games-and-vms-2.md](games-and-vms-2.md) |
+| CTFd platform automation | API token flow | [ctfd-navigation.md](ctfd-navigation.md) |
+
+No row matches? Read [Additional Resources](#additional-resources) and grep the reference files before assuming the technique is missing.
+
 ## Prerequisites
 
 **Python packages (all platforms):**

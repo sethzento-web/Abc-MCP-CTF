@@ -43,6 +43,27 @@ After the exercise: run the [Learning loop](../COMPETITION.md#learning-loop) deb
 
 One-shot cyclic helpers: `python3 scripts/ctf_quick.py cyclic` and `cyclic-find <value>`.
 
+## Fast Pattern Map
+
+| Symptom / clue | Try first | Reference |
+|---|---|---|
+| Crash with cyclic pattern; saved RIP overwritten | find the offset; non-PIE -> ret2win; PIE -> leak first | [overflow-basics.md](overflow-basics.md), [rop-and-shellcode.md](rop-and-shellcode.md) |
+| `printf(user_input)` | `%p` leak, `%n` write, GOT/return overwrite | [format-string.md](format-string.md) |
+| No PIE + partial RELRO | GOT overwrite | [rop-and-shellcode.md](rop-and-shellcode.md) |
+| PIE / ASLR | leak via puts/printf/format string, compute the base | [rop-and-shellcode.md](rop-and-shellcode.md), [format-string.md](format-string.md) |
+| Canary present | leak the canary (format string or byte-wise brute on a forking server) | [overflow-basics.md](overflow-basics.md), [format-string.md](format-string.md) |
+| NX enabled | ROP / ret2libc / ret2csu / SROP | [rop-and-shellcode.md](rop-and-shellcode.md), [rop-advanced.md](rop-advanced.md) |
+| seccomp filter | ORW chain with open/read/write; check allowed syscalls first | [rop-advanced.md](rop-advanced.md) |
+| Menu with malloc/free, UAF, double free | tcache/fastbin/unsorted-bin grooming | [heap-techniques.md](heap-techniques.md), [heap-techniques-2.md](heap-techniques-2.md) |
+| `_IO_FILE`, vtable, stdout leak | FSOP chains | [heap-fsop.md](heap-fsop.md) |
+| Kernel module / ioctl / device | kernel exploit + KASLR/SMEP/SMAP bypass | [kernel.md](kernel.md), [kernel-bypass.md](kernel-bypass.md) |
+| Kernel heap / SLUB / race | kernel heap techniques, cross-cache, userfaultfd | [kernel-techniques.md](kernel-techniques.md) |
+| Sandbox or VM escape | emulator escape, restricted shell, FUSE | [sandbox-escape.md](sandbox-escape.md) |
+| Length/sign/truncation bug in source | integer truncation, OOB read/write | [advanced.md](advanced.md), [advanced-exploits.md](advanced-exploits.md) |
+| Binary does not make sense yet | switch to ctf-reverse before trying to exploit | [attack-playbook.md](attack-playbook.md), [static-signals.md](static-signals.md) |
+
+No row matches? Read [Additional Resources](#additional-resources) and grep the reference files before assuming the technique is missing.
+
 ## Prerequisites
 
 **Python packages (all platforms):**

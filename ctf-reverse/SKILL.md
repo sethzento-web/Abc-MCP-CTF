@@ -42,6 +42,30 @@ Stalled after three tests? Run the [Hard challenges](../COMPETITION.md#hard-chal
 
 After the exercise: run the [Learning loop](../COMPETITION.md#learning-loop) debrief and record the reusable cue.
 
+## Fast Pattern Map
+
+| Symptom / clue | Try first | Reference |
+|---|---|---|
+| Plain-looking flag or hint in data | `strings -a` (include UTF-16) before reversing | [tools.md](tools.md) |
+| Prints Correct/Wrong after input | xrefs to the message; find the validator | [patterns.md](patterns.md) |
+| `ltrace`/`strace` shows `strcmp`/`memcmp` | breakpoint or hook the compare arguments | [tools-dynamic.md](tools-dynamic.md) |
+| Per-byte transform then compare | identify `transform(input)==const` vs `input==transform(const)`; invert | [patterns.md](patterns.md) |
+| `memcmp` argument order unclear | check comparison direction and width | [patterns.md](patterns.md) |
+| Custom VM / unusual bytecode | map opcodes, lift, emulate | [patterns.md](patterns.md), [unicorn-emulation.md](unicorn-emulation.md) |
+| Packed / high entropy / UPX | unpack, check sections and imports | [tools.md](tools.md), [anti-analysis.md](anti-analysis.md) |
+| Anti-debug / anti-VM / timing checks | patch the check; Frida/ScyllaHide; attach late | [anti-analysis.md](anti-analysis.md), [anti-analysis-ctf.md](anti-analysis-ctf.md) |
+| Depends on runtime state or heap | dump memory at the comparison, replay | [patterns-runtime.md](patterns-runtime.md) |
+| Python bytecode (`pyc`) | decompile; match the Python version/opcodes | [languages.md](languages.md) |
+| Go / Rust / Swift / Kotlin / C++ binary | platform-aware decompilation | [languages-compiled.md](languages-compiled.md) |
+| Android / Electron / Node / Roblox / Godot | platform-specific extraction | [languages-platforms.md](languages-platforms.md) |
+| WASM / .NET / odd platform | identify the runtime and its tooling | [platforms.md](platforms.md), [tools.md](tools.md) |
+| Obfuscated arithmetic (MBA) | simplification before solving | [mba-simplification.md](mba-simplification.md) |
+| Hand inversion too slow | symbolic execution (angr, Z3) or emulation | [tools-dynamic.md](tools-dynamic.md), [tools-emulation.md](tools-emulation.md) |
+| Need decompiler output at scale | r2/r2ghidra batch, dogbolt, Ghidra headless | [radare2-r2pipe.md](radare2-r2pipe.md), [tools.md](tools.md) |
+| Firmware / hardware target | UART/JTAG extraction, platform RE | [platforms.md](platforms.md), [platforms-hardware.md](platforms-hardware.md) |
+
+No row matches? Read [Additional Resources](#additional-resources) and grep the reference files before assuming the technique is missing.
+
 ## Prerequisites
 
 **Python packages (all platforms):**

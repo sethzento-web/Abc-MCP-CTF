@@ -41,6 +41,29 @@ Stalled after three tests? Run the [Hard challenges](../COMPETITION.md#hard-chal
 
 After the exercise: run the [Learning loop](../COMPETITION.md#learning-loop) debrief and record the reusable cue.
 
+## Fast Pattern Map
+
+| Symptom / clue | Try first | Reference |
+|---|---|---|
+| Unknown file / extension mismatch | `file`, magic bytes, `binwalk -e`, entropy | [steganography.md](steganography.md) |
+| Image (PNG/JPEG/GIF/BMP) | `exiftool`, `zsteg`, `stegsolve`, bitplanes, LSB | [stego-image.md](stego-image.md), [stego-advanced-2.md](stego-advanced-2.md) |
+| PNG broken or odd dimensions | brute-force width/height against the IHDR CRC | [steganography.md](steganography.md) |
+| Audio | spectrogram, FFT, DTMF, SSTV, Morse | [stego-advanced.md](stego-advanced.md) |
+| Video | frame diff/averaging, reversed audio, format tricks | [stego-advanced-2.md](stego-advanced-2.md) |
+| PCAP with cleartext | `tshark` fields, HTTP objects, DNS, TLS keylog | [network.md](network.md) |
+| PCAP covert / timing / custom | timing intervals, covert channels, DNS encoding | [network-advanced.md](network-advanced.md) |
+| Disk image | `mmls`, `fls`, `icat`; deleted files | [disk-recovery.md](disk-recovery.md), [disk-advanced.md](disk-advanced.md) |
+| Memory dump | Volatility 3 (`pslist`, `cmdline`, `filescan`) | [disk-and-memory.md](disk-and-memory.md) |
+| Windows artifacts / event logs / registry | evtx, hives, shellbags, USN, Recycle Bin | [windows.md](windows.md) |
+| Office / PDF document | Ole10Native, VBA, hidden sheets, PDF streams | [office-document-forensics.md](office-document-forensics.md) |
+| Linux app / browser artifacts | browser history, credentials, Docker, logs | [linux-forensics.md](linux-forensics.md) |
+| USB / HID / Bluetooth | keyboard/mouse capture, LED Morse | [peripheral-capture.md](peripheral-capture.md) |
+| Hardware signal / device audio | VGA/HDMI decode, UART WAV, CD audio | [signals-and-hardware.md](signals-and-hardware.md) |
+| 3D print file | PrusaSlicer G-code, heatshrink | [3d-printing.md](3d-printing.md) |
+| Logs cleared / gaps | reconstruct from backups, registry, memory | [windows.md](windows.md) |
+
+No row matches? Read [Additional Resources](#additional-resources) and grep the reference files before assuming the technique is missing.
+
 ## Prerequisites
 
 **Python packages (all platforms):**

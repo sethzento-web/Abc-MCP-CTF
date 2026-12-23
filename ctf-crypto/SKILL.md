@@ -46,6 +46,31 @@ After the exercise: run the [Learning loop](../COMPETITION.md#learning-loop) deb
 
 One-shot crypto helpers: `python3 scripts/ctf_quick.py xor-crack|caesar-bruteforce|vigenere-crack|frequency|hash-identify ...` (from the repository root).
 
+## Fast Pattern Map
+
+| Symptom / clue | Try first | Reference |
+|---|---|---|
+| Two moduli share a factor | `gcd(n1, n2)`; factor both, decrypt, confirm re-encryption | [rsa-attacks-2.md](rsa-attacks-2.md) |
+| Small `e` (3/5/17), short unpadded message | exact e-th root of `c` (or `c + k*n` if wrapped) | [rsa-attacks.md](rsa-attacks.md) |
+| Same message to several moduli | Hastad broadcast (CRT + root); linear padding via Coppersmith | [rsa-attacks.md](rsa-attacks.md) |
+| Same modulus, two coprime exponents | common-modulus attack (Bezout), watch negative powers | [rsa-attacks.md](rsa-attacks.md) |
+| Given `p+q`, close primes, many primes, small factors | `phi = n - (p+q) + 1`; Fermat; trial division | [rsa-attacks.md](rsa-attacks.md), [rsa-attacks-2.md](rsa-attacks-2.md) |
+| Huge `e`, tiny `d`, or leaked `dp`/`dq`/`d` | Wiener, Boneh-Durfee, partial-key recovery | [rsa-attacks.md](rsa-attacks.md), [rsa-attacks-2.md](rsa-attacks-2.md) |
+| Decryption oracle / padding error / parity bit | Bleichenbacher/Manger, parity oracles, low-exponent signature forgery | [rsa-attacks.md](rsa-attacks.md), [modern-ciphers-2.md](modern-ciphers-2.md) |
+| Equal ciphertext blocks / repeated 16-byte blocks | ECB: byte-at-a-time, cut-and-paste, block splice | [modern-ciphers.md](modern-ciphers.md), [modern-ciphers-2.md](modern-ciphers-2.md) |
+| Padding error / tamperable CBC / IV reuse | CBC padding oracle, bit flip, error oracle | [modern-ciphers.md](modern-ciphers.md), [modern-ciphers-3.md](modern-ciphers-3.md) |
+| Same nonce/IV/keystream across messages | CTR/GCM reuse, `C1 xor C2 = P1 xor P2`, Poly1305 forbidden attack | [modern-ciphers-4.md](modern-ciphers-4.md) |
+| Bitstream, LFSR, many outputs | Berlekamp-Massey, correlation, GF(2) linear algebra | [stream-ciphers.md](stream-ciphers.md) |
+| Predictable outputs (MT/LCG/xorshift/time seed) | state recovery (`randcrack`, Z3), seeded-RNG matching | [prng.md](prng.md), [prng-attacks.md](prng-attacks.md) |
+| ECDSA/DSA reused `r`, shared prime, small subgroup | nonce reuse, GCD, invalid/torsion points | [ecc-attacks.md](ecc-attacks.md) |
+| Partial bits, small roots, hints | Coppersmith, LLL/BKZ, HNP, LWE/CVP | [lattice-and-lwe.md](lattice-and-lwe.md), [advanced-math.md](advanced-math.md) |
+| Custom hash/CRC/XOR pipeline over GF(2) | build a linear system; Gaussian elimination | [advanced-math.md](advanced-math.md) |
+| Classical text / repeating shifts | frequency, IoC/Kasiski, Vigenere, affine, transposition | [classic-ciphers.md](classic-ciphers.md) |
+| Exotic group or algebraic structure | identify the group/operation; map to the known attack | [exotic-crypto.md](exotic-crypto.md), [exotic-crypto-2.md](exotic-crypto-2.md) |
+| Post-quantum parameters | ML-KEM / ML-DSA / Falcon recognition | [post-quantum.md](post-quantum.md) |
+
+No row matches? Read [Additional Resources](#additional-resources) and grep the reference files before assuming the technique is missing.
+
 ## Prerequisites
 
 **Python packages (all platforms):**
