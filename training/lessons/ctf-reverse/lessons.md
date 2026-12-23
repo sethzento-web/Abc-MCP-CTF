@@ -160,6 +160,7 @@
 - Evidence / verification status: verified; observed_output: Re-encoding the recovered payload with chal.js produced a file with the same sha256 as exfil.jpg and 0 differing DCT coefficients; the decoder matched all 21 known encoder outputs for payloads of 0 to 256 bytes and up to 17 chunks. No outside help used.
 - Generalizable rule and prerequisites: For obfuscated JavaScript with a native helper, instrument call/apply sites and Buffer methods at runtime to recover the real builtins and dataflow before writing any decoder. When a payload hides in JPEG DCT AC coefficients, replay the PRNG-driven Fisher-Yates shuffle to map carriers, and prove the inverse by feeding the payload back through the encoder for a byte-identical file.
 - Confirmed helpful uses:
+  - 2026-12-23 | L3akCTF 2025 rev I Did a Thing: obfuscated JS custom VM with source-hash anti-tamper | observed_output: Runtime instrumentation of VM dispatch and closures plus Buffer.from preload hooks recovered the cipher and timestamp, and byte-identical re-encryption with the unmodified script validated the result
 
 ## ctf-reverse-2026-12-23-preload-hook-for-self-hash-js-anti-tamper-and-mtime-key-brut - Preload hook for self-hash JS anti-tamper and mtime key brute
 - Date: 2026-12-23
