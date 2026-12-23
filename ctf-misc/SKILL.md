@@ -45,6 +45,8 @@ Stalled after three tests? Run the [Hard challenges](../COMPETITION.md#hard-chal
 
 After the exercise: run the [Learning loop](../COMPETITION.md#learning-loop) debrief and record the reusable cue.
 
+One-shot decode helper: `python3 scripts/ctf_quick.py auto-decode '<blob>'` (layered encodings + flag candidates).
+
 ## Prerequisites
 
 **Python packages (all platforms):**

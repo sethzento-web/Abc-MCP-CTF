@@ -44,6 +44,8 @@ Stalled after three tests? Run the [Hard challenges](../COMPETITION.md#hard-chal
 
 After the exercise: run the [Learning loop](../COMPETITION.md#learning-loop) debrief and record the reusable cue.
 
+One-shot crypto helpers: `python3 scripts/ctf_quick.py xor-crack|caesar-bruteforce|vigenere-crack|frequency|hash-identify ...` (from the repository root).
+
 ## Prerequisites
 
 **Python packages (all platforms):**

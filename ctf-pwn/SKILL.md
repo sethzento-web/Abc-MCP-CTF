@@ -41,6 +41,8 @@ Stalled after three tests? Run the [Hard challenges](../COMPETITION.md#hard-chal
 
 After the exercise: run the [Learning loop](../COMPETITION.md#learning-loop) debrief and record the reusable cue.
 
+One-shot cyclic helpers: `python3 scripts/ctf_quick.py cyclic` and `cyclic-find <value>`.
+
 ## Prerequisites
 
 **Python packages (all platforms):**

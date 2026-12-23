@@ -1,0 +1,795 @@
+#!/usr/bin/env python3
+"""One-shot deterministic helpers for first-look CTF operations.
+
+Subcommands:
+    auto-decode DATA      peel layered encodings; report chains and flag candidates
+    xor-crack DATA        single-byte, known-plaintext and repeating-key XOR candidates
+    caesar-bruteforce T   all 25 shifts ranked by English likelihood
+    frequency T           letter frequencies, bigrams and index of coincidence
+    vigenere-crack T      recover a Vigenere key with IoC and chi-squared
+    hash-identify H       guess a hash format from its length and prefix
+    cyclic [N]            pwntools-compatible cyclic pattern (default 200)
+    cyclic-find VALUE     offset of a crash value in the cyclic pattern
+    jwt-decode TOKEN      decode a JWT header and payload (no verification)
+    jwt-forge             build a token from a JSON payload (HS256/384/512 or none)
+    flag-scan DATA|FILE   print distinct flag-shaped candidates
+
+Use `--json` for machine-readable output. The flag regex defaults to
+`[A-Za-z0-9_\\-]{2,32}\\{[^{}\\s]{1,256}\\}` and can be overridden with
+CTF_FLAG_REGEX. Helpers narrow a lead; they never replace verification against
+the challenge checker.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import gzip
+import hashlib
+import hmac
+import html
+import itertools
+import json
+import math
+import os
+import re
+import sys
+import urllib.parse
+import zlib
+from collections import Counter
+from pathlib import Path
+
+DEFAULT_FLAG_REGEX = r"[A-Za-z0-9_\-]{2,32}\{[^{}\s]{1,256}\}"
+PRINTABLE = set(range(0x20, 0x7F)) | {0x09, 0x0A, 0x0D}
+
+B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+
+MORSE = {
+    ".-": "A", "-...": "B", "-.-.": "C", "-..": "D", ".": "E", "..-.": "F",
+    "--.": "G", "....": "H", "..": "I", ".---": "J", "-.-": "K", ".-..": "L",
+    "--": "M", "-.": "N", "---": "O", ".--.": "P", "--.-": "Q", ".-.": "R",
+    "...": "S", "-": "T", "..-": "U", "...-": "V", ".--": "W", "-..-": "X",
+    "-.--": "Y", "--..": "Z", "-----": "0", ".----": "1", "..---": "2",
+    "...--": "3", "....-": "4", ".....": "5", "-....": "6", "--...": "7",
+    "---..": "8", "----.": "9", ".-.-.-": ".", "--..--": ",", "..--..": "?",
+    "-.-.--": "!", "-....-": "-", "-..-.": "/", ".--.-.": "@", "-.--.": "(",
+    "-.--.-": ")", "..--.-": "_", "---...": ":", "-...-": "=", ".-.-.": "+",
+    ".----.": "'", ".-..-.": '"',
+}
+
+ENGLISH_FREQ = {
+    "a": 8.167, "b": 1.492, "c": 2.782, "d": 4.253, "e": 12.702, "f": 2.228,
+    "g": 2.015, "h": 6.094, "i": 6.966, "j": 0.153, "k": 0.772, "l": 4.025,
+    "m": 2.406, "n": 6.749, "o": 7.507, "p": 1.929, "q": 0.095, "r": 5.987,
+    "s": 6.327, "t": 9.056, "u": 2.758, "v": 0.978, "w": 2.360, "x": 0.150,
+    "y": 1.974, "z": 0.074,
+}
+
+
+def flag_regex() -> re.Pattern:
+    return re.compile(os.environ.get("CTF_FLAG_REGEX", DEFAULT_FLAG_REGEX))
+
+
+def find_flags(text: str | bytes) -> list[str]:
+    if isinstance(text, bytes):
+        text = text.decode("latin-1")
+    found: list[str] = []
+    for match in flag_regex().finditer(text):
+        if match.group(0) not in found:
+            found.append(match.group(0))
+    return found
+
+
+def looks_like_flag(flags: list[str]) -> bool:
+    """The default regex matches any word{...}; trust only flag-like prefixes unless
+    the caller set CTF_FLAG_REGEX for the event."""
+    if os.environ.get("CTF_FLAG_REGEX"):
+        return bool(flags)
+    return any(re.match(r"(?i)\w*(flag|ctf|key)", f) for f in flags)
+
+
+def clip(text: str, limit: int = 400) -> str:
+    return text if len(text) <= limit else text[: limit - 3] + "..."
+
+
+def printable_ratio(data: bytes) -> float:
+    if not data:
+        return 0.0
+    return sum(1 for x in data if x in PRINTABLE) / len(data)
+
+
+def to_text(data: bytes) -> str:
+    return data.decode("utf-8", errors="backslashreplace")
+
+
+# --------------------------------------------------------------------------- decoders
+
+def _strict_b64(s: str) -> bytes:
+    t = re.sub(r"\s+", "", s)
+    if len(t) < 4 or not re.fullmatch(r"[A-Za-z0-9+/\-_]+={0,2}", t):
+        raise ValueError
+    t = t.replace("-", "+").replace("_", "/").rstrip("=")
+    return base64.b64decode(t + "=" * (-len(t) % 4), validate=True)
+
+
+def _strict_b32(s: str) -> bytes:
+    t = re.sub(r"\s+", "", s).upper()
+    if len(t) < 8 or not re.fullmatch(r"[A-Z2-7]+=*", t):
+        raise ValueError
+    t = t.rstrip("=")
+    return base64.b32decode(t + "=" * (-len(t) % 8))
+
+
+def _strict_hex(s: str) -> bytes:
+    t = re.sub(r"0[xX]|\\x|[\s:,]", "", s)
+    if len(t) < 2 or len(t) % 2 or not re.fullmatch(r"[0-9a-fA-F]+", t):
+        raise ValueError
+    return bytes.fromhex(t)
+
+
+def _strict_binary(s: str) -> bytes:
+    t = re.sub(r"\s+", "", s)
+    if len(t) < 8 or len(t) % 8 or not re.fullmatch(r"[01]+", t):
+        raise ValueError
+    return bytes(int(t[i : i + 8], 2) for i in range(0, len(t), 8))
+
+
+def _strict_decimal(s: str) -> bytes:
+    parts = re.split(r"[\s,]+", s.strip())
+    if len(parts) < 2 or not all(p.isdigit() and int(p) < 256 for p in parts):
+        raise ValueError
+    return bytes(int(p) for p in parts)
+
+
+def _strict_octal(s: str) -> bytes:
+    parts = re.split(r"[\s,]+", s.strip())
+    if len(parts) < 2 or not all(
+        re.fullmatch(r"[0-7]{1,3}", p) and int(p, 8) < 256 for p in parts
+    ):
+        raise ValueError
+    return bytes(int(p, 8) for p in parts)
+
+
+def _b58decode(s: str) -> bytes:
+    n = 0
+    for ch in s:
+        n = n * 58 + B58.index(ch)
+    body = n.to_bytes((n.bit_length() + 7) // 8, "big") if n else b""
+    return b"\x00" * (len(s) - len(s.lstrip("1"))) + body
+
+
+def _strict_b58(s: str) -> bytes:
+    t = s.strip()
+    if len(t) < 4 or not all(c in B58 for c in t):
+        raise ValueError
+    return _b58decode(t)
+
+
+def _strict_b85(s: str) -> bytes:
+    t = s.strip()
+    if len(t) < 5:
+        raise ValueError
+    return base64.b85decode(t)
+
+
+def _strict_a85(s: str) -> bytes:
+    t = s.strip()
+    if len(t) < 5:
+        raise ValueError
+    return base64.a85decode(t, adobe=t.startswith("<~"))
+
+
+def _strict_url(s: str) -> bytes:
+    if not re.search(r"%[0-9a-fA-F]{2}", s):
+        raise ValueError
+    return urllib.parse.unquote_to_bytes(s)
+
+
+def _strict_html(s: str) -> bytes:
+    if not re.search(r"&(#\d+|#x[0-9a-fA-F]+|[a-z]+);", s):
+        raise ValueError
+    return html.unescape(s).encode("utf-8")
+
+
+def _strict_morse(s: str) -> bytes:
+    t = s.strip()
+    if not re.fullmatch(r"[.\-/\s|]+", t) or not re.search(r"[.\-]", t):
+        raise ValueError
+    words = re.split(r"\s*[/|]\s*|\s{3,}", t)
+    return " ".join(
+        "".join(MORSE[c] for c in word.split()) for word in words
+    ).encode("utf-8")
+
+
+def _strict_zlib(s: str) -> bytes:
+    return zlib.decompress(s.encode("latin-1"))
+
+
+def _strict_gzip(s: str) -> bytes:
+    return gzip.decompress(s.encode("latin-1"))
+
+
+DECODERS = {
+    "base64": _strict_b64,
+    "base32": _strict_b32,
+    "hex": _strict_hex,
+    "binary": _strict_binary,
+    "decimal": _strict_decimal,
+    "octal": _strict_octal,
+    "base58": _strict_b58,
+    "base85": _strict_b85,
+    "ascii85": _strict_a85,
+    "url": _strict_url,
+    "html_entities": _strict_html,
+    "morse": _strict_morse,
+    "zlib": _strict_zlib,
+    "gzip": _strict_gzip,
+}
+
+
+def caesar(text: str, shift: int) -> str:
+    out = []
+    for ch in text:
+        if "a" <= ch <= "z":
+            out.append(chr((ord(ch) - 97 + shift) % 26 + 97))
+        elif "A" <= ch <= "Z":
+            out.append(chr((ord(ch) - 65 + shift) % 26 + 65))
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def rot47(text: str) -> str:
+    return "".join(
+        chr(33 + (ord(c) - 33 + 47) % 94) if 33 <= ord(c) <= 126 else c for c in text
+    )
+
+
+def atbash(text: str) -> str:
+    out = []
+    for ch in text:
+        if "a" <= ch <= "z":
+            out.append(chr(219 - ord(ch)))
+        elif "A" <= ch <= "Z":
+            out.append(chr(155 - ord(ch)))
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def auto_decode(data: str, max_depth: int = 8) -> list[dict]:
+    """Breadth-first layered decoding; letter substitutions are kept only on a flag hit."""
+    start = data.strip()
+    seen = {start}
+    results: list[dict] = []
+    frontier = [(start, [])]
+    for _ in range(max_depth):
+        nxt = []
+        for text, chain in frontier:
+            for name, fn in DECODERS.items():
+                try:
+                    raw = fn(text)
+                except Exception:
+                    continue
+                if not raw or len(raw) > 200_000:
+                    continue
+                decoded = raw.decode("latin-1")
+                if decoded in seen:
+                    continue
+                seen.add(decoded)
+                flags = find_flags(decoded)
+                if printable_ratio(raw) >= 0.85 or flags:
+                    results.append({
+                        "chain": chain + [name],
+                        "output": decoded,
+                        "length": len(raw),
+                        "flags": flags,
+                    })
+                nxt.append((decoded, chain + [name]))
+        frontier = nxt[:60]
+        if not frontier:
+            break
+    seeds = [(start, [])] + [(r["output"], r["chain"]) for r in results[:200]]
+    for text, chain in seeds:
+        candidates = [("rot47", rot47(text)), ("atbash", atbash(text)),
+                      ("reverse", text[::-1])]
+        candidates += [(f"rot:{k}", caesar(text, k)) for k in range(1, 26)]
+        for name, out in candidates:
+            flags = find_flags(out)
+            if flags and looks_like_flag(flags) and out not in seen:
+                seen.add(out)
+                results.append({
+                    "chain": chain + [name], "output": out,
+                    "length": len(out), "flags": flags,
+                })
+    results.sort(key=lambda r: (not looks_like_flag(r["flags"]), len(r["chain"])))
+    return results
+
+
+# --------------------------------------------------------------------------- scoring/ciphers
+
+def english_score(data: bytes) -> float:
+    score = 0.0
+    for x in data:
+        ch = chr(x).lower()
+        if ch in ENGLISH_FREQ:
+            score += ENGLISH_FREQ[ch]
+        elif ch == " ":
+            score += 13
+        elif x not in (0x09, 0x0A, 0x0D) and not 0x20 <= x < 0x7F:
+            score -= 20
+    return score / max(1, len(data))
+
+
+def chi_squared(letters: str) -> float:
+    n = len(letters)
+    if not n:
+        return float("inf")
+    counts = Counter(letters)
+    return sum(
+        (counts.get(ch, 0) - n * freq / 100) ** 2 / (n * freq / 100)
+        for ch, freq in ENGLISH_FREQ.items()
+    )
+
+
+def caesar_bruteforce(text: str) -> list[dict]:
+    rows = []
+    for shift in range(1, 26):
+        out = caesar(text, shift)
+        rows.append({
+            "shift": shift,
+            "output": clip(out, 500),
+            "flags": find_flags(out),
+            "score": round(english_score(out.encode("latin-1", "replace")), 2),
+        })
+    rows.sort(key=lambda row: (not row["flags"], -row["score"]))
+    return rows
+
+
+def frequency_analysis(text: str) -> dict:
+    letters = [c for c in text.lower() if c.isascii() and c.isalpha()]
+    n = len(letters)
+    counts = Counter(letters)
+    bigrams = Counter("".join(letters[i : i + 2]) for i in range(n - 1))
+    ioc = (
+        sum(v * (v - 1) for v in counts.values()) / (n * (n - 1)) if n > 1 else 0.0
+    )
+    return {
+        "letters": n,
+        "letter_frequency": [
+            (ch, round(v / n * 100, 2)) for ch, v in counts.most_common()
+        ] if n else [],
+        "top_bigrams": bigrams.most_common(15),
+        "index_of_coincidence": round(ioc, 4),
+        "hint": "IoC near 0.066 suggests monoalphabetic (Caesar/substitution); "
+                "near 0.038 suggests polyalphabetic (Vigenere) or random data. "
+                "English order: etaoinshrdlcumwfgypbvkjxqz.",
+    }
+
+
+def vigenere(text: str, key: str, decrypt: bool = True) -> str:
+    shifts = [ord(c) - 97 for c in key.lower() if c.isalpha()]
+    if not shifts:
+        raise ValueError("key must contain letters")
+    out, index = [], 0
+    for ch in text:
+        if ch.isascii() and ch.isalpha():
+            shift = shifts[index % len(shifts)] * (-1 if decrypt else 1)
+            out.append(caesar(ch, shift))
+            index += 1
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def vigenere_crack(text: str, max_key_length: int = 20) -> list[dict]:
+    letters = "".join(c for c in text.lower() if c.isascii() and c.isalpha())
+    if len(letters) < 10:
+        raise ValueError("need more ciphertext letters")
+
+    def ioc(s: str) -> float:
+        n = len(s)
+        if n < 2:
+            return 0.0
+        return sum(v * (v - 1) for v in Counter(s).values()) / (n * (n - 1))
+
+    limit = max(1, min(max_key_length, len(letters) // 15))
+    scored = []
+    for length in range(1, limit + 1):
+        cols = [letters[i::length] for i in range(length)]
+        scored.append((sum(ioc(c) for c in cols) / length, length))
+    best = max(score for score, _ in scored)
+    cut = max(0.045, best * 0.78)
+    lengths = sorted({l for score, l in scored if score >= cut})[:6]
+    candidates: dict[str, dict] = {}
+    for length in lengths:
+        key = ""
+        for col in (letters[i::length] for i in range(length)):
+            shift = min(range(26), key=lambda k: chi_squared(caesar(col, -k)))
+            key += chr(97 + shift)
+        period = next(
+            p for p in range(1, len(key) + 1)
+            if key == (key[:p] * len(key))[: len(key)]
+        )
+        key = key[:period]
+        if key in candidates:
+            continue
+        plain = vigenere(text, key)
+        candidates[key] = {
+            "key": key,
+            "key_length": len(key),
+            "chi_squared": round(
+                chi_squared("".join(c for c in plain.lower()
+                                    if c.isascii() and c.isalpha())), 1
+            ),
+            "plaintext": clip(plain, 600),
+            "flags": find_flags(plain),
+        }
+    return list(candidates.values())
+
+
+# --------------------------------------------------------------------------- XOR
+
+def xor_bytes(data: bytes, key: bytes) -> bytes:
+    return bytes(b ^ key[i % len(key)] for i, b in enumerate(data))
+
+
+def _load_bytes(value: str, fmt: str) -> bytes:
+    if fmt == "text":
+        return value.encode()
+    if fmt == "hex":
+        clean = re.sub(r"0[xX]|\\x|[^0-9a-fA-F]", "", value)
+        return bytes.fromhex(clean)
+    if fmt in ("base64", "b64"):
+        return _strict_b64(value)
+    if fmt == "file":
+        return Path(value).read_bytes()
+    raise ValueError(f"unknown format {fmt!r}")
+
+
+def xor_crack(data: bytes, known_plaintext: str = "",
+              max_key_length: int = 40) -> dict:
+    out: dict = {"single_byte": []}
+    ranked = sorted(range(256), key=lambda k: -english_score(xor_bytes(data, bytes([k]))))
+    for key in ranked[:5]:
+        plain = xor_bytes(data, bytes([key]))
+        out["single_byte"].append({
+            "key": f"0x{key:02x}",
+            "plaintext": clip(to_text(plain), 300),
+            "flags": find_flags(plain),
+        })
+    if known_plaintext:
+        kp = known_plaintext.encode()
+        found = []
+        if len(kp) <= len(data):
+            for offset in range(0, min(len(data) - len(kp), 4096) + 1):
+                window = data[offset : offset + len(kp)]
+                stream = bytes(a ^ b for a, b in zip(window, kp))
+                period = len(stream)
+                for p in range(1, len(stream) + 1):
+                    if all(stream[i] == stream[i % p] for i in range(len(stream))):
+                        period = p
+                        break
+                key = bytes(stream[(i - offset) % period] for i in range(period))
+                plain = xor_bytes(data, key)
+                if printable_ratio(plain) > 0.9 or find_flags(plain):
+                    found.append({
+                        "offset": offset,
+                        "key_hex": key.hex(),
+                        "plaintext": clip(to_text(plain), 300),
+                        "flags": find_flags(plain),
+                    })
+                if len(found) >= 5:
+                    break
+        out["known_plaintext"] = found or "no readable candidate"
+    if len(data) >= 8:
+        def distance(size: int) -> float:
+            blocks = [
+                data[i * size : (i + 1) * size]
+                for i in range(min(8, len(data) // size))
+            ]
+            pairs = [
+                (blocks[i], blocks[j])
+                for i in range(len(blocks)) for j in range(i + 1, len(blocks))
+            ]
+            if not pairs:
+                return float("inf")
+            total = sum(
+                bin(x ^ y).count("1") for p, q in pairs for x, y in zip(p, q)
+            )
+            return total / len(pairs) / size
+
+        sizes = sorted(
+            range(2, min(max_key_length, len(data) // 2) + 1), key=distance
+        )[:4]
+        repeats = []
+        for size in sizes:
+            key = bytes(
+                min(range(256),
+                    key=lambda k, col=data[i::size]: -english_score(xor_bytes(col, bytes([k]))))
+                for i in range(size)
+            )
+            plain = xor_bytes(data, key)
+            repeats.append({
+                "key_length": size,
+                "key_hex": key.hex(),
+                "plaintext": clip(to_text(plain), 400),
+                "flags": find_flags(plain),
+                "score": round(english_score(plain), 2),
+            })
+        out["repeating_key"] = sorted(
+            repeats, key=lambda r: (not r["flags"], -r["score"])
+        )
+    return out
+
+
+# --------------------------------------------------------------------------- hashes
+
+HASH_PATTERNS = [
+    (r"^\$2[abxy]?\$\d\d\$[./A-Za-z0-9]{53}$", "bcrypt (hashcat 3200)"),
+    (r"^\$1\$", "md5crypt (hashcat 500)"),
+    (r"^\$5\$", "sha256crypt (hashcat 7400)"),
+    (r"^\$6\$", "sha512crypt (hashcat 1800)"),
+    (r"^\$apr1\$", "Apache apr1 MD5 (hashcat 1600)"),
+    (r"^\$argon2", "Argon2"),
+    (r"^\$y\$", "yescrypt"),
+    (r"^\$P\$|^\$H\$", "phpass / WordPress (hashcat 400)"),
+    (r"^[a-f0-9]{32}:[a-f0-9]{32}$", "LM:NTLM pair"),
+    (r"^\{SHA\}", "LDAP SHA1 base64"),
+    (r"^\*[A-F0-9]{40}$", "MySQL5 (hashcat 300)"),
+]
+HEX_LENGTHS = {
+    8: ["CRC32", "Adler32"],
+    16: ["MySQL323", "half MD5"],
+    32: ["MD5 (hashcat 0)", "NTLM (hashcat 1000)", "MD4", "LM"],
+    40: ["SHA1 (hashcat 100)", "RIPEMD-160", "MySQL5 (without *)"],
+    56: ["SHA224", "SHA3-224"],
+    64: ["SHA256 (hashcat 1400)", "SHA3-256", "BLAKE2s"],
+    96: ["SHA384", "SHA3-384"],
+    128: ["SHA512 (hashcat 1700)", "SHA3-512", "BLAKE2b", "Whirlpool"],
+}
+
+
+def hash_identify(value: str) -> dict:
+    h = value.strip()
+    guesses = [name for pattern, name in HASH_PATTERNS if re.search(pattern, h)]
+    if re.fullmatch(r"[A-Za-z0-9+/]+={0,2}", h) and len(h) % 4 == 0 and ":" not in h:
+        pass
+    if re.fullmatch(r"[a-fA-F0-9]+", h):
+        guesses += HEX_LENGTHS.get(len(h), [f"unknown {len(h)}-hex-char hash"])
+    return {"hash": h, "length": len(h), "candidates": guesses or ["unknown format"]}
+
+
+# --------------------------------------------------------------------------- pwn helpers
+
+def _de_bruijn(alphabet: str, n: int):
+    k = len(alphabet)
+    a = [0] * (k * n)
+
+    def db(t: int, p: int):
+        if t > n:
+            if n % p == 0:
+                for j in range(1, p + 1):
+                    yield alphabet[a[j]]
+        else:
+            a[t] = a[t - p]
+            yield from db(t + 1, p)
+            for j in range(a[t - p] + 1, k):
+                a[t] = j
+                yield from db(t + 1, t)
+
+    yield from db(1, 1)
+
+
+def cyclic(length: int = 200, width: int = 4) -> str:
+    return "".join(
+        itertools.islice(_de_bruijn("abcdefghijklmnopqrstuvwxyz", width), length)
+    )
+
+
+def cyclic_find(value: str, width: int = 4) -> int | None:
+    text = value.strip()
+    if text.lower().startswith("0x"):
+        number = int(text, 16)
+        size = 8 if number > 0xFFFFFFFF else 4
+        needle = number.to_bytes(size, "little")[:width].decode("latin-1")
+    else:
+        needle = text[:width]
+    pattern = "".join(_de_bruijn("abcdefghijklmnopqrstuvwxyz", width))
+    return pattern.find(needle) if pattern.find(needle) >= 0 else None
+
+
+# --------------------------------------------------------------------------- JWT
+
+HMAC_ALGS = {"HS256": hashlib.sha256, "HS384": hashlib.sha384, "HS512": hashlib.sha512}
+
+
+def _b64url_decode(part: str) -> bytes:
+    return base64.urlsafe_b64decode(part + "=" * (-len(part) % 4))
+
+
+def _b64url(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+
+def jwt_decode(token: str) -> dict:
+    parts = token.strip().split(".")
+    if len(parts) < 2:
+        raise ValueError("not a JWT")
+    header = json.loads(_b64url_decode(parts[0]))
+    payload = json.loads(_b64url_decode(parts[1]))
+    alg = str(header.get("alg", ""))
+    hints = []
+    if alg in HMAC_ALGS:
+        hints.append("HMAC-signed: test weak secrets (hashcat 16500 / jwt_tool), then forge.")
+    if alg.upper() == "NONE" or len(parts) < 3 or not parts[2]:
+        hints.append("Unsigned token: try a forged payload.")
+    if alg.startswith(("RS", "ES", "PS")):
+        hints.append("Asymmetric: try alg=none or HS/RS confusion with the public key.")
+    for key in ("kid", "jku", "x5u", "jwk"):
+        if key in header:
+            hints.append(f"Header has {key!r}: check for injection.")
+    return {
+        "header": header,
+        "payload": payload,
+        "signature_hex": (
+            _b64url_decode(parts[2]).hex() if len(parts) > 2 and parts[2] else ""
+        ),
+        "hints": hints,
+        "flags": find_flags(json.dumps(payload)),
+    }
+
+
+def jwt_forge(payload: dict, alg: str = "HS256", secret: str = "",
+              header_extra: dict | None = None) -> dict:
+    header = {"alg": alg, "typ": "JWT", **(header_extra or {})}
+    signing_input = (
+        _b64url(json.dumps(header, separators=(",", ":")).encode())
+        + "."
+        + _b64url(json.dumps(payload, separators=(",", ":")).encode())
+    )
+    if alg.lower() == "none":
+        return {"token": signing_input + ".", "variants": [signing_input + ".", signing_input]}
+    if alg not in HMAC_ALGS:
+        raise ValueError("supported algorithms: none, HS256, HS384, HS512")
+    signature = hmac.new(secret.encode(), signing_input.encode(), HMAC_ALGS[alg]).digest()
+    return {"token": signing_input + "." + _b64url(signature)}
+
+
+# --------------------------------------------------------------------------- CLI
+
+def _print(rows, as_json: bool) -> None:
+    """Print a dict/list result as JSON or a compact text rendering."""
+    if as_json:
+        print(json.dumps(rows, indent=2))
+        return
+    if isinstance(rows, list):
+        for index, row in enumerate(rows, 1):
+            if isinstance(row, dict) and "chain" in row:
+                print(f"{index}. {' -> '.join(row['chain'])}")
+                print(f"   {clip(row['output'], 200)}")
+                if row["flags"]:
+                    print(f"   flags: {row['flags']}")
+            else:
+                print(f"{index}. {row}")
+        return
+    if isinstance(rows, dict):
+        for key, value in rows.items():
+            print(f"{key}: {clip(str(value), 500)}")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("auto-decode")
+    p.add_argument("data", help="blob text, or '-' for stdin")
+    p.add_argument("--json", action="store_true")
+
+    p = sub.add_parser("xor-crack")
+    p.add_argument("data")
+    p.add_argument("--format", choices=("hex", "text", "base64", "file"), default="hex")
+    p.add_argument("--known-plaintext", default="")
+    p.add_argument("--max-key-length", type=int, default=40)
+    p.add_argument("--json", action="store_true")
+
+    p = sub.add_parser("caesar-bruteforce")
+    p.add_argument("text")
+    p.add_argument("--json", action="store_true")
+
+    p = sub.add_parser("frequency")
+    p.add_argument("text")
+    p.add_argument("--json", action="store_true")
+
+    p = sub.add_parser("vigenere-crack")
+    p.add_argument("text")
+    p.add_argument("--max-key-length", type=int, default=20)
+    p.add_argument("--json", action="store_true")
+
+    p = sub.add_parser("hash-identify")
+    p.add_argument("value")
+    p.add_argument("--json", action="store_true")
+
+    p = sub.add_parser("cyclic")
+    p.add_argument("length", nargs="?", type=int, default=200)
+    p.add_argument("--width", type=int, default=4)
+    p.add_argument("--json", action="store_true")
+
+    p = sub.add_parser("cyclic-find")
+    p.add_argument("value")
+    p.add_argument("--width", type=int, default=4)
+    p.add_argument("--json", action="store_true")
+
+    p = sub.add_parser("jwt-decode")
+    p.add_argument("token")
+    p.add_argument("--json", action="store_true")
+
+    p = sub.add_parser("jwt-forge")
+    p.add_argument("--payload", required=True, help="JSON payload object or '-' for stdin")
+    p.add_argument("--alg", default="HS256", choices=("HS256", "HS384", "HS512", "none"))
+    p.add_argument("--secret", default="")
+    p.add_argument("--header", default="", help="optional JSON header extras")
+    p.add_argument("--json", action="store_true")
+
+    p = sub.add_parser("flag-scan")
+    p.add_argument("data", help="text or path to a file")
+    p.add_argument("--json", action="store_true")
+    return parser
+
+
+def main(argv=None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        if args.command == "auto-decode":
+            data = sys.stdin.read() if args.data == "-" else args.data
+            _print(auto_decode(data), args.json)
+        elif args.command == "xor-crack":
+            data = _load_bytes(args.data, args.format)
+            _print(xor_crack(data, args.known_plaintext, args.max_key_length), args.json)
+        elif args.command == "caesar-bruteforce":
+            _print(caesar_bruteforce(args.text), args.json)
+        elif args.command == "frequency":
+            _print(frequency_analysis(args.text), args.json)
+        elif args.command == "vigenere-crack":
+            _print(vigenere_crack(args.text, args.max_key_length), args.json)
+        elif args.command == "hash-identify":
+            _print(hash_identify(args.value), args.json)
+        elif args.command == "cyclic":
+            pattern = cyclic(args.length, args.width)
+            if args.json:
+                print(json.dumps({"pattern": pattern}, indent=2))
+            else:
+                print(pattern)
+        elif args.command == "cyclic-find":
+            offset = cyclic_find(args.value, args.width)
+            if args.json:
+                print(json.dumps({"value": args.value, "width": args.width, "offset": offset}))
+            else:
+                print(offset if offset is not None else "not found")
+        elif args.command == "jwt-decode":
+            _print(jwt_decode(args.token), args.json)
+        elif args.command == "jwt-forge":
+            payload_text = sys.stdin.read() if args.payload == "-" else args.payload
+            payload = json.loads(payload_text)
+            header = json.loads(args.header) if args.header else None
+            result = jwt_forge(payload, args.alg, args.secret, header)
+            if args.json:
+                print(json.dumps(result, indent=2))
+            else:
+                print(result["token"])
+        elif args.command == "flag-scan":
+            path = Path(args.data)
+            data = path.read_text(errors="replace") if path.is_file() else args.data
+            flags = find_flags(data)
+            if args.json:
+                print(json.dumps({"flags": flags}, indent=2))
+            else:
+                print("\n".join(flags) if flags else "no flag-shaped matches")
+    except (ValueError, OSError, json.JSONDecodeError) as exc:
+        print(f"ctf_quick: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

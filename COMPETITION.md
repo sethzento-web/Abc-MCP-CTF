@@ -60,6 +60,18 @@ checked. Follow the active harness's tool names, permissions, and model choices.
 - `python3 scripts/bench_runner.py --challenges <DIR> --solver "<CMD>"` runs a
   solver over local challenge directories that carry `flag.sha256` oracles and
   reports a solve rate.
+- First-look helpers: `python3 scripts/ctf_quick.py auto-decode '<blob>'`,
+  `xor-crack`, `caesar-bruteforce`, `vigenere-crack`, `frequency`,
+  `hash-identify`, `cyclic` / `cyclic-find`, `jwt-decode` / `jwt-forge`, and
+  `flag-scan`. Every subcommand reports flag-shaped candidates; set
+  `CTF_FLAG_REGEX` to the event's flag format. Helpers narrow a lead; they do
+  not replace verification against the challenge checker.
+- Before any network request, check the target with
+  `python3 scripts/ctf_scope.py check <host>` using `CTF_SCOPE` (comma-separated
+  hosts, `*.domain`, IPs, CIDRs). It reports out-of-scope hosts with exit 1 and
+  an unset scope with exit 2; scope still follows the engagement policy.
+- `bash scripts/install_ctf_tools.sh --verify` reports installed CLI tools and
+  Python modules with hints for what is missing.
 
 ## Hard challenges
 
