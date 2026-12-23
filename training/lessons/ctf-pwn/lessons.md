@@ -95,3 +95,13 @@
 ## ctf-pwn-2026-12-05-mid-run-seccomp-entry-re-entry-dies-on-pre-filter-syscalls - Mid-run seccomp entry re-entry dies on pre-filter syscalls
 - Evidence / verification status: verified; observed_output: A local re-entry attempt after seccomp installation terminated with SIGSYS at alarm; the remote exploit that ended in _exit completed and printed the flag, and the lead reproduced it once.
 - Promoted to: [seccomp entry re-entry variant](../../../ctf-pwn/rop-advanced.md#mid-run-seccomp-entry-re-entry-dies-on-pre-filter-syscalls)
+
+## ctf-pwn-2026-12-23-negative-index-into-a-cpp-note-vector-gives-fake-object-read - Negative index into a Cpp note vector gives fake-object read and write
+- Date: 2026-12-23
+- Challenge type: C++ heap pwn with a signed index check missing its lower bound (std::vector of Note pointers)
+- Symptom / obstacle: Set, Display and Delete compared the user index against std::ssize(vector) with a signed jge and no lower bound check, so a negative index read a pointer just before the vector buffer; Clang's vtable range check accepted only the four real class vtables, blocking arbitrary fake vtables.
+- What failed and why: A naive fake object failed the vtable check; a RandomNote string_view pointer leaked nothing when the chunk layout made its +0x10 field overlap next->prev_size; old fastbin tricks did not apply on the modern glibc used for validation (tcache count 16, no legacy fastbins).
+- What worked: Stored a fake DynamicNote in a FixedNote's 40-byte array and aimed a vector slot at it with index -99 from an SSO string buffer, turning Display into arbitrary read and Set Content into arbitrary write; filled tcache bins and used an oversized unsorted chunk to leak PIE, libc and heap pointers; then read libc environ, found the vector triple (begin, end, cap) at environ-0x160 to locate the frame, and overwrote main's saved RIP with ret; pop rdi; ret; cmd; system.
+- Evidence / verification status: verified; observed_output: The exploit printed the local marker 5 out of 5 fresh-ASLR runs; with the marker file removed, the same ROP executed cat and printed No such file, proving code execution and that the marker came from the file. No outside help used.
+- Generalizable rule and prerequisites: When menu handlers compare an index against vector size with a signed comparison, test negative indices: an OOB read of one pointer before a std::vector of object pointers selects any attacker-controlled pointer. Keep a genuine vtable to pass Clang's vtable range check, host fake objects in another object's inline array, and use libc environ plus the vector begin/end/cap triple to find the saved return address.
+- Confirmed helpful uses:
