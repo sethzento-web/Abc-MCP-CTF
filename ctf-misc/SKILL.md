@@ -66,6 +66,17 @@ One-shot decode helper: `python3 scripts/ctf_quick.py auto-decode '<blob>'` (lay
 
 No row matches? Read [Additional Resources](#additional-resources) and grep the reference files before assuming the technique is missing.
 
+## Verification and Pitfalls
+
+- Preserve bytes exactly; require exact round trips; bound decode depth and decompressed size; stop on cycles.
+- Never silently discard invalid bytes to force a readable answer.
+- For Z3, distinguish `unsat` from timeout; validate the returned model with the real checker.
+- Jails depend on runtime version, filter order, and available objects: reproduce those exact constraints locally.
+- Games need explicit legal moves, state transitions and win conditions; confirm a strategy on held-out inputs.
+- Traps: multi-layer encoding order, Unicode lookalikes/zero-width characters, recursive state, and silent decoding corruption.
+- When three probes add no evidence, re-read the [Hard challenges](../COMPETITION.md#hard-challenges) protocol and pivot; do not repeat the same probe.
+- Record verified facts, findings, evidence and coverage (including negative results) in `solve/STATE.md` (`python3 scripts/ctf_state.py ...`); a negative result is coverage, never proof the technique is impossible.
+
 ## Prerequisites
 
 **Python packages (all platforms):**

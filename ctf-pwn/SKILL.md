@@ -64,6 +64,16 @@ One-shot cyclic helpers: `python3 scripts/ctf_quick.py cyclic` and `cyclic-find 
 
 No row matches? Read [Additional Resources](#additional-resources) and grep the reference files before assuming the technique is missing.
 
+## Verification and Pitfalls
+
+- Reproduce locally with the exact libc, loader and build ID; verify offsets against the real binary and confirm a second symbol before trusting any leaked base.
+- Parse leaks byte-accurately (`puts` includes newlines; `read` can be short) and synchronize on protocol framing instead of sleeping.
+- Check bad bytes, stack alignment, register widths and gadget side effects; a local gadget may differ remotely.
+- Claim success only from the actual service response or flag; a local proof marker is not the flag.
+- Traps: decoy win functions, seccomp filters, ASLR on the remote, a different libc, forking servers, and partial reads.
+- When three probes add no evidence, re-read the [Hard challenges](../COMPETITION.md#hard-challenges) protocol and pivot; do not repeat the same probe.
+- Record verified facts, findings, evidence and coverage (including negative results) in `solve/STATE.md` (`python3 scripts/ctf_state.py ...`); a negative result is coverage, never proof the technique is impossible.
+
 ## Prerequisites
 
 **Python packages (all platforms):**

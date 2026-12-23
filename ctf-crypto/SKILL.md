@@ -71,6 +71,16 @@ One-shot crypto helpers: `python3 scripts/ctf_quick.py xor-crack|caesar-brutefor
 
 No row matches? Read [Additional Resources](#additional-resources) and grep the reference files before assuming the technique is missing.
 
+## Verification and Pitfalls
+
+- Substitute every recovered secret back into the original equations: re-encrypt, check `p*q == n`, verify signatures; a short root is a candidate until it re-encrypts.
+- Check the attack's bounds and no-wrap assumptions (small-e root, Coppersmith, lattice sizes); an unmet bound means the attack does not apply.
+- Distinguish Z3 `unsat` from timeout/`unknown`; validate the returned model against the real checker.
+- For PRNG recovery, predict held-out outputs before trusting the state.
+- Traps: decoy ciphertexts, partial or shifted flags, multi-layer encodings, oracle rate limits and noise, leading-zero ambiguity, endianness.
+- When three probes add no evidence, re-read the [Hard challenges](../COMPETITION.md#hard-challenges) protocol and pivot; do not repeat the same attack.
+- Record verified facts, findings, evidence and coverage (including negative results) in `solve/STATE.md` (`python3 scripts/ctf_state.py ...`); a negative result is coverage, never proof the technique is impossible.
+
 ## Prerequisites
 
 **Python packages (all platforms):**

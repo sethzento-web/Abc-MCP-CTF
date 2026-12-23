@@ -43,6 +43,16 @@ After the exercise: run the [Learning loop](../COMPETITION.md#learning-loop) deb
 
 One-shot JWT helpers: `python3 scripts/ctf_quick.py jwt-decode <token>` and `jwt-forge --payload '<json>'`.
 
+## Verification and Pitfalls
+
+- Re-check the trust boundary: which identity or role does this response actually prove? A 200 or a missing error text is not success; confirm with an authenticated-only action or protected value.
+- Compare a control with the probe (status, length, timing, body diff) and record the distinguishing signal.
+- Reproduce the exploit from a fresh session or request sequence and save the exact request and response.
+- Treat every flag-shaped string as a candidate until it matches the checker or the intended artifact; prefer the token tied to the exploit.
+- Traps: client-side-only validation, decoy flags in JS/robots/metadata, WAF case filters, admin-bot rate limits, stale sessions, and error oracles that merely echo the request.
+- When three probes add no evidence, re-read the [Hard challenges](../COMPETITION.md#hard-challenges) protocol and pivot; do not repeat the same request.
+- Record verified facts, findings, evidence and coverage (including negative results) in `solve/STATE.md` (`python3 scripts/ctf_state.py ...`); a negative result is coverage, never proof the technique is impossible.
+
 ## Prerequisites
 
 **Python packages (all platforms):**

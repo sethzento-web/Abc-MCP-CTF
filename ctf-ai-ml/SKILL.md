@@ -53,6 +53,16 @@ After the exercise: run the [Learning loop](../COMPETITION.md#learning-loop) deb
 
 No row matches? Read [Additional Resources](#additional-resources) and grep the reference files before assuming the technique is missing.
 
+## Verification and Pitfalls
+
+- Reproduce baseline inference and check the preprocessing (resize, normalization, tokenizer) before measuring an effect.
+- Respect the stated perturbation budget (epsilon/norm); re-run the check after save and reload.
+- Check determinism and the actual grader metric (accuracy vs success criteria can differ).
+- Validate a weight-based claim by reloading the merged or reconstructed model and comparing outputs.
+- Traps: hidden preprocessing, non-deterministic layers/dropout, tokenizer edge cases, decoy prompts, and a different grading split.
+- When three probes add no evidence, re-read the [Hard challenges](../COMPETITION.md#hard-challenges) protocol and pivot; do not repeat the same probe.
+- Record verified facts, findings, evidence and coverage (including negative results) in `solve/STATE.md` (`python3 scripts/ctf_state.py ...`); a negative result is coverage, never proof the technique is impossible.
+
 ## Prerequisites
 
 **Python packages (all platforms):**

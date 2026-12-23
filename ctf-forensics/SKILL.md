@@ -64,6 +64,16 @@ After the exercise: run the [Learning loop](../COMPETITION.md#learning-loop) deb
 
 No row matches? Read [Additional Resources](#additional-resources) and grep the reference files before assuming the technique is missing.
 
+## Verification and Pitfalls
+
+- Preserve originals (hash them), work on copies, and track offsets and time zones.
+- Validate a candidate against structure: a matching string is not a flag until it is tied to the intended artifact or checked by the provided checker.
+- Check both ASCII and UTF-16 strings, trailing data, CRC and headers, and alternative bit planes before concluding "nothing is there".
+- Open or parse every extracted object (archive listing, image bounds, decode round-trip) before relying on it.
+- Traps: decoy strings in metadata, re-encoded layers, misleading timestamps, and parsers that silently accept corrupted bytes.
+- When three extractions add no evidence, re-read the [Hard challenges](../COMPETITION.md#hard-challenges) protocol and pivot; do not repeat the same command.
+- Record verified facts, findings, evidence and coverage (including negative results) in `solve/STATE.md` (`python3 scripts/ctf_state.py ...`); a negative result is coverage, never proof the technique is impossible.
+
 ## Prerequisites
 
 **Python packages (all platforms):**

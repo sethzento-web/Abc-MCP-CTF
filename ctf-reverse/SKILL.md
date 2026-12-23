@@ -66,6 +66,16 @@ After the exercise: run the [Learning loop](../COMPETITION.md#learning-loop) deb
 
 No row matches? Read [Additional Resources](#additional-resources) and grep the reference files before assuming the technique is missing.
 
+## Verification and Pitfalls
+
+- Replay the recovered input against the unmodified checker; a patched-binary "success" is not an answer.
+- Model machine-width arithmetic exactly (8/32/64-bit wrap, signedness, shifts, rotations, endianness) and confirm the comparison direction before inverting.
+- Verify outside a tracer when anti-debug behavior differs; a debugger-only result can be a decoy branch.
+- Inspect the scalar tail of auto-vectorized code; the SIMD body may hide the real per-byte rule.
+- Traps: planted "success" strings and decoy flags, ptrace/XOR-masked expected tables, index-parity terms, time-dependent checks.
+- When three probes add no evidence, re-read the [Hard challenges](../COMPETITION.md#hard-challenges) protocol and pivot; do not repeat the same probe.
+- Record verified facts, findings, evidence and coverage (including negative results) in `solve/STATE.md` (`python3 scripts/ctf_state.py ...`); a negative result is coverage, never proof the technique is impossible.
+
 ## Prerequisites
 
 **Python packages (all platforms):**
