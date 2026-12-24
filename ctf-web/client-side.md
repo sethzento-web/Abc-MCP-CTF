@@ -580,3 +580,29 @@ Exfiltrate by firing two `new Image().src` requests to attacker-controlled endpo
 **Key insight:** jQuery's `$` with a string argument treats anything beginning with `<` as HTML and everything else as a selector. Any sink that lets an attacker put arbitrary text into `$()` becomes both an XSS and a selector-timing oracle.
 
 **References:** hxp CTF 2018 — µblog, writeup 12554
+
+---
+
+## No-op button hides a non-enumerable console decoder
+
+- Date: 2026-12-07
+- Challenge type: Client-side JavaScript puzzle with a decoy button and a hidden window function
+- Symptom / obstacle: Clicking the page button only logged random status strings. The real flag decoder was a non-enumerable window property whose name was assembled from character-code arrays, so it was not visible as a normal global in suggestions.
+- What failed and why: Following the button's mouseenter and click listeners produced only noise; the visible UI never calls the decoder.
+- What worked: Read the full inline script. XORed the two equal-length character-code arrays to recover the candidate string, and noted that the repeated XOR mask helper is an involution, so applying it twice is identity. Confirmed the candidate against the script's own checksum (sum of charCode * (index+1) mod 9973), then called the hidden window function from a headless browser console; it passed the check and printed the decoded result.
+- Generalizable rule and prerequisites: When a button is a deliberate no-op, inspect the inline script for non-enumerable window functions whose names are built from character codes; recover the name and call it from the console. Decode character-code arrays by applying the XOR masks, remembering that the same mask applied twice cancels, and confirm the candidate with any embedded checksum instead of trusting comments. Prerequisites: inline client-side JavaScript and a console-capable browser.
+
+[Verified evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-12-07-no-op-button-hides-a-non-enumerable-console-decoder---no-op-button-hides-a-non-enumerable-console-decoder).
+
+---
+
+## Error page msg double decode in document.write and trailing-dot frame launcher
+
+- Date: 2026-12-24
+- Challenge type: Web error page with a reflected message parameter, a top-level host suffix redirect, and an admin link-inspector bot holding a session cookie
+- Symptom / obstacle: The 404 page reflected the message parameter into a single-quoted JS string after escaping quotes and angle brackets as \uXXXX, and a head script redirected top-level visitors away when location.host ended with the lab suffix, so the body XSS never ran; the trailing-dot FQDN failed the suffix check but is a different cookie host.
+- What failed and why: Raw HTML payloads appeared as \uXXXX escapes in the page source; top-level canonical visits navigated to the off-site landing page before any body script or injected element executed; trailing-dot host XSS ran but document.cookie had no session cookie because cookies do not match the trailing-dot host; alternate HTTPS ports stalled and HTTP alternate ports redirected to 443.
+- What worked: Treat the escape as part of the exploit: the JS engine turns the \uXXXX escapes back into angle brackets and quotes when the string value is concatenated into document.write, so the message parameter carrying a script tag executed as DOM XSS. Host the payload on the trailing-dot FQDN (endsWith fails so no redirect) and have its script frame the canonical host with the same message payload; inside the frame window != window.top skips the redirect, the XSS runs under the canonical origin, and document.cookie exposed the bot's session cookie, exfiltrated with an Image request to a webhook.
+- Generalizable rule and prerequisites: When a reflected value is escaped only for a JS string context (\uXXXX) and then reused in an HTML sink such as document.write, the escapes decode at runtime and yield live HTML; when a head script redirects only top-level windows whose location.host endsWith a suffix, a trailing-dot FQDN defeats the suffix check and can frame the canonical host so window != window.top, letting the XSS run with the canonical origin's cookie scope. Prerequisites: the reflected parameter reaches the JS string and later an HTML sink; the guard checks window==window.top and a host suffix; the browser exposes the framed origin's cookies.
+
+[Verified evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-12-24-error-page-msg-double-decode-in-document-write-and-trailing---error-page-msg-double-decode-in-documentwrite-and-trailing-dot-frame-launcher).
