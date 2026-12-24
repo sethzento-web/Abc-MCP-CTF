@@ -795,3 +795,16 @@ CRT (via `sympy.ntheory.modular.crt` or a manual `mul_inv` routine) plus `matrix
 ---
 
 See also: [patterns-ctf.md](patterns-ctf.md) for Part 1, [patterns-ctf-2.md](patterns-ctf-2.md) for Part 2 (multi-layer self-decrypting binary, embedded ZIP+XOR license, stack string deobfuscation, prefix hash brute-force, CVP/LLL lattice, decision tree obfuscation, GF(2^8) Gaussian elimination).
+
+---
+
+## Excel per-character neural net recovered by 256-input enumeration
+
+- Date: 2026-11-25
+- Challenge type: XLSX flag checker with hidden BITS, WEIGHTS, and VERIFY sheets implementing a per-character 8-bit classifier
+- Symptom / obstacle: The visible sheet only returned Correct or Incorrect. The bit extraction, weights, and verification formulas were hidden in other sheets, and brute-forcing the 27-character flag was infeasible.
+- What failed and why: Treating the workbook as one monolithic model or trying to invert the full 27-character network was unnecessary. Several high-byte values also passed each position because the model was trained only on ASCII.
+- What worked: Parsed the VERIFY formulas to map each character position to its 26-row weight block: eight input weights for each of eight hidden units, eight hidden biases, eight output weights, and one output bias. Reproduced the ReLU hidden layer and the step output, then evaluated all 256 byte values per position. The unique printable ASCII candidates formed a readable flag.
+- Generalizable rule and prerequisites: When a spreadsheet flag checker scores each character position independently, parse the formula blocks, extract the per-position weights and biases, and enumerate all 256 byte inputs per position. Keep printable ASCII candidates and use word structure to resolve false positives.
+
+[Verified evidence](../training/lessons/ctf-reverse/lessons.md#ctf-reverse-2026-11-25-excel-per-character-neural-net-recovered-by-256-input-enumer---excel-per-character-neural-net-recovered-by-256-input-enumeration).
