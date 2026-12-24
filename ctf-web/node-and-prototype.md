@@ -198,3 +198,16 @@ print(r.text.split("<title>")[1].split("</title>")[0])
 - `flatnest` in `package.json` + endpoints calling `nest()` on user input
 - `happy-dom` or `jsdom` rendering user-controlled HTML
 - Any `vm.runInContext`, `vm.Script` usage
+
+---
+
+## Prototype-signed param bypass plus YAML polyglot overwrite in a Bun app
+
+- Date: 2026-12-24
+- Challenge type: Web: JSON-to-YAML microservice with HMAC-signed fields on Bun 1.1.16
+- Symptom / obstacle: A Hono app only accepted payloads whose signed.* fields carried a valid HMAC, a blacklist blocked traversal-ish strings, and the flag file was mode 400 under another user (a setuid getflag helper existed).
+- What failed and why: Direct traversal in outputPrefix was blocked by the blacklist, wrong signatures were rejected with 400, and the signed field set was otherwise fixed to the known example payloads.
+- What worked: Sent signed.__proto__ = {outputPrefix: ...}: getSignedData copies via for...in then Object.entries(signedData) sees only own properties, so the valid signature still matches while signedData.outputPrefix resolves through the prototype. outputPrefix '../../proc/self/fd/3 + NUL' passes the blacklist; Bun 1.1.16 truncates Bun.write paths at the NUL byte so the forced -hex.yaml suffix disappears and the live entrypoint (fd 3) is overwritten. The YAML string begins with 'a: /*' and ends with a folded scalar holding '*/ code', forming a YAML/TypeScript polyglot. A second request with outputPrefix pointing at a nonexistent dir makes the un-awaited Bun.write reject (ENOENT); Bun exits, start.sh restarts, the polyglot runs code that spawns /bin/getflag and serves its output on port 1337.
+- Generalizable rule and prerequisites: When a service HMACs Object.entries of an object populated with for...in, try a __proto__ key so inherited fields escape the signature scope. Combine with runtime quirks (Bun 1.1.16 truncates Bun.write paths at NUL) to defeat suffix/prefix enforcement. Turn a YAML stringify sink into a polyglot (a: /* ... */ code) and use a crash-restart loop to execute it.
+
+[Verified evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-12-24-prototype-signed-param-bypass-plus-yaml-polyglot-overwrite-i---prototype-signed-param-bypass-plus-yaml-polyglot-overwrite-in-a-bun-app).
