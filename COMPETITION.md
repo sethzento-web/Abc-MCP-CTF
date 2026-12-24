@@ -95,7 +95,8 @@ checked. Follow the active harness's tool names, permissions, and model choices.
   `wafw00f_scan`, `dig_lookup`, `ffuf_fuzz`, `tool_inventory`, `rop_gadgets`, `one_gadget`,
   `john_crack`, `whois_lookup`, `nuclei_scan`, `dalfox_scan`, `arjun_scan`, `libc_profile`,
   `seccomp_dump`, `ecdsa_nonce_reuse`, `lcg_recover`, `verify_flag`, `scan_decoys`, `crypto_math`,
-  `classic_cipher`, `web_payloads`, `shellcode_gen`; prompt `ctftools:solve_challenge`).
+  `classic_cipher`, `web_payloads`, `shellcode_gen`, `triage_file`, `flag_preflight`,
+  `revshell_payload`, `dtmf_decode`, `esolang_decode`; prompt `ctftools:solve_challenge`).
   Prefer one structured MCP call over a chain of shell dumps; fall back to CLI tools
   if a server is down (`opencode mcp list`).
 - Challenge images: when a challenge ships a `Dockerfile`/`docker-compose.yml`, run
