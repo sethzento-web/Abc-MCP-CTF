@@ -451,3 +451,14 @@ Send the output into the app's load endpoint; pickle instantiates `subprocess.Po
 **References:** TAMUctf 2019 — VeggieTales, writeup 13424
 
 ---
+
+## Guzzle FW1 gadget JSON-escapes a PHP webshell payload
+
+- Date: 2026-12-02
+- Challenge type: PHP deserialization file-write gadget used as a webshell upload
+- Symptom / obstacle: The file-write gadget persisted a cookie jar as JSON, and the first webshell contained double quotes.
+- What failed and why: The written file existed but returned HTTP 500 because JSON escaping turned the double quotes inside the PHP block into backslash-escaped sequences, producing a parse error.
+- What worked: Used a quote-free webshell such as `<?php system($_GET[1]); ?>`; the gadget's JSON wrapper is output as text, but the PHP engine still executes the code between the `<?php` and `?>` tags, so the command ran.
+- Generalizable rule and prerequisites: For a file-write gadget that stores payloads as JSON, keep the embedded PHP free of double quotes and backslashes; PHP executes code inside `<?php ... ?>` even when it sits inside a JSON string, and the JSON escaping otherwise corrupts the code.
+
+[Verified evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-12-02-guzzle-fw1-gadget-json-escapes-a-php-webshell-payload---guzzle-fw1-gadget-json-escapes-a-php-webshell-payload).
