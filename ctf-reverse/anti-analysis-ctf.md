@@ -202,3 +202,16 @@ $ de4dot out.exe        # symbol cleanup
 **Key insight:** ConfuserEx protects on-disk code but not the runtime representation. Any time a .NET protector ships a compiled constructor that performs decryption, the dumped post-constructor module is the cleartext binary. Chain with de4dot to undo the follow-up symbol obfuscation.
 
 **References:** Kaspersky Industrial CTF 2018 — glardomos, writeup 12325
+
+---
+
+## Ptrace result masks expected table in chained XOR checker
+
+- Date: 2026-12-04
+- Challenge type: Stripped PIE x86-64 ELF checker with a ptrace anti-debug, a repeating-key per-byte transform, and a chained XOR comparison
+- Symptom / obstacle: The expected comparison bytes were not per-position targets: each was the XOR of adjacent transformed bytes, and the whole expected table was XOR-masked by whether PTRACE_TRACEME failed, so a debugger-observed table is the wrong branch.
+- What failed and why: Treating the ptrace call as only a branch to an exit or cheat message misses that it selects the expected data; a per-byte inversion of the expected array is also wrong because each value is a difference of adjacent transformed bytes.
+- What worked: Disassembled the whole 0x2a9-byte main and modeled ptrace(PTRACE_TRACEME) success or failure as a 0/1 mask applied on top of the 0xa5 XOR of every .rodata expected byte. Used the untraced branch, unrolled the difference chain as c[0]=E[0] and c[i]=E[i]^c[i-1], then inverted the per-byte map c[i]=rol8((input[i]^K[i%12])+i,(i%5)+1) with ror8 and subtraction. Replaying the 39-byte result against the unmodified binary printed its access-granted message.
+- Generalizable rule and prerequisites: When a ptrace(PTRACE_TRACEME) return value masks expected data instead of controlling a branch, recover the untraced table and verify by running the binary normally, not under a tracer; when comparisons form the difference chain E[i]=c[i-1]^c[i], rebuild c cumulatively from E[0] before inverting the per-byte transform. No outside help was used.
+
+[Verified evidence](../training/lessons/ctf-reverse/lessons.md#ctf-reverse-2026-12-04-ptrace-result-masks-expected-table-in-chained-xor-checker---ptrace-result-masks-expected-table-in-chained-xor-checker).
