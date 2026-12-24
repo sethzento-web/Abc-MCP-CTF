@@ -1,27 +1,33 @@
 #!/usr/bin/env python3
 """ctf-tools MCP server: expose the ctf-skills helper scripts over MCP stdio.
 
-Tools: ctf_auto_decode, ctf_xor_crack, ctf_caesar_bruteforce, ctf_frequency,
-ctf_vigenere_crack, ctf_hash_identify, ctf_cyclic, ctf_cyclic_find,
-ctf_jwt_decode, ctf_jwt_forge, ctf_flag_scan, lookup_knowledge, scope_check,
-binary_info, toolchain_status, run_python.
-
-Speaks newline-delimited JSON-RPC 2.0 on stdin/stdout (MCP stdio transport).
+Speaks newline-delimited JSON-RPC 2.0 (MCP stdio transport): initialize,
+tools/list, tools/call, prompts/list, prompts/get, ping.
 """
 
 from __future__ import annotations
 
+import hashlib
+import io
 import json
+import math
 import os
+import re
 import shutil
+import socket
 import subprocess
 import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 QUICK = ROOT / "scripts" / "ctf_quick.py"
 LOOKUP = ROOT / "scripts" / "lookup_knowledge.py"
 SCOPE = ROOT / "scripts" / "ctf_scope.py"
+FLAG_RE = re.compile(os.environ.get("CTF_FLAG_REGEX", r"[A-Za-z0-9_\-]{2,32}\{[^{}\s]{1,256}\}"))
 
 
 def _run(cmd: list[str], timeout: int = 120, env: dict | None = None) -> str:
@@ -40,6 +46,509 @@ def _run(cmd: list[str], timeout: int = 120, env: dict | None = None) -> str:
 
 def _quick(*args: str) -> str:
     return _run([sys.executable, str(QUICK), *args])
+
+
+# ---------------------------------------------------------------- RSA (pure python)
+
+
+def _egcd(a: int, b: int) -> tuple[int, int, int]:
+    if b == 0:
+        return (abs(a), 1 if a > 0 else -1, 0)
+    g, x, y = _egcd(b, a % b)
+    return g, y, x - (a // b) * y
+
+
+def _inv(a: int, m: int) -> int | None:
+    g, x, _ = _egcd(a, m)
+    if g != 1:
+        return None
+    return x % m
+
+
+def _int_root(n: int, k: int) -> tuple[int, bool]:
+    if n < 0:
+        return 0, False
+    if n in (0, 1):
+        return n, True
+    lo, hi = 1, 1 << ((n.bit_length() + k - 1) // k + 1)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if mid ** k < n:
+            lo = mid + 1
+        else:
+            hi = mid
+    return lo, lo ** k == n
+
+
+def _is_prime(n: int) -> bool:
+    if n < 2:
+        return False
+    for p in (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37):
+        if n % p == 0:
+            return n == p
+    d, s = n - 1, 0
+    while d % 2 == 0:
+        d //= 2
+        s += 1
+    for a in (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37):
+        x = pow(a, d, n)
+        if x in (1, n - 1):
+            continue
+        for _ in range(s - 1):
+            x = x * x % n
+            if x == n - 1:
+                break
+        else:
+            return False
+    return True
+
+
+def _fermat(n: int, tries: int = 5000) -> tuple[int, int] | None:
+    a = math.isqrt(n)
+    if a * a == n:
+        return a, a
+    for i in range(1, tries + 1):
+        b2 = (a + i) ** 2 - n
+        b = math.isqrt(b2)
+        if b * b == b2:
+            return a + i - b, a + i + b
+    return None
+
+
+def _trial(n: int, limit: int = 200000) -> tuple[int, int] | None:
+    if n % 2 == 0:
+        return 2, n // 2
+    f = 3
+    while f * f <= n and f <= limit:
+        if n % f == 0:
+            return f, n // f
+        f += 2
+    return None
+
+
+def _decrypt_or_note(p: int, q: int, e: int, c: int | None) -> dict:
+    out = {"p": p, "q": q, "n": p * q}
+    if not (_is_prime(p) and _is_prime(q)):
+        out["note"] = "candidate factors not both prime"
+    if c is not None and p > 1 and q > 1:
+        phi = (p - 1) * (q - 1)
+        d = _inv(e, phi)
+        if d:
+            m = pow(c, d, p * q)
+            b = m.to_bytes((m.bit_length() + 7) // 8 or 1, "big")
+            out.update({"d": d, "m_int": m, "m_bytes": b.decode("utf-8", "replace"),
+                        "m_repr": repr(b[:200])})
+    return out
+
+
+def _rsa_solve(n: int, e: int, c: int | None = None) -> str:
+    lines = []
+    f = _trial(n)
+    if f:
+        lines.append(json.dumps(_decrypt_or_note(f[0], f[1], e, c)))
+        return "\n".join(lines)
+    lines.append("trial division: no small factor")
+    f2 = _fermat(n)
+    if f2:
+        lines.append("fermat: " + json.dumps(_decrypt_or_note(f2[0], f2[1], e, c)))
+        return "\n".join(lines)
+    lines.append("fermat: no near-square factors")
+    w = _wiener(n, e)
+    if w:
+        lines.append("wiener: " + json.dumps(w))
+        return "\n".join(lines)
+    lines.append("wiener: no small d")
+    if c is not None and e <= 16:
+        r, exact = _int_root(c, e)
+        if exact:
+            lines.append("small-e exact root: " + repr(r.to_bytes((r.bit_length() + 7) // 8 or 1, "big")[:200]))
+    return "\n".join(lines)
+
+
+def _wire_bytes(m: int) -> str:
+    b = m.to_bytes((m.bit_length() + 7) // 8 or 1, "big")
+    return f"m_int={m}\nm_hex={m:x}\nm_bytes={b[:300]!r}"
+
+
+def _rsa_common_modulus(n: int, e1: int, c1: int, e2: int, c2: int) -> str:
+    g, s, t = _egcd(e1, e2)
+    if g != 1:
+        return f"gcd(e1,e2)={g} != 1 (scale exponents if a common factor exists)"
+    a, b = s, t
+    if a >= 0:
+        x = pow(c1, a, n)
+    else:
+        inv = _inv(pow(c1, -a, n), n)
+        if inv is None:
+            return "c1 not invertible; try gcd check"
+        x = inv
+    if b >= 0:
+        y = pow(c2, b, n)
+    else:
+        inv = _inv(pow(c2, -b, n), n)
+        if inv is None:
+            return "c2 not invertible; try gcd check"
+        y = inv
+    m = (x * y) % n
+    return _wire_bytes(m)
+
+
+def _rsa_shared_prime(n1: int, n2: int) -> str:
+    g = math.gcd(n1, n2)
+    if g in (1, n1, n2):
+        return "no shared prime"
+    return json.dumps({"p": g, "q1": n1 // g, "q2": n2 // g})
+
+
+def _rsa_hastad(ns: list[int], cs: list[int], e: int = 3) -> str:
+    if len(ns) != len(cs) or len(ns) < e:
+        return f"need at least e={e} ciphertexts (got {len(ns)})"
+    x, mod = 0, 1
+    for n, c in zip(ns, cs):
+        m_i = mod % n
+        if m_i == 0:
+            continue
+        inv = _inv(m_i, n)
+        if inv is None:
+            return "moduli not coprime; use shared_prime"
+        k = ((c - x) % n) * inv % n
+        x += mod * k
+        mod *= n
+    x %= mod
+    r, exact = _int_root(x, e)
+    if not exact:
+        return "CRT result is not an exact e-th power"
+    b = r.to_bytes((r.bit_length() + 7) // 8 or 1, "big")
+    return f"exact root found: {b[:300]!r}"
+
+
+def _wiener(n: int, e: int) -> dict | None:
+    def cf(a: int, b: int):
+        while b:
+            yield a // b
+            a, b = b, a % b
+    num, den = e, n
+    c = list(cf(num, den))
+    p0, p1 = 0, 1
+    q0, q1 = 1, 0
+    for k in c:
+        p0, p1 = p1, k * p1 + p0
+        q0, q1 = q1, k * q1 + q0
+        kk, dd = p1, q1
+        if kk == 0 or dd == 0:
+            continue
+        if (e * dd - 1) % kk:
+            continue
+        phi = (e * dd - 1) // kk
+        s = n - phi + 1
+        disc = s * s - 4 * n
+        if disc < 0:
+            continue
+        r = math.isqrt(disc)
+        if r * r != disc:
+            continue
+        p = (s + r) // 2
+        q = (s - r) // 2
+        if p * q == n:
+            return {"d": dd, "p": p, "q": q}
+    return None
+
+
+# ---------------------------------------------------------------- hashes
+
+
+def _hash_types(bits: int) -> list[str]:
+    return {32: ["md5"], 40: ["sha1"], 56: ["sha224"], 64: ["sha256"],
+            96: ["sha384"], 128: ["sha512"]}.get(bits, [])
+
+
+def _hash_crack(h: str, wordlist: str = "", candidates: list | None = None) -> str:
+    h = h.strip().lower()
+    if not re.fullmatch(r"[0-9a-f]+", h):
+        return "not a hex hash"
+    algs = _hash_types(len(h))
+    if not algs:
+        return f"unknown length {len(h)}"
+    words = [str(x) for x in (candidates or [])]
+    if wordlist:
+        try:
+            words += [l.rstrip("\n") for l in Path(wordlist).expanduser().read_text(errors="replace").splitlines()]
+        except OSError as exc:
+            return f"wordlist error: {exc}"
+    if not words:
+        return f"algorithms={algs}; provide candidates or wordlist"
+    for w in words:
+        b = w.encode()
+        for alg in algs:
+            if hashlib.new(alg, b).hexdigest() == h:
+                return f"match: {alg}({w!r})"
+    return f"algorithms={algs}; tried {len(words)} candidates, no match"
+
+
+# ---------------------------------------------------------------- forensics / files
+
+
+def _pcap_summary(path: str) -> str:
+    if not shutil.which("tshark"):
+        return "tshark not installed"
+    a = _run(["tshark", "-r", path, "-q", "-z", "io,phs"], timeout=120)
+    b = _run(["tshark", "-r", path, "-q", "-z", "conv,tcp"], timeout=120)
+    return (a[:2500] + "\n--- tcp conversations ---\n" + b[:1500])[:4500]
+
+
+def _zip_inspect(path: str) -> str:
+    try:
+        z = zipfile.ZipFile(path)
+    except Exception as exc:
+        return f"not a zip: {exc}"
+    lines = [f"comment={z.comment!r}"[:200]]
+    for info in z.infolist()[:200]:
+        mode = (info.external_attr >> 16) & 0xF000
+        link = " symlink" if mode == 0xA000 else ""
+        enc = " encrypted" if info.flag_bits & 1 else ""
+        lines.append(f"{info.filename} size={info.file_size} csize={info.compress_size} "
+                     f"method={info.compress_type}{link}{enc}")
+    return "\n".join(lines)[:4000]
+
+
+def _zip_crack(path: str, wordlist: str = "", candidates: list | None = None) -> str:
+    try:
+        z = zipfile.ZipFile(path)
+    except Exception as exc:
+        return f"not a zip: {exc}"
+    enc = [i for i in z.infolist() if i.flag_bits & 1]
+    if not enc:
+        return "no encrypted entries"
+    words = [str(x) for x in (candidates or [])]
+    if wordlist:
+        try:
+            words += [l.rstrip("\n") for l in Path(wordlist).expanduser().read_text(errors="replace").splitlines()]
+        except OSError as exc:
+            return f"wordlist error: {exc}"
+    info = enc[0]
+    for w in words:
+        try:
+            z.setpassword(w.encode())
+            with z.open(info) as fh:
+                fh.read(1)
+            return f"password found: {w!r} (entry {info.filename})"
+        except Exception:
+            continue
+    return f"no match among {len(words)} candidates (encrypted: {len(enc)} entries)"
+
+
+def _exiftool(path: str) -> str:
+    if not shutil.which("exiftool"):
+        return ""
+    return _run(["exiftool", "-a", "-G1", "-s", path], timeout=60)[:2500]
+
+
+def _image_analyze(path: str) -> str:
+    out = []
+    try:
+        from PIL import Image
+        im = Image.open(path)
+        out.append(f"format={im.format} size={im.size} mode={im.mode} n_frames={getattr(im, 'n_frames', 1)}")
+    except Exception as exc:
+        out.append(f"PIL failed: {exc}")
+    ex = _exiftool(path)
+    if ex:
+        out.append(ex)
+    try:
+        raw = Path(path).read_bytes()
+        if raw[:8] == b"\x89PNG\r\n\x1a\n":
+            i = 8
+            chunks = []
+            while i + 8 <= len(raw):
+                ln = int.from_bytes(raw[i:i + 4], "big")
+                typ = raw[i + 4:i + 8].decode("latin1")
+                chunks.append(f"{typ}({ln})")
+                i += 12 + ln
+                if typ == "IEND":
+                    break
+            out.append("png chunks: " + ", ".join(chunks[:30]))
+            out.append(f"trailing bytes after IEND: {len(raw) - i}")
+        elif raw[:2] == b"\xff\xd8":
+            out.append(f"jpeg: starts FFD8 ends {'FFD9' if raw[-2:] == b'\xff\xd9' else repr(raw[-4:])}")
+    except Exception:
+        pass
+    return "\n".join(out)[:4000]
+
+
+def _stego_lsb_scan(path: str, max_strings: int = 40) -> str:
+    try:
+        from PIL import Image
+        im = Image.open(path).convert("RGB")
+    except Exception as exc:
+        return f"image load failed: {exc}"
+    px = list(im.getdata())
+    out = []
+    for ch, name in ((0, "R"), (1, "G"), (2, "B")):
+        bits = [p[ch] & 1 for p in px]
+        if len(bits) >= 8:
+            vals = bytearray()
+            for i in range(0, len(bits) - 7, 8):
+                v = 0
+                for b in bits[i:i + 8]:
+                    v = (v << 1) | b
+                vals.append(v)
+            s = vals.decode("latin1")
+            runs = re.findall(r"[ -~]{6,}", s)
+            flags = FLAG_RE.findall(s)
+            out.append(f"{name} LSB byte sample: {vals[:64].hex()}")
+            if runs:
+                out.append(f"{name} strings: " + " | ".join(runs[:max_strings])[:800])
+            if flags:
+                out.append(f"{name} flag candidates: {flags[:10]}")
+    return "\n".join(out)[:3000]
+
+
+def _image_bitplanes(path: str) -> str:
+    try:
+        from PIL import Image
+        im = Image.open(path).convert("RGB")
+    except Exception as exc:
+        return f"image load failed: {exc}"
+    px = list(im.getdata())
+    lines = []
+    for ch, name in ((0, "R"), (1, "G"), (2, "B")):
+        row = []
+        for bit in range(8):
+            ones = sum((p[ch] >> bit) & 1 for p in px)
+            row.append(f"{ones / len(px):.3f}")
+        lines.append(f"{name} bit-planes 0..7 ones-ratio: " + " ".join(row))
+    return "\n".join(lines)
+
+
+def _extract_strings(path: str, min_len: int = 4, limit: int = 200) -> str:
+    if not shutil.which("strings"):
+        return "strings not installed"
+    out = _run(["strings", "-n", str(min_len), path], timeout=120)
+    lines = out.splitlines()
+    return "\n".join(lines[:limit]) + (f"\n... ({len(lines)} total)" if len(lines) > limit else "")
+
+
+def _hexdump(path: str, offset: int = 0, length: int = 256) -> str:
+    try:
+        data = Path(path).read_bytes()[offset:offset + length]
+    except OSError as exc:
+        return str(exc)
+    lines = []
+    for i in range(0, len(data), 16):
+        chunk = data[i:i + 16]
+        hexs = " ".join(f"{b:02x}" for b in chunk)
+        asc = "".join(chr(b) if 32 <= b < 127 else "." for b in chunk)
+        lines.append(f"{offset + i:08x}  {hexs:<47}  {asc}")
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------- web / net
+
+
+def _scope_check_host(host: str) -> tuple[bool, str]:
+    p = subprocess.run([sys.executable, str(SCOPE), "check", host],
+                       capture_output=True, text=True, timeout=30)
+    text = (p.stdout or "").strip()
+    if p.returncode == 0:
+        return True, text
+    if p.returncode == 2:
+        return True, "scope unset (CTF_SCOPE not set): allowed with warning\n" + text
+    return False, text
+
+
+def _http_request(url: str, method: str = "GET", headers: dict | None = None,
+                  body: str = "", timeout: int = 20) -> str:
+    host = urllib.parse.urlparse(url).hostname or ""
+    ok, msg = _scope_check_host(host)
+    if not ok:
+        return f"SCOPE DENY: {msg}"
+    req = urllib.request.Request(url, data=body.encode() if body else None,
+                                 method=method.upper(), headers=headers or {})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            data = r.read(20000).decode("utf-8", "replace")
+            return f"{msg}\nHTTP {r.status} {r.reason}\n" + "\n".join(
+                f"{k}: {v}" for k, v in r.headers.items())[:800] + "\n--- body ---\n" + data[:3000]
+    except urllib.error.HTTPError as exc:
+        body_txt = exc.read(2000).decode("utf-8", "replace")
+        return f"{msg}\nHTTP {exc.code} {exc.reason}\n--- body ---\n{body_txt}"
+    except Exception as exc:
+        return f"{msg}\nerror: {exc}"
+
+
+def _web_recon(url: str) -> str:
+    base = url.rstrip("/")
+    paths = ["robots.txt", "sitemap.xml", ".git/HEAD", ".env", "swagger.json",
+             "openapi.json", "api/", "admin/", "server-status", "Dockerfile",
+             "package.json", "backup.zip", ".well-known/security.txt"]
+    host = urllib.parse.urlparse(base).hostname or ""
+    ok, msg = _scope_check_host(host)
+    if not ok:
+        return f"SCOPE DENY: {msg}"
+    lines = [msg]
+    for path in paths:
+        u = f"{base}/{path}"
+        try:
+            req = urllib.request.Request(u, method="GET")
+            with urllib.request.urlopen(req, timeout=8) as r:
+                txt = r.read(200).decode("utf-8", "replace").replace("\n", " ")[:120]
+                lines.append(f"{r.status} /{path} len={r.headers.get('Content-Length', '?')} {txt}")
+        except urllib.error.HTTPError as exc:
+            lines.append(f"{exc.code} /{path}")
+        except Exception as exc:
+            lines.append(f"ERR /{path}: {str(exc)[:80]}")
+    return "\n".join(lines)[:4000]
+
+
+def _dns_lookup(host: str) -> str:
+    out = []
+    try:
+        name, aliases, ips = socket.gethostbyname_ex(host)
+        out.append(f"canonical={name} aliases={aliases} A={ips}")
+    except Exception as exc:
+        out.append(f"A: {exc}")
+    try:
+        infos = socket.getaddrinfo(host, None)
+        v6 = sorted({i[4][0] for i in infos if i[0] == socket.AF_INET6})
+        if v6:
+            out.append(f"AAAA={v6}")
+    except Exception:
+        pass
+    return "\n".join(out)
+
+
+# ---------------------------------------------------------------- exec
+
+
+ALLOWED_TOOLS = {"file", "readelf", "objdump", "nm", "ldd", "strings", "xxd", "hexdump",
+                 "exiftool", "tshark", "7z", "unzip", "zip", "binwalk", "jq", "sha256sum",
+                 "md5sum", "sha1sum", "checksec", "wc", "head", "tail", "sort", "uniq",
+                 "grep", "cut", "awk", "sed", "stat", "xxd"}
+
+
+def _run_tool(tool: str, args: list | None = None) -> str:
+    if tool not in ALLOWED_TOOLS:
+        return f"tool not allowed: {tool}; allowed: {', '.join(sorted(ALLOWED_TOOLS))}"
+    cmd = [tool] + [str(a) for a in (args or [])]
+    return _run(cmd, timeout=120)[:4000]
+
+
+def _run_python(code: str) -> str:
+    venv = Path.home() / ".ctf-tools" / "venv" / "bin" / "python"
+    py = str(venv) if venv.exists() else sys.executable
+    return _run([py, "-c", code], timeout=60)[:6000]
+
+
+def _lookup(query: str, category: str = "all", limit: int = 5) -> str:
+    return _run([sys.executable, str(LOOKUP), query, "--category", category,
+                 "--limit", str(limit)])
+
+
+def _scope_check(hosts: str, scope: str = "") -> str:
+    env = os.environ.copy()
+    if scope:
+        env["CTF_SCOPE"] = scope
+    return _run([sys.executable, str(SCOPE), "check", hosts], env=env)
 
 
 def _bin_info(path: str) -> str:
@@ -65,81 +574,128 @@ def _toolchain() -> str:
             f"venv python: {venv if venv.exists() else 'absent'}")
 
 
-def _run_python(code: str) -> str:
-    venv = Path.home() / ".ctf-tools" / "venv" / "bin" / "python"
-    py = str(venv) if venv.exists() else sys.executable
-    return _run([py, "-c", code], timeout=60)[:6000]
+# ---------------------------------------------------------------- registry
 
 
-def _lookup(query: str, category: str = "all", limit: int = 5) -> str:
-    return _run([sys.executable, str(LOOKUP), query, "--category", category,
-                 "--limit", str(limit)])
-
-
-def _scope_check(hosts: str, scope: str = "") -> str:
-    env = os.environ.copy()
-    if scope:
-        env["CTF_SCOPE"] = scope
-    return _run([sys.executable, str(SCOPE), "check", hosts], env=env)
+def _s(**props: dict) -> dict:
+    return {"type": "object", "properties": props}
 
 
 TOOLS = [
+    # crypto / encoding
     ("ctf_auto_decode", "Peel layered encodings and report flag candidates from a blob.",
-     {"data": {"type": "string", "description": "blob text (or file path via ctf_flag_scan)"}}, ["data"],
-     lambda a: _quick("auto-decode", a["data"], "--json")),
+     _s(data={"type": "string"}), ["data"], lambda a: _quick("auto-decode", a["data"], "--json")),
     ("ctf_xor_crack", "Single-byte, known-plaintext and repeating-key XOR candidates.",
-     {"data": {"type": "string"}, "format": {"type": "string", "enum": ["hex", "text", "base64", "file"]},
-      "known_plaintext": {"type": "string"}, "max_key_length": {"type": "integer"}}, ["data"],
+     _s(data={"type": "string"}, format={"type": "string"}, known_plaintext={"type": "string"},
+        max_key_length={"type": "integer"}), ["data"],
      lambda a: _quick("xor-crack", a["data"], "--format", a.get("format", "text"),
                       *(["--known-plaintext", a["known_plaintext"]] if a.get("known_plaintext") else []),
                       *(["--max-key-length", str(a["max_key_length"])] if a.get("max_key_length") else []),
                       "--json")),
     ("ctf_caesar_bruteforce", "All 25 Caesar shifts ranked by English likelihood.",
-     {"text": {"type": "string"}}, ["text"], lambda a: _quick("caesar-bruteforce", a["text"])),
+     _s(text={"type": "string"}), ["text"], lambda a: _quick("caesar-bruteforce", a["text"])),
     ("ctf_frequency", "Letter frequencies, bigrams and index of coincidence.",
-     {"text": {"type": "string"}}, ["text"], lambda a: _quick("frequency", a["text"])),
+     _s(text={"type": "string"}), ["text"], lambda a: _quick("frequency", a["text"])),
     ("ctf_vigenere_crack", "Recover a Vigenere key with IoC and chi-squared.",
-     {"text": {"type": "string"}}, ["text"], lambda a: _quick("vigenere-crack", a["text"])),
+     _s(text={"type": "string"}), ["text"], lambda a: _quick("vigenere-crack", a["text"])),
     ("ctf_hash_identify", "Guess a hash format from length and prefix.",
-     {"value": {"type": "string"}}, ["value"], lambda a: _quick("hash-identify", a["value"], "--json")),
-    ("ctf_cyclic", "pwntools-compatible cyclic pattern.",
-     {"n": {"type": "integer"}}, [], lambda a: _quick("cyclic", str(a.get("n", 200)))),
+     _s(value={"type": "string"}), ["value"], lambda a: _quick("hash-identify", a["value"], "--json")),
+    ("ctf_cyclic", "pwntools-compatible cyclic pattern.", _s(n={"type": "integer"}), [],
+     lambda a: _quick("cyclic", str(a.get("n", 200)))),
     ("ctf_cyclic_find", "Offset of a crash value in the cyclic pattern.",
-     {"value": {"type": "string"}}, ["value"], lambda a: _quick("cyclic-find", a["value"])),
+     _s(value={"type": "string"}), ["value"], lambda a: _quick("cyclic-find", a["value"])),
     ("ctf_jwt_decode", "Decode a JWT header/payload without verification.",
-     {"token": {"type": "string"}}, ["token"], lambda a: _quick("jwt-decode", a["token"], "--json")),
+     _s(token={"type": "string"}), ["token"], lambda a: _quick("jwt-decode", a["token"], "--json")),
     ("ctf_jwt_forge", "Forge a JWT (HS256/384/512 or none) from a JSON payload.",
-     {"payload": {"type": "string", "description": "JSON payload string"},
-      "alg": {"type": "string", "default": "HS256"},
-      "key": {"type": "string"}}, ["payload"],
+     _s(payload={"type": "string"}, alg={"type": "string"}, key={"type": "string"}), ["payload"],
      lambda a: _quick("jwt-forge", a["payload"], "--alg", a.get("alg", "HS256"),
                       *(["--key", a["key"]] if a.get("key") else []))),
     ("ctf_flag_scan", "Print distinct flag-shaped candidates from text or a file path.",
-     {"data": {"type": "string"}}, ["data"], lambda a: _quick("flag-scan", a["data"], "--json")),
+     _s(data={"type": "string"}), ["data"], lambda a: _quick("flag-scan", a["data"], "--json")),
+    ("rsa_shared_prime", "GCD shared-prime attack for two RSA moduli.",
+     _s(n1={"type": "string"}, n2={"type": "string"}), ["n1", "n2"],
+     lambda a: _rsa_shared_prime(int(a["n1"], 0), int(a["n2"], 0))),
+    ("rsa_common_modulus", "Common-modulus attack (same n, coprime e1/e2).",
+     _s(n={"type": "string"}, e1={"type": "string"}, c1={"type": "string"},
+        e2={"type": "string"}, c2={"type": "string"}), ["n", "e1", "c1", "e2", "c2"],
+     lambda a: _rsa_common_modulus(int(a["n"], 0), int(a["e1"], 0), int(a["c1"], 0),
+                                   int(a["e2"], 0), int(a["c2"], 0))),
+    ("rsa_hastad", "Hastad broadcast: CRT + exact e-th root over e moduli.",
+     _s(ns={"type": "array", "items": {"type": "string"}},
+        cs={"type": "array", "items": {"type": "string"}}, e={"type": "integer"}), ["ns", "cs"],
+     lambda a: _rsa_hastad([int(x, 0) for x in a["ns"]], [int(x, 0) for x in a["cs"]],
+                           int(a.get("e", 3)))),
+    ("rsa_solve", "Quick RSA triage: trial division, Fermat, Wiener, small-e exact root.",
+     _s(n={"type": "string"}, e={"type": "string"}, c={"type": "string"}), ["n", "e"],
+     lambda a: _rsa_solve(int(a["n"], 0), int(a["e"], 0),
+                          int(a["c"], 0) if a.get("c") else None)),
+    ("hash_crack", "Dictionary-check a hex hash against candidates or a wordlist file.",
+     _s(hash_value={"type": "string"}, wordlist={"type": "string"},
+        candidates={"type": "array", "items": {"type": "string"}}), ["hash_value"],
+     lambda a: _hash_crack(a["hash_value"], a.get("wordlist", ""), a.get("candidates"))),
+    # forensics / files
+    ("pcap_summary", "tshark protocol hierarchy and TCP conversations for a pcap.",
+     _s(path={"type": "string"}), ["path"], lambda a: _pcap_summary(a["path"])),
+    ("zip_inspect", "List zip entries, sizes, symlink/encryption flags and comment.",
+     _s(path={"type": "string"}), ["path"], lambda a: _zip_inspect(a["path"])),
+    ("zip_crack", "Try candidates/wordlist passwords on an encrypted zip entry.",
+     _s(path={"type": "string"}, wordlist={"type": "string"},
+        candidates={"type": "array", "items": {"type": "string"}}), ["path"],
+     lambda a: _zip_crack(a["path"], a.get("wordlist", ""), a.get("candidates"))),
+    ("image_analyze", "PIL + exiftool + PNG/JPEG structure summary for an image.",
+     _s(path={"type": "string"}), ["path"], lambda a: _image_analyze(a["path"])),
+    ("stego_lsb_scan", "Extract per-channel LSB byte streams and report strings/flag candidates.",
+     _s(path={"type": "string"}), ["path"], lambda a: _stego_lsb_scan(a["path"])),
+    ("image_bitplanes", "Per-channel bit-plane one-ratios for an image.",
+     _s(path={"type": "string"}), ["path"], lambda a: _image_bitplanes(a["path"])),
+    ("extract_strings", "Run strings on a file (min length, limit).",
+     _s(path={"type": "string"}, min_len={"type": "integer"}, limit={"type": "integer"}), ["path"],
+     lambda a: _extract_strings(a["path"], int(a.get("min_len", 4)), int(a.get("limit", 200)))),
+    ("hexdump", "xxd-style hexdump slice of a file (offset, length).",
+     _s(path={"type": "string"}, offset={"type": "integer"}, length={"type": "integer"}), ["path"],
+     lambda a: _hexdump(a["path"], int(a.get("offset", 0)), int(a.get("length", 256)))),
+    # web / net (scope-gated)
+    ("http_request", "Scope-checked HTTP request (method, headers dict, body).",
+     _s(url={"type": "string"}, method={"type": "string"},
+        headers={"type": "object", "additionalProperties": {"type": "string"}},
+        body={"type": "string"}), ["url"],
+     lambda a: _http_request(a["url"], a.get("method", "GET"), a.get("headers"), a.get("body", ""))),
+    ("web_recon", "Scope-checked probes of common paths (robots, .git, .env, swagger, ...).",
+     _s(url={"type": "string"}), ["url"], lambda a: _web_recon(a["url"])),
+    ("dns_lookup", "Resolve A/Aaaa records for a hostname.",
+     _s(host={"type": "string"}), ["host"], lambda a: _dns_lookup(a["host"])),
+    # knowledge / scope / exec
     ("lookup_knowledge", "Search the CTF skill reference files for a symptom/technique.",
-     {"query": {"type": "string"}, "category": {"type": "string", "default": "all"},
-      "limit": {"type": "integer", "default": 5}}, ["query"],
+     _s(query={"type": "string"}, category={"type": "string"}, limit={"type": "integer"}), ["query"],
      lambda a: _lookup(a["query"], a.get("category", "all"), int(a.get("limit", 5)))),
     ("scope_check", "Check hosts against CTF_SCOPE with the scope helper.",
-     {"hosts": {"type": "string", "description": "space-separated hosts"},
-      "scope": {"type": "string", "description": "comma-separated allowed hosts/CIDRs"}}, ["hosts"],
+     _s(hosts={"type": "string"}, scope={"type": "string"}), ["hosts"],
      lambda a: _scope_check(a["hosts"], a.get("scope", ""))),
     ("binary_info", "file + checksec/readelf summary for a binary path.",
-     {"path": {"type": "string"}}, ["path"], lambda a: _bin_info(a["path"])),
-    ("toolchain_status", "List which common CTF tools are present or missing.",
-     {}, [], lambda a: _toolchain()),
+     _s(path={"type": "string"}), ["path"], lambda a: _bin_info(a["path"])),
+    ("toolchain_status", "List which common CTF tools are present or missing.", _s(), [],
+     lambda a: _toolchain()),
+    ("run_tool", "Run an allowlisted CLI tool without a shell (args must be a list).",
+     _s(tool={"type": "string"}, args={"type": "array", "items": {"type": "string"}}), ["tool"],
+     lambda a: _run_tool(a["tool"], a.get("args"))),
     ("run_python", "Run a short Python snippet (venv python) and return output.",
-     {"code": {"type": "string"}}, ["code"], lambda a: _run_python(a["code"])),
+     _s(code={"type": "string"}), ["code"], lambda a: _run_python(a["code"])),
+]
+
+PROMPTS = [
+    {"name": "solve_challenge",
+     "description": "Start the CTF solve workflow for a challenge (triage, dispatch, verify, retro).",
+     "arguments": [{"name": "challenge", "description": "challenge description, path or URL", "required": True}]}
 ]
 
 
 def _schemas() -> list[dict]:
     out = []
-    for name, desc, props, required, _ in TOOLS:
-        schema = {"type": "object", "properties": props}
+    for name, desc, schema, required, _ in TOOLS:
+        s = dict(schema)
         if required:
-            schema["required"] = required
-        out.append({"name": name, "description": desc, "inputSchema": schema})
+            s["required"] = required
+        out.append({"name": name, "description": desc, "inputSchema": s})
     return out
 
 
@@ -155,8 +711,25 @@ def _call(name: str, args: dict) -> dict:
             except Exception as exc:  # noqa: BLE001
                 return {"content": [{"type": "text", "text": f"{type(exc).__name__}: {exc}"}],
                         "isError": True}
-            return {"content": [{"type": "text", "text": text}]}
+            return {"content": [{"type": "text", "text": str(text)}]}
     return {"content": [{"type": "text", "text": f"unknown tool: {name}"}], "isError": True}
+
+
+def _prompt_get(name: str, args: dict) -> dict:
+    if name != "solve_challenge":
+        raise KeyError(f"unknown prompt: {name}")
+    ch = str(args.get("challenge", ""))
+    text = (
+        "Run the CTF solve workflow (solve-challenge skill + COMPETITION.md) for:\n"
+        f"{ch}\n\n"
+        "1. Triage: record objective, flag format, artifacts, service, limits; preserve originals.\n"
+        "2. Classify the dominant category and dispatch the matching specialist (ctf-* agent).\n"
+        "3. Verify any flag candidate against the real checker or artifact before reporting it.\n"
+        "4. After the exercise run the learning loop (ctf-learning) and report "
+        "lessons added / rules added / lessons reused / uncertainty."
+    )
+    return {"description": "CTF solve workflow prompt", "messages": [
+        {"role": "user", "content": {"type": "text", "text": text}}]}
 
 
 def main() -> int:
@@ -169,28 +742,37 @@ def main() -> int:
         except Exception:
             continue
         if "id" not in msg:
-            continue  # notification
+            continue
         mid = msg["id"]
         method = msg.get("method", "")
-        if method == "initialize":
-            params = msg.get("params") or {}
-            proto = params.get("protocolVersion", "2025-06-18")
-            result = {
-                "protocolVersion": proto,
-                "capabilities": {"tools": {"listChanged": False}},
-                "serverInfo": {"name": "ctf-tools", "version": "1.0.0"},
-            }
-        elif method == "tools/list":
-            result = {"tools": _schemas()}
-        elif method == "tools/call":
-            params = msg.get("params") or {}
-            result = _call(params.get("name", ""), params.get("arguments") or {})
-        elif method == "ping":
-            result = {}
-        else:
-            resp = {"jsonrpc": "2.0", "id": mid,
-                    "error": {"code": -32601, "message": f"method not found: {method}"}}
-            sys.stdout.write(json.dumps(resp) + "\n")
+        params = msg.get("params") or {}
+        try:
+            if method == "initialize":
+                result = {
+                    "protocolVersion": params.get("protocolVersion", "2025-06-18"),
+                    "capabilities": {"tools": {"listChanged": False},
+                                     "prompts": {"listChanged": False}},
+                    "serverInfo": {"name": "ctf-tools", "version": "2.0.0"},
+                }
+            elif method == "tools/list":
+                result = {"tools": _schemas()}
+            elif method == "tools/call":
+                result = _call(params.get("name", ""), params.get("arguments") or {})
+            elif method == "prompts/list":
+                result = {"prompts": PROMPTS}
+            elif method == "prompts/get":
+                result = _prompt_get(params.get("name", ""), params.get("arguments") or {})
+            elif method == "ping":
+                result = {}
+            else:
+                sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": mid,
+                                             "error": {"code": -32601,
+                                                       "message": f"method not found: {method}"}}) + "\n")
+                sys.stdout.flush()
+                continue
+        except Exception as exc:  # noqa: BLE001
+            sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": mid,
+                                         "error": {"code": -32603, "message": str(exc)}}) + "\n")
             sys.stdout.flush()
             continue
         sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": mid, "result": result}) + "\n")

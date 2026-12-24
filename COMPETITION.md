@@ -76,16 +76,22 @@ checked. Follow the active harness's tool names, permissions, and model choices.
   an unset scope with exit 2; scope still follows the engagement policy.
 - `bash scripts/install_ctf_tools.sh --verify` reports installed CLI tools and
   Python modules with hints for what is missing.
+- After an exercise, `python3 scripts/ctf_trace_audit.py --dir solve [--json]`
+  turns `state.json` + `evidence.jsonl` into a solve profile (event/evidence
+  counts, route states, verified candidates, findings, coverage, warnings).
 - MCP servers wired in `.opencode/opencode.json` (Code Mode: `tools.<server>.<tool>`):
-  `radare2` (r2mcp: `open_file`, `list_functions`, `decompile_function`, `xrefs_*`,
-  `list_strings`), `ghidra` (headless ghidra-mcp: call `open_binary` then
-  `get_program_info`, then `decompile_function` / `get_xrefs_*` / `list_functions`;
-  one binary at a time; re-opening the same content reuses its project), and
-  `playwright` (browser automation for web tasks), and `ctftools` (this repo's scripts:
-  `ctf_auto_decode`, `ctf_flag_scan`, `ctf_jwt_decode`, `lookup_knowledge`,
-  `scope_check`, `binary_info`, `run_python`, ...). Prefer one structured MCP
-  call (decompile, listing, graph) over a chain of shell dumps; fall back to
-  CLI tools if a server is down (`opencode mcp list`).
+  `radare2` (r2mcp), `ghidra` (headless ghidra-mcp: `open_binary` then
+  `get_program_info` / `decompile_function` / `get_xrefs_*` / `list_functions`;
+  one binary at a time), `gdb` (pwndbg in Docker: `gdb_batch`, `pwndbg_triage`,
+  `gdb_version`; paths under /tmp or $HOME), `playwright` (browser), and `ctftools`
+  (33 tools: `ctf_auto_decode`, `ctf_flag_scan`, JWT/cyclic XOR/Caesar/Vigenere/hash-id,
+  `rsa_solve`, `rsa_common_modulus`, `rsa_shared_prime`, `rsa_hastad`, `hash_crack`,
+  `pcap_summary`, `zip_inspect`, `zip_crack`, `image_analyze`, `stego_lsb_scan`,
+  `image_bitplanes`, `extract_strings`, `hexdump`, `http_request`/`web_recon`
+  (scope-gated), `dns_lookup`, `lookup_knowledge`, `scope_check`, `binary_info`,
+  `toolchain_status`, `run_tool`, `run_python`; prompt `ctftools:solve_challenge`).
+  Prefer one structured MCP call over a chain of shell dumps; fall back to CLI tools
+  if a server is down (`opencode mcp list`).
 - Challenge images: when a challenge ships a `Dockerfile`/`docker-compose.yml`, run
   it instead of emulating host versions: `python3 scripts/ctf_docker.py up <dir>`
   (builds and starts the compose services, then shows ports), `ps`, `logs [svc]`,
@@ -126,6 +132,13 @@ and update it after each step.
    only at the user's request and within event rules; cite the source and
    reproduce the primitive. If hints are allowed, ask the one question whose
    answer unblocks the next test.
+
+**Race mode (hard challenges, first 10 minutes).** When two mechanisms look
+plausible, run two lanes in parallel instead of one: dispatch two specialists
+with distinct first hypotheses, the same evidence card, a short budget and
+"return as soon as a flag is verified". Track lanes with
+`python3 scripts/ctf_state.py route --id R1 --state live|dead|blocked|untested --title ...`
+and kill a lane after three tests add no evidence. First verified flag wins.
 
 Stop conditions: a verified primitive or flag, a bounded computation still
 running, or a written case file that lets someone else continue. Never present

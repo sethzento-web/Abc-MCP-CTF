@@ -89,6 +89,13 @@
           "python3",
           "{env:HOME}/.config/opencode/ctf-skills/scripts/ctf_mcp_server.py"
         ]
+      },
+      "gdb": {
+        "type": "local",
+        "command": [
+          "python3",
+          "{env:HOME}/.config/opencode/ctf-skills/scripts/gdb_mcp_server.py"
+        ]
       }
     }
   }
