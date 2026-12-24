@@ -572,3 +572,16 @@ boolector -m --output-format=smt2 hash.smt2
 **Key insight:** Z3 is the default, but for bit-level hash puzzles boolector is often 10-100× faster. Emit SMT2 from IDA/r2 by lifting each basic block into `bvxor`/`bvrol`/`bvadd` and let the solver pick the preimage.
 
 **References:** OverTheWire Advent 2018 — Jackinthebox, writeup 12789
+
+---
+
+## NET WinForms keygen with decoy failure handler
+
+- Date: 2026-12-03
+- Challenge type: .NET WinForms GUI with four scrollbar values and an XOR key output
+- Symptom / obstacle: The GUI could not run on the available Linux host, names were obfuscated, and the failure dialog was implemented in a separate method that ignored the control values.
+- What failed and why: Treating the failure-dialog string as the intended output or trying to run the WinForms executable without the Windows desktop runtime did not yield the key; the failure method was a taunt, not a key generator.
+- What worked: Decompiled both C# and IL with ilspycmd, read the success handler's arithmetic constraints and strict ordering checks, solved the unique nonnegative integer tuple, applied the success XOR with the second scrollbar value, and re-derived the RuntimeHelpers.InitializeArray byte array from raw PE bytes to confirm the decompiler output.
+- Generalizable rule and prerequisites: For a .NET WinForms keygen, decompile the success handler rather than the failure handler, solve the exact control-value constraints including Minimum/Maximum reachability, and verify any InitializeArray byte arrays against raw PE metadata before trusting the decompiler; a failure dialog that ignores the controls is usually a decoy.
+
+[Verified evidence](../training/lessons/ctf-reverse/lessons.md#ctf-reverse-2026-12-03-net-winforms-keygen-with-decoy-failure-handler---net-winforms-keygen-with-decoy-failure-handler).
