@@ -81,7 +81,9 @@ checked. Follow the active harness's tool names, permissions, and model choices.
   `list_strings`), `ghidra` (headless ghidra-mcp: call `open_binary` then
   `get_program_info`, then `decompile_function` / `get_xrefs_*` / `list_functions`;
   one binary at a time; re-opening the same content reuses its project), and
-  `playwright` (browser automation for web tasks). Prefer one structured MCP
+  `playwright` (browser automation for web tasks), and `ctftools` (this repo's scripts:
+  `ctf_auto_decode`, `ctf_flag_scan`, `ctf_jwt_decode`, `lookup_knowledge`,
+  `scope_check`, `binary_info`, `run_python`, ...). Prefer one structured MCP
   call (decompile, listing, graph) over a chain of shell dumps; fall back to
   CLI tools if a server is down (`opencode mcp list`).
 - Challenge images: when a challenge ships a `Dockerfile`/`docker-compose.yml`, run

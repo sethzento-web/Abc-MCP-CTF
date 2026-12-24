@@ -82,6 +82,13 @@
           "JAVA_HOME": "{env:HOME}/.ctf-tools/jdk-25.0.5.1+2",
           "GHIDRA_INSTALL_DIR": "{env:HOME}/.ctf-tools/ghidra_12.2_PUBLIC"
         }
+      },
+      "ctftools": {
+        "type": "local",
+        "command": [
+          "python3",
+          "{env:HOME}/.config/opencode/ctf-skills/scripts/ctf_mcp_server.py"
+        ]
       }
     }
   }
