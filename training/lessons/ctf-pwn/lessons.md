@@ -105,6 +105,7 @@
 - Evidence / verification status: verified; observed_output: The exploit printed the local marker 5 out of 5 fresh-ASLR runs; with the marker file removed, the same ROP executed cat and printed No such file, proving code execution and that the marker came from the file. No outside help used.
 - Generalizable rule and prerequisites: When menu handlers compare an index against vector size with a signed comparison, test negative indices: an OOB read of one pointer before a std::vector of object pointers selects any attacker-controlled pointer. Keep a genuine vtable to pass Clang's vtable range check, host fake objects in another object's inline array, and use libc environ plus the vector begin/end/cap triple to find the saved return address.
 - Confirmed helpful uses:
+  - 2026-12-24 | L3akCTF 2025 pwn Notes++ re-run under the real Ubuntu 24.04/glibc 2.39 Docker image | observed_output: The signed vector index to fake C++ object chain from the lesson transferred to glibc 2.39 after porting chunk sizes; five fresh-ASLR Docker runs printed the local marker through the ROP system call, and a control flag file changed the output
 
 ## ctf-pwn-2026-12-23-sse-only-validator-bypass-via-self-modifying-zero-filled-mma - SSE-only validator bypass via self-modifying zero-filled mmap tail
 - Date: 2026-12-23
