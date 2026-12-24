@@ -745,6 +745,46 @@ def _ffuf_fuzz(url: str, wordlist: str = "", extra_args: list | None = None) -> 
     return msg + "\n" + _run(["ffuf", *args], timeout=300)[:4000]
 
 
+def _rop_gadgets(binary: str, pattern: str = "", limit: int = 40) -> str:
+    rp = Path.home() / ".ctf-tools" / "venv" / "bin" / "ROPgadget"
+    if not rp.exists():
+        return "ROPgadget not found in tools venv"
+    out = _run([str(rp), "--binary", binary], timeout=180)
+    lines = [l for l in out.splitlines() if pattern.lower() in l.lower()] if pattern else out.splitlines()
+    return "\n".join(lines[:limit] + ([f"... ({len(lines)} matching lines)"] if len(lines) > limit else []))[:5000]
+
+
+def _one_gadget(libc: str) -> str:
+    og = shutil.which("one_gadget") or str(Path.home() / ".local" / "bin" / "one_gadget")
+    if not Path(og).exists():
+        return "one_gadget not found"
+    return _run([og, libc], timeout=180)[:3000]
+
+
+def _john_crack(hash_value: str, fmt: str = "", wordlist: str = "") -> str:
+    wl = wordlist or "/usr/share/wordlists/rockyou.txt"
+    if not Path(wl).is_file():
+        return f"wordlist not found: {wl}"
+    import tempfile
+    with tempfile.NamedTemporaryFile("w", suffix=".hash", delete=False) as fh:
+        fh.write(hash_value.strip() + "\n")
+        tmp = fh.name
+    try:
+        base = ["john"] + ([f"--format={fmt}"] if fmt else [])
+        r1 = _run(base + [f"--wordlist={wl}", tmp], timeout=180)
+        r2 = _run(base + ["--show", tmp], timeout=60)
+        return (r1 + "\n--show--\n" + r2)[:3000]
+    finally:
+        try:
+            Path(tmp).unlink()
+        except OSError:
+            pass
+
+
+def _whois_lookup(name: str) -> str:
+    return _run(["whois", name], timeout=60)[:3000]
+
+
 # ---------------------------------------------------------------- registry
 
 
@@ -905,6 +945,16 @@ TOOLS = [
      lambda a: _ffuf_fuzz(a["url"], a.get("wordlist", ""), a.get("extra_args"))),
     ("tool_inventory", "Grouped inventory of installed/missing security tools.", _s(), [],
      lambda a: _tool_inventory()),
+    ("rop_gadgets", "Search ROP gadgets with ROPgadget (optional pattern filter).",
+     _s(binary={"type": "string"}, pattern={"type": "string"}, limit={"type": "integer"}), ["binary"],
+     lambda a: _rop_gadgets(a["binary"], a.get("pattern", ""), int(a.get("limit", 40)))),
+    ("one_gadget", "List one_gadget execve constraints for a libc.",
+     _s(libc={"type": "string"}), ["libc"], lambda a: _one_gadget(a["libc"])),
+    ("john_crack", "Dictionary-crack one hash with john (default rockyou wordlist).",
+     _s(hash_value={"type": "string"}, fmt={"type": "string"}, wordlist={"type": "string"}), ["hash_value"],
+     lambda a: _john_crack(a["hash_value"], a.get("fmt", ""), a.get("wordlist", ""))),
+    ("whois_lookup", "Run whois for a domain name.",
+     _s(name={"type": "string"}), ["name"], lambda a: _whois_lookup(a["name"])),
 ]
 
 PROMPTS = [
