@@ -662,3 +662,42 @@ grep -r "https://" out/  # find hardcoded endpoints
 **Key insight:** IL2CPP looks opaque but the metadata file carries every type name, method name, and string literal. That is enough to reverse CTF-level logic without ever touching native disassembly.
 
 **References:** SECCON 2018 — shooter, writeup 12001
+
+---
+
+## CAN-over-JSON telemetry control for a rover simulation
+
+- Date: 2026-11-25
+- Challenge type: Go rover simulation exposing JSON telemetry and accepting CAN frames as hex over stdin, with a client control loop left unimplemented
+- Symptom / obstacle: The client skeleton had no controls. The frame format and arbitration IDs were only in the server binary, and driving straight at full throttle crashed into the first obstacle.
+- What failed and why: Sending high-level JSON commands or keyboard-like values was ignored because the parser required a raw CAN frame. Full throttle with neutral steering crashed at the first obstacle.
+- What worked: Reversed the frame parser to two-byte big-endian arbitration ID, one DLC byte, and data, then mapped the throttle, steering, brake, stabilize, and reset IDs. Implemented a loop that keeps throttle at 100, reads the nearest obstacle distance and lateral position from telemetry, and steers toward the side with more clearance; on a crash it sent reset and resumed. The rover reached the finish and the server returned the flag field.
+- Generalizable rule and prerequisites: For a CAN-over-JSON simulation, encode each frame as a two-byte big-endian arbitration ID, one DLC byte, and data. Map the IDs from the binary, then steer using the telemetry's obstacle ahead-distance and lateral position toward the side with the most clearance.
+
+[Verified evidence](../training/lessons/ctf-reverse/lessons.md#ctf-reverse-2026-11-25-can-over-json-telemetry-control-for-a-rover-simulation---can-over-json-telemetry-control-for-a-rover-simulation).
+
+---
+
+## CAN key-fob rolling code leaks its key and window counter
+
+- Date: 2026-11-25
+- Challenge type: Automotive CAN bus key-fob rolling-code forgery
+- Symptom / obstacle: The fob frame carried a rolling code and an anti-replay counter; the vehicle rejected replayed frames and frames with only the counter advanced, and the fob had no unlock button.
+- What failed and why: Replaying a captured frame, bumping only the sequence or counter, and sweeping command bytes with a stale or replayed frame all failed because the frame check byte and rolling code were bound to a live window.
+- What worked: A separate periodic CAN ID broadcast the rolling window value; its low counter byte incremented about once per second. Grouping fob frames by that value showed a constant code pair and a check byte satisfying check = counter XOR key XOR command, so key = check XOR counter XOR command falls out of one sniffed press. Forging a frame with the current code pair, a recomputed check byte, and a chosen command was accepted; sweeping all 256 command bytes with incrementing counters inside the same roughly one-second window hit the hidden unlock and released the flag on the bus.
+- Generalizable rule and prerequisites: For CAN key-fob rolling codes, check periodic frames for the window value; if the fob check byte equals counter XOR key XOR command, derive the key from one captured frame and forge any command, including a missing unlock, with the current code pair, recomputed check byte, and incrementing counters inside the same window; sweep command bytes when the opcode is unknown.
+
+[Verified evidence](../training/lessons/ctf-reverse/lessons.md#ctf-reverse-2026-11-25-can-key-fob-rolling-code-leaks-its-key-and-window-counter---can-key-fob-rolling-code-leaks-its-key-and-window-counter).
+
+---
+
+## Apple AEA archive key derivation and overwritten metadata recovery
+
+- Date: 2026-12-24
+- Challenge type: Reverse: AppleEncryptedArchive (AEA1 profile 1) files produced by a Mach-O arm64 program, no macOS runtime
+- Symptom / obstacle: The handout had encrypted .aea files plus the macOS aea/chall binaries; Linux only, so the archives and key derivation had to be reconstructed statically.
+- What failed and why: Treating the .aea files as opaque encryption without parsing the AppleArchive container gave nothing; the program also zeroed specific 32-byte slices of the animal archive before encrypting the flag.
+- What worked: Disassembled chall main (0x100003a60): a 32-byte _KEY constant at 0x100003edc, copies of cat.png.aea[0xa4:0xc4] and cat.png.aea[0x28bc:0x28dc] (A and B), both replaced with 0x5a, and flag encryption with hex(A xor B). Rebuilding those slices from the parsed AEA prologue gave the archive key; the AEA1 profile-1 hierarchy is main = HKDF-SHA256(symkey, prologue[0xc:0x2c], "AEA_AMK"+u32(1)), with root/chunk/segment key blobs labelled AEA_RHEK, AEA_CK<idx>/AEA_CHEK and AEA_SK<idx> (empty salt). Validating the prologue/chunk HMACs and the SHA-256 checksum confirmed the reconstruction, then both files decrypted.
+- Generalizable rule and prerequisites: For Apple AEA1 profile-1 archives, derive main = HKDF-SHA256(symkey, prologue[0xc:0x2c], "AEA_AMK"+u32(1)) and the key blobs with labels AEA_RHEK, AEA_CK<idx>/AEA_CHEK and AEA_SK<idx>; validate any reconstructed metadata against the stored HMAC/SHA-256 checksums. Read the encrypting binary for key constants and overwritten slices before attacking the container.
+
+[Verified evidence](../training/lessons/ctf-reverse/lessons.md#ctf-reverse-2026-12-24-apple-aea-archive-key-derivation-and-overwritten-metadata-re---apple-aea-archive-key-derivation-and-overwritten-metadata-recovery).
