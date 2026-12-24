@@ -650,3 +650,16 @@ curl 'http://target/?val1=a&val2=1&val3=1&val4=7E1000&val5=a&val6=%2525252525252
 ---
 
 See [server-side-2.md](server-side-2.md) for XXE, XML injection, command injection, GraphQL, and the remaining PHP-specific tricks (variable variables, uniqid, sequential regex bypass).
+
+---
+
+## Second-order SSTI through shared database display name
+
+- Date: 2026-12-20
+- Challenge type: Internal Flask leaderboard rendering a database display_name through render_template_string
+- Symptom / obstacle: An internal leaderboard API read display_name and score columns from a shared MySQL database that the save service database account could write, and the leaderboard service ran as a different account holding the user flag.
+- What failed and why: Attempts to set display_name through the save service API (player_name in the Lua result and in profile state) left the stored value as Anonymous; the cause was not determined, so the write was performed directly with the save service database grants.
+- What worked: Updating the leaderboard display_name to a Jinja expression and requesting the internal top endpoint rendered it: 7*7 became 49, and a cycler.__init__.__globals__.os.popen payload executed as the leaderboard account and read its 640 root-owned flag file.
+- Generalizable rule and prerequisites: When two services share a database and one renders stored text as a template, treat columns writable by the other service account as second-order SSTI sinks and trigger the rendering endpoint after writing.
+
+[Verified evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-12-20-second-order-ssti-through-shared-database-display-name---second-order-ssti-through-shared-database-display-name).
