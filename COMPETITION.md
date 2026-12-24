@@ -84,7 +84,7 @@ checked. Follow the active harness's tool names, permissions, and model choices.
   `get_program_info` / `decompile_function` / `get_xrefs_*` / `list_functions`;
   one binary at a time), `gdb` (pwndbg in Docker: `gdb_batch`, `pwndbg_triage`,
   `gdb_version`; paths under /tmp or $HOME), `playwright` (browser), and `ctftools`
-  (33 tools: `ctf_auto_decode`, `ctf_flag_scan`, JWT/cyclic XOR/Caesar/Vigenere/hash-id,
+  (77 tools: `ctf_auto_decode`, `ctf_flag_scan`, JWT/cyclic XOR/Caesar/Vigenere/hash-id,
   `rsa_solve`, `rsa_common_modulus`, `rsa_shared_prime`, `rsa_hastad`, `hash_crack`,
   `pcap_summary`/`pcap_http`/`pcap_dns`/`pcap_stream`, `volatility`, `zip_inspect`,
   `zip_crack`, `image_analyze`, `stego_lsb_scan`, `image_bitplanes`, `extract_strings`,
@@ -96,7 +96,7 @@ checked. Follow the active harness's tool names, permissions, and model choices.
   `john_crack`, `whois_lookup`, `nuclei_scan`, `dalfox_scan`, `arjun_scan`, `libc_profile`,
   `seccomp_dump`, `ecdsa_nonce_reuse`, `lcg_recover`, `verify_flag`, `scan_decoys`, `crypto_math`,
   `classic_cipher`, `web_payloads`, `shellcode_gen`, `triage_file`, `flag_preflight`,
-  `revshell_payload`, `dtmf_decode`, `esolang_decode`; prompt `ctftools:solve_challenge`).
+  `revshell_payload`, `dtmf_decode`, `esolang_decode`, `extract_endpoints`, `app_inspect`, `http_race`; prompt `ctftools:solve_challenge`).
   Prefer one structured MCP call over a chain of shell dumps; fall back to CLI tools
   if a server is down (`opencode mcp list`).
 - Challenge images: when a challenge ships a `Dockerfile`/`docker-compose.yml`, run

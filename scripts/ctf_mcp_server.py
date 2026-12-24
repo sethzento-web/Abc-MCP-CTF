@@ -7,16 +7,20 @@ tools/list, tools/call, prompts/list, prompts/get, ping.
 
 from __future__ import annotations
 
+import concurrent.futures
 import hashlib
 import io
 import json
 import math
 import os
+import plistlib
 import re
 import shutil
 import socket
 import subprocess
 import sys
+import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -478,9 +482,10 @@ def _http_request(url: str, method: str = "GET", headers: dict | None = None,
 
 def _web_recon(url: str) -> str:
     base = url.rstrip("/")
-    paths = ["robots.txt", "sitemap.xml", ".git/HEAD", ".env", "swagger.json",
-             "openapi.json", "api/", "admin/", "server-status", "Dockerfile",
-             "package.json", "backup.zip", ".well-known/security.txt"]
+    paths = ["robots.txt", "sitemap.xml", ".git/HEAD", ".git/config", ".env", "swagger.json",
+             "swagger-ui.html", "openapi.json", "api/", "api/docs", "admin/", "server-status",
+             "Dockerfile", "package.json", "composer.json", "actuator/health", "crossdomain.xml",
+             "phpinfo.php", "backup.zip", ".DS_Store", ".well-known/security.txt"]
     host = urllib.parse.urlparse(base).hostname or ""
     ok, msg = _scope_check_host(host)
     if not ok:
@@ -918,13 +923,35 @@ def _lcg_recover(values: list, modulus: str) -> str:
                        "candidates_matching": len(matches), "next": nxt})
 
 
+_FLAG_PLACEHOLDER_INNERS = {
+    "...", "example", "placeholder", "redacted", "dummy", "fake", "fake_flag",
+    "local_test_flag", "test_flag", "test flag", "not_the_flag", "your_flag",
+    "your_flag_here", "flag_here", "insert_flag", "changeme", "todo", "fixme",
+}
+
+
+def _flag_is_placeholder(flag: str) -> bool:
+    m = re.fullmatch(r"[A-Za-z0-9_\-]{2,32}\{([^{}]*)\}", flag.strip())
+    if not m:
+        return False
+    inner = m.group(1).strip().lower()
+    return inner in _FLAG_PLACEHOLDER_INNERS or inner.startswith("...") or inner.endswith("...")
+
+
 def _verify_flag(candidate: str, evidence_paths: list | None = None) -> str:
     c = candidate.strip()
     if not c:
         return "empty candidate"
+    placeholder = _flag_is_placeholder(c)
     fmt_ok = bool(FLAG_RE.fullmatch(c) or FLAG_RE.search(c))
+    score = 35 if fmt_ok else 0
+    reasons = ["matches flag format regex" if fmt_ok else "does not match flag format regex"]
+    if placeholder:
+        reasons.append("placeholder/decoy body")
     hits = []
+    clean_hits = 0
     decoy_words = ("decoy", "fake", "placeholder", "test flag", "dummy", "not the flag")
+    positive = re.compile(r"\b(flag|result|decoded|decrypted|success|accepted|correct|found)\b", re.I)
     for p in (evidence_paths or []):
         try:
             b = Path(p).expanduser().read_bytes()
@@ -933,15 +960,42 @@ def _verify_flag(candidate: str, evidence_paths: list | None = None) -> str:
             continue
         needle = c.encode()
         idx = b.find(needle)
-        if idx >= 0:
-            ctx = b[max(0, idx - 80): idx + len(needle) + 80].decode("utf-8", "replace").lower()
-            decoy = any(w in ctx for w in decoy_words)
-            hits.append(f"{p}@{idx:#x} decoy_context={decoy}")
-    found = any("decoy_context=False" in h for h in hits)
-    status = "strong_candidate" if (fmt_ok and found) else ("candidate" if fmt_ok else "rejected")
-    return json.dumps({"candidate": c, "format_ok": fmt_ok, "evidence_hits": hits,
-                       "status": status, "verified": False,
-                       "note": "verified only by the official platform/checker"}, indent=1)[:3000]
+        if idx < 0:
+            hits.append(f"{p}: not found")
+            continue
+        window = b[max(0, idx - 120): idx + len(needle) + 120].decode("utf-8", "replace")
+        ctx = window.lower()
+        decoy = any(w in ctx for w in decoy_words)
+        hits.append(f"{p}@{idx:#x} decoy_context={decoy}")
+        if decoy:
+            continue
+        clean_hits += 1
+        score += 25
+        reasons.append(f"found in {p} without decoy context")
+        line_start = b.rfind(b"\n", 0, idx) + 1
+        line_end = b.find(b"\n", idx)
+        line = b[line_start: line_end if line_end >= 0 else len(b)].decode("utf-8", "replace").strip()
+        if line == c:
+            score += 25
+            reasons.append("candidate is the sole line at the evidence match")
+        elif positive.search(line or window):
+            score += 10
+            reasons.append("positive verification wording near match")
+    if placeholder:
+        status = "placeholder"
+        score = min(score, 10)
+    elif fmt_ok and clean_hits:
+        status = "strong_candidate" if score >= 70 else "candidate"
+    elif fmt_ok:
+        status = "candidate"
+    else:
+        status = "rejected"
+    return json.dumps({
+        "candidate": c, "format_ok": fmt_ok, "placeholder": placeholder,
+        "confidence": min(score, 100), "reasons": reasons, "evidence_hits": hits,
+        "status": status, "verified": False,
+        "note": "verified only by the official platform/checker",
+    }, indent=1)[:3000]
 
 
 def _scan_decoys(text_or_path: str) -> str:
@@ -1254,6 +1308,11 @@ _PAYLOADS = {
     "upload": [".phtml", ".php5", ".php.jpg", ".htaccess", "file.php%00.jpg", "file.php/."],
     "waf": ["/**/UNION/**/SELECT", "UNION%0aSELECT", "uNiOn SeLeCt", "%55NION SELECT", "UNION%20SELECT",
             "/*!50000UNION*/ SELECT", "UNION DISTINCT SELECT"],
+    "race": ["HTTP/2 single-packet: multiplex N requests and release final DATA bytes together",
+             "HTTP/1.1 last-byte sync on N pre-opened connections",
+             "HTTP 2-5 requests first; compare statuses/state before scaling"],
+    "cache": ["/account/profile.css", "/account/profile;.css", "/account/profile%2e.css",
+              "X-Forwarded-Host: attacker.invalid", "X-Original-URL: /admin"],
 }
 
 
@@ -1310,6 +1369,89 @@ def _entropy_bytes(b: bytes) -> float:
     return -sum((c / n) * math.log2(c / n) for c in counts if c)
 
 
+_FINGERPRINT_MARKERS = [
+    ("Electron app", "resources/app.asar or embedded ASAR; extract and read JS",
+     [(b"ELECTRON_RUN_AS_NODE",), (b"electron.asar", b"Electron")]),
+    ("Node.js SEA", "single executable app; carve NODE_SEA_BLOB/sea config and read embedded JS",
+     [(b"NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2:1",)]),
+    ("Node.js pkg", "pkg snapshot payload appended; carve payload instead of disassembling node",
+     [(b"PAYLOAD_POSITION", b"PAYLOAD_SIZE")]),
+    ("PyInstaller bundle", "extract with pyinstxtractor, then decompile the .pyc",
+     [(b"MEI\x0c\x0b\x0a\x0b\x0e",), (b"_MEIPASS", b"pyi-")]),
+    ("Nuitka Python", "native-compiled Python; constants and module names leak in strings",
+     [(b"NUITKA_ONEFILE_PARENT",), (b"__nuitka_",)]),
+    ("Go binary", "Ghidra 11+ recovers Go symbols/types; GoReSym extracts pclntab",
+     [(b"\xff Go buildinf:",), (b".gopclntab", b"Go build ID: \"")]),
+    ("Rust binary", "demangle with rustfilt; expect inlining", [(b"/rustc/",)]),
+    ("Unity player", "managed code in *_Data/Managed or IL2CPP GameAssembly/global-metadata.dat",
+     [(b"UnityPlayer",), (b"UnityEngine",)]),
+    ("Godot engine", "scripts/assets in .pck; use gdsdecomp/KeyDot", [(b"GDPC", b"Godot Engine")]),
+    ("UPX packed", "unpack a copy with upx -d before disassembling", [(b"UPX!",)]),
+    (".NET metadata", "decompile with ilspycmd/dnSpy; check for a .NET single-file bundle", [(b"BSJB",)]),
+    ("GraalVM native", "Java AOT native image; class names may survive in strings", [(b"com.oracle.svm",)]),
+    ("Qt app", "Qt resources/UI compiled in; inspect strings/QML resources",
+     [(b"Qt6Core",), (b"Qt5Core",), (b"QtCore.framework",)]),
+    ("Delphi/C++Builder", "use IDR/Ghidra Delphi scripts for RTTI", [(b"Borland\\Delphi",), (b"Embarcadero",)]),
+    ("AutoIt compiled", "embedded AutoIt script; extract rather than disassemble",
+     [(b"AU3!EA06",), (b"AU3!EA05",)]),
+    ("NSIS installer", "extract with 7z x, never run", [(b"Nullsoft Install System",), (b"NullsoftInst",)]),
+    ("Inno Setup installer", "extract with innoextract, never run", [(b"Inno Setup Setup Data",)]),
+    ("InstallShield installer", "try 7z x/unshield", [(b"InstallShield",)]),
+    ("Flutter app", "libflutter.so/flutter_assets; inspect the Dart/Kernel blob",
+     [(b"libflutter.so",), (b"flutter_assets",)]),
+    ("React Native app", "index.android.bundle/libhermes.so; decompile the JS bundle",
+     [(b"index.android.bundle",), (b"libhermes.so",), (b"index.jsbundle",)]),
+    ("Xamarin app", "managed assemblies in assemblies/; decompile with ilspycmd",
+     [(b"libmonodroid.so",), (b"libxamarin-app.so",), (b"Xamarin",)]),
+]
+
+
+def _scan_fingerprints(path: str, size: int) -> list[str]:
+    try:
+        p = Path(path)
+        if size <= 32_000_000:
+            data = p.read_bytes()
+        else:
+            with p.open("rb") as fh:
+                head = fh.read(8_000_000)
+                fh.seek(max(0, size - 4_000_000))
+                data = head + fh.read(4_000_000)
+    except OSError:
+        return []
+    out = []
+    for name, hint, options in _FINGERPRINT_MARKERS:
+        if any(all(marker in data for marker in option) for option in options):
+            out.append(f"{name} ({hint})")
+    return out
+
+
+def _zip_container_hints(path: str) -> list[str]:
+    try:
+        with zipfile.ZipFile(path) as z:
+            names = z.namelist()
+    except Exception:
+        return []
+    low = [n.lower() for n in names]
+    hints = []
+    if "androidmanifest.xml" in low and any(n.endswith(".dex") for n in low):
+        hints.append("APK/Android — call app_inspect")
+    if any(n.startswith("payload/") and n.endswith(".app/info.plist") for n in low):
+        hints.append("IPA/iOS — call app_inspect")
+    if any(n.endswith("app.asar") for n in low):
+        hints.append("Electron ASAR present — extract app.asar and read JS")
+    if "[content_types].xml" in low:
+        hints.append("OOXML/Office document")
+        if any(n.endswith("vbaproject.bin") for n in low):
+            hints.append("VBA macros present — inspect with olevba")
+    if any(n.endswith(".class") for n in low) and any(n.startswith("meta-inf/") for n in low):
+        hints.append("JAR/Java archive — decompile classes")
+    if any(n.endswith(".pyc") for n in low) or any(n == "pyz-00.pyz" for n in low):
+        hints.append("Python/PyInstaller archive — decompile .pyc")
+    if any(n.endswith(".pck") for n in low) or any("project.binary" in n for n in low):
+        hints.append("Godot pack? — try gdsdecomp")
+    return hints
+
+
 def _triage_file(path: str) -> str:
     p_ = Path(path)
     if not p_.is_file():
@@ -1318,9 +1460,15 @@ def _triage_file(path: str) -> str:
     head = p_.open("rb").read(min(size, 2_000_000))
     parts = [f"== triage {p_.name} size={size} entropy={_entropy_bytes(head[:1_000_000]):.2f}",
              _run(["file", path])[:300]]
+    fps = _scan_fingerprints(path, size)
+    if fps:
+        parts.append("fingerprints: " + "; ".join(fps)[:1200])
     ext = p_.suffix.lower()
     if head[:4] == b"PK\x03\x04":
         parts.append(_zip_inspect(path)[:1200])
+        zh = _zip_container_hints(path)
+        if zh:
+            parts.append("container hints: " + "; ".join(zh))
     elif head[:4] == b"\x89PNG":
         parts.append(_pngcheck_scan(path)[:500])
         parts.append(_image_analyze(path)[:800])
@@ -1538,6 +1686,409 @@ def _esolang_decode(kind: str, text: str) -> str:
             bf += mapping.get(key, "")
         return _brainfuck(bf)[:2000] if bf else "no Ook tokens matched"
     return "kinds: brainfuck, ook"
+
+
+
+# ---------------------------------------------------------------- endpoints / app inspect / race
+
+_ENDPOINT_EXT_DEFAULT = {
+    ".java", ".kt", ".kts", ".smali", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs",
+    ".swift", ".m", ".mm", ".c", ".cc", ".cpp", ".h", ".hpp", ".go", ".rs", ".py",
+    ".rb", ".php", ".cs", ".dart", ".lua", ".gradle", ".json", ".xml", ".plist",
+    ".html", ".htm", ".yaml", ".yml", ".env", ".sh", ".sql", ".conf", ".cfg",
+    ".ini", ".txt", ".vue", ".svelte", ".proto", ".graphql", ".gql",
+}
+_ENDPOINT_SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist",
+                       "build", "target", ".gradle", ".idea", ".svn", "coverage"}
+_URL_RE = re.compile(r'''https?://[^\s"'<>)\]}]+''')
+_API_PATH_RE = re.compile(
+    r'''["'`](/(?:api|v\d+|rest|graphql|oauth2?|auth|login|logout|token|account|users?|admin|'''
+    r'''session|upload|download|export|import|flag|debug|internal|webhook|callback)'''
+    r'''[A-Za-z0-9_\-/{}.$:]*)["'`]''', re.I)
+_ROUTE_RES = [
+    re.compile(r'''@(?:GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\s*\(\s*(?:value\s*=\s*)?"([^"]+)"'''),
+    re.compile(r'''@(?:Get|Post|Put|Delete|Patch|Request)Mapping\s*\(\s*(?:value\s*=\s*)?["']?([^"'),\s]+)'''),
+    re.compile(r'''@(?:app|router|bp|blueprint)\.(?:route|get|post|put|delete|patch|api_route)\(\s*["']([^"']+)["']'''),
+    re.compile(r'''\b(?:fetch|axios\.(?:get|post|put|delete|patch)|requests\.(?:get|post|put|delete|patch))\(\s*[f]?["']((?:https?://|/)[^"'\s]+)["']'''),
+    re.compile(r'''\.(?:get|post|put|delete|patch)\(\s*["']((?:https?://|/)[A-Za-z0-9_\-/{}.$:]+)["']'''),
+]
+_ENDPOINT_MARKER_RES = {
+    "auth": re.compile(r'''\b(Authorization|Bearer|X-Api-Key|X-Auth-Token|apikey|api_key|access_token|refresh_token|client_secret|X-Signature|HMAC)\b''', re.I),
+    "crypto": re.compile(r'''\b(?:AES|DES|RSA|ECB|CBC|GCM|PBKDF2|HMAC|SHA-?(?:1|256|512)|MD5|SecretKeySpec|CommonCrypto|KeyStore|BCrypt)\b|\bEVP_'''),
+    "net_lib": re.compile(r'''\b(Retrofit|OkHttp|HttpURLConnection|Volley|Ktor|Apollo|URLSession|Alamofire|axios|XMLHttpRequest|WebSocket|gRPC|socket\.io|HttpClient)\b''', re.I),
+}
+_ENDPOINT_SECRET_RES = [
+    ("aws_access_key", re.compile(r'''\bAKIA[0-9A-Z]{16}\b''')),
+    ("google_api_key", re.compile(r'''\bAIza[0-9A-Za-z_\-]{35}\b''')),
+    ("stripe_live_key", re.compile(r'''\bsk_live_[0-9A-Za-z]{10,}\b''')),
+    ("github_token", re.compile(r'''\bgh[pousr]_[0-9A-Za-z]{30,}\b''')),
+    ("slack_token", re.compile(r'''\bxox[baprs]-[0-9A-Za-z-]{10,}\b''')),
+    ("jwt", re.compile(r'''\beyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\b''')),
+]
+_ENDPOINT_NOISE_HOSTS = {
+    "www.w3.org", "w3.org", "schemas.android.com", "schemas.microsoft.com", "java.sun.com",
+    "json-schema.org", "www.apache.org", "apache.org", "purl.org", "ns.adobe.com",
+    "www.gnu.org", "opensource.org", "creativecommons.org", "developer.android.com",
+    "developer.apple.com", "www.apple.com", "example.com", "www.example.com", "localhost",
+    "schemas.xmlsoap.org", "www.mozilla.org", "reactjs.org", "react.dev", "github.com",
+    "raw.githubusercontent.com", "www.npmjs.com", "registry.npmjs.org", "tc39.es", "jquery.com",
+}
+
+
+def _extract_endpoints(path: str, exts: str = "", max_files: int = 2000,
+                       show_secrets: bool = False) -> str:
+    root = Path(path).expanduser()
+    if not root.exists():
+        return f"not found: {path}"
+    wanted = {("." + x.strip().lstrip(".")).lower() for x in exts.split(",") if x.strip()}
+    if not wanted:
+        wanted = _ENDPOINT_EXT_DEFAULT
+    files = [root] if root.is_file() else sorted(root.rglob("*"))
+    urls, api_paths, routes = {}, {}, {}
+    markers = {k: {} for k in _ENDPOINT_MARKER_RES}
+    secrets = {}
+    scanned = 0
+    skipped_large = 0
+
+    def add(bucket, value, loc):
+        row = bucket.get(value)
+        if row is None:
+            bucket[value] = {"count": 1, "first": loc}
+        else:
+            row["count"] += 1
+
+    for f in files:
+        if scanned >= max_files:
+            break
+        if not f.is_file():
+            continue
+        rel_parts = f.relative_to(root).parts if not root.is_file() else (f.name,)
+        if any(part in _ENDPOINT_SKIP_DIRS for part in rel_parts[:-1]):
+            continue
+        if f.suffix.lower() not in wanted:
+            continue
+        try:
+            if f.stat().st_size > 3_000_000:
+                skipped_large += 1
+                continue
+            content = f.read_text(errors="replace")
+        except OSError:
+            continue
+        scanned += 1
+        rel = str(f.relative_to(root)) if not root.is_file() else f.name
+        for lineno, line in enumerate(content.splitlines(), 1):
+            loc = f"{rel}:{lineno}"
+            for m in _URL_RE.finditer(line):
+                u = m.group(0).rstrip(".,;:)]}\"'")
+                host = urllib.parse.urlparse(u).hostname or ""
+                if host.lower() in _ENDPOINT_NOISE_HOSTS:
+                    continue
+                add(urls, u[:200], loc)
+            for m in _API_PATH_RE.finditer(line):
+                add(api_paths, m.group(1), loc)
+            for pat in _ROUTE_RES:
+                for m in pat.finditer(line):
+                    add(routes, m.group(1), loc)
+            for cat, pat in _ENDPOINT_MARKER_RES.items():
+                for m in pat.finditer(line):
+                    val = m.group(1) if m.groups() else m.group(0)
+                    add(markers[cat], val, loc)
+            for name, pat in _ENDPOINT_SECRET_RES:
+                for m in pat.finditer(line):
+                    v = m.group(0)
+                    if show_secrets:
+                        shown = v
+                    elif len(v) > 8:
+                        shown = v[:4] + f"...<redacted len={len(v)}>"
+                    else:
+                        shown = f"<redacted len={len(v)}>"
+                    add(secrets, f"{name}: {shown}", loc)
+
+    def top(bucket, limit=20):
+        items = sorted(bucket.items(), key=lambda kv: (-kv[1]["count"], kv[0]))[:limit]
+        return [{"value": k, **v} for k, v in items]
+
+    result = {
+        "path": str(root),
+        "files_scanned": scanned,
+        "truncated": scanned >= max_files or bool(skipped_large),
+        "skipped_large": skipped_large,
+        "totals": {"urls": len(urls), "api_paths": len(api_paths), "routes": len(routes),
+                   "markers": {k: len(v) for k, v in markers.items()}, "secrets": len(secrets)},
+        "urls": top(urls, 25),
+        "api_paths": top(api_paths, 25),
+        "routes": top(routes, 25),
+        "markers": {k: top(v, 12) for k, v in markers.items()},
+        "secrets": top(secrets, 20),
+    }
+    return json.dumps(result, ensure_ascii=False)[:4000]
+
+
+def _jsonable(value):
+    if isinstance(value, (str, int, float, bool)) or value is None:
+        return value
+    return str(value)
+
+
+def _plist_summary(data: bytes) -> dict:
+    try:
+        pl = plistlib.loads(data)
+    except Exception as exc:
+        return {"error": f"plist parse failed: {exc}"}
+    if not isinstance(pl, dict):
+        return {"error": "plist root is not a dictionary"}
+    schemes = []
+    url_types = pl.get("CFBundleURLTypes")
+    if isinstance(url_types, list):
+        for item in url_types:
+            if isinstance(item, dict):
+                for scheme in (item.get("CFBundleURLSchemes") or []):
+                    if isinstance(scheme, str) and scheme not in schemes:
+                        schemes.append(scheme)
+    ats = pl.get("NSAppTransportSecurity")
+    ats_allows = None
+    if isinstance(ats, dict):
+        ats_allows = bool(ats.get("NSAllowsArbitraryLoads") or ats.get("NSAllowsArbitraryLoadsInWebContent"))
+    query_schemes = pl.get("LSApplicationQueriesSchemes")
+    return {
+        "bundle_id": _jsonable(pl.get("CFBundleIdentifier")),
+        "name": _jsonable(pl.get("CFBundleDisplayName") or pl.get("CFBundleName")),
+        "version": _jsonable(pl.get("CFBundleShortVersionString")),
+        "build": _jsonable(pl.get("CFBundleVersion")),
+        "min_os": _jsonable(pl.get("MinimumOSVersion")),
+        "executable": _jsonable(pl.get("CFBundleExecutable")),
+        "url_schemes": schemes[:20],
+        "query_schemes": [str(s) for s in query_schemes[:20]] if isinstance(query_schemes, list) else [],
+        "ats_allows_arbitrary_loads": ats_allows,
+        "file_sharing": bool(pl.get("UIFileSharingEnabled")),
+    }
+
+
+def _inspect_apk(path: str) -> dict:
+    out = {"platform": "android", "kind": "apk", "file": path}
+    try:
+        with zipfile.ZipFile(path) as z:
+            names = z.namelist()
+    except Exception as exc:
+        return {"platform": "android", "kind": "apk", "file": path, "error": f"not a zip: {exc}"}
+    out["zip_entries"] = len(names)
+    out["dex_files"] = sum(1 for n in names if re.fullmatch(r"classes\d*\.dex", n))
+    out["native_abis"] = sorted({n.split("/")[1] for n in names if n.startswith("lib/") and n.count("/") >= 2})
+    out["assets_sample"] = [n for n in names if n.startswith(("assets/", "res/raw/"))][:10]
+    if "AndroidManifest.xml" not in names:
+        out["note"] = "no top-level AndroidManifest.xml; not a standard APK"
+        return out
+    if not shutil.which("aapt"):
+        out["note"] = "aapt not installed; manifest not decoded"
+        return out
+    txt = _run(["aapt", "dump", "badging", path], timeout=60)
+    pkg = re.search(r"package: name='([^']+)' versionCode='([^']*)' versionName='([^']*)'", txt)
+    if pkg:
+        out["package"] = pkg.group(1)
+        out["version_code"] = pkg.group(2)
+        out["version_name"] = pkg.group(3)
+    fields = {
+        "app_label": r"application-label:'([^']*)'",
+        "launchable_activity": r"launchable-activity: name='([^']+)'",
+        "sdk": r"sdkVersion:'([^']+)'",
+        "target_sdk": r"targetSdkVersion:'([^']+)'",
+    }
+    for key, pat in fields.items():
+        m = re.search(pat, txt)
+        if m:
+            out[key] = m.group(1)
+    perms = re.findall(r"uses-permission: name='([^']+)'", txt)
+    out["permissions_count"] = len(perms)
+    out["permissions"] = perms[:20]
+    native = re.search(r"native-code: '([^']*)'", txt)
+    if native:
+        out["native_code"] = [x for x in native.group(1).split("' '") if x]
+    if "ERROR" in txt[:300] or len(txt) < 20:
+        out["aapt_error"] = txt[:300]
+    xt = _run(["aapt", "dump", "xmltree", path, "AndroidManifest.xml"], timeout=60)
+    flags = {}
+    for fname in ("debuggable", "usesCleartextTraffic", "allowBackup"):
+        fm = re.search(rf"android:{fname}\([^)]*\)=\(type 0x12\)(0x[0-9a-fA-F]+)", xt)
+        if fm:
+            flags[fname] = fm.group(1).lower() != "0x0"
+    if flags:
+        out["manifest_flags"] = flags
+    counts = {c: len(re.findall(rf"^\s*E: {c}\(", xt, re.M)) for c in ("activity", "service", "receiver", "provider")}
+    if any(counts.values()):
+        out["component_counts"] = counts
+    exported = re.findall(r"A: android:exported\([^)]*\)=\(type 0x12\)(0x[0-9a-fA-F]+)", xt)
+    if exported:
+        out["exported_components"] = sum(1 for v in exported if v.lower() != "0x0")
+    return out
+
+
+def _inspect_ipa(path: str) -> dict:
+    out = {"platform": "ios", "kind": "ipa", "file": path}
+    try:
+        with zipfile.ZipFile(path) as z:
+            names = z.namelist()
+            plist_name = next((n for n in names if re.match(r"Payload/[^/]+\.app/Info\.plist$", n)), None)
+            if not plist_name:
+                out["error"] = "no Payload/*.app/Info.plist"
+                return out
+            try:
+                blob = z.read(plist_name)[:2_000_000]
+            except Exception as exc:
+                out["error"] = f"cannot read Info.plist: {exc}"
+                return out
+    except Exception as exc:
+        out["error"] = f"not a zip: {exc}"
+        return out
+    out["zip_entries"] = len(names)
+    out["info"] = _plist_summary(blob)
+    out["frameworks"] = sorted({
+        n.split("/")[3] for n in names
+        if re.match(r"Payload/[^/]+\.app/Frameworks/[^/]+\.framework/", n)
+    })[:20]
+    out["app_extensions"] = sorted({
+        n.split("/")[3] for n in names
+        if re.match(r"Payload/[^/]+\.app/PlugIns/[^/]+\.appex/", n)
+    })[:20]
+    return out
+
+
+def _inspect_app_dir(path: Path) -> dict:
+    out = {"platform": "apple", "kind": "app_dir", "file": str(path)}
+    plist_path = path / "Info.plist"
+    if not plist_path.is_file():
+        out["error"] = "no Info.plist in directory"
+        return out
+    out["info"] = _plist_summary(plist_path.read_bytes()[:2_000_000])
+    exe = out["info"].get("executable") if isinstance(out["info"], dict) else None
+    if isinstance(exe, str) and (path / exe).is_file():
+        out["executable_file"] = _run(["file", str(path / exe)], timeout=30)[:300]
+    fw_dir = path / "Frameworks"
+    if fw_dir.is_dir():
+        out["frameworks"] = sorted(p.name for p in fw_dir.glob("*.framework"))[:20]
+    return out
+
+
+def _inspect_pe(path: str) -> dict:
+    out = {"platform": "windows", "kind": "pe", "file": path}
+    try:
+        data = Path(path).read_bytes()[:1_000_000]
+    except OSError as exc:
+        out["error"] = str(exc)
+        return out
+    if len(data) < 0x40 or data[:2] != b"MZ":
+        out["error"] = "not MZ/PE"
+        return out
+    pe_off = int.from_bytes(data[0x3c:0x40], "little")
+    if pe_off + 24 > len(data) or data[pe_off:pe_off + 4] != b"PE\x00\x00":
+        out["error"] = "no PE signature"
+        return out
+    machine = int.from_bytes(data[pe_off + 4:pe_off + 6], "little")
+    sections = int.from_bytes(data[pe_off + 6:pe_off + 8], "little")
+    opt = pe_off + 24
+    magic = int.from_bytes(data[opt:opt + 2], "little") if opt + 2 <= len(data) else 0
+    pe32_plus = magic == 0x20b
+    out["machine"] = {0x14c: "x86", 0x8664: "x86-64", 0xaa64: "ARM64", 0x1c0: "ARM",
+                      0x200: "IA-64", 0x5064: "RISC-V 64"}.get(machine, hex(machine))
+    out["pe32_plus"] = pe32_plus
+    out["sections"] = sections
+    if opt + 70 <= len(data):
+        out["subsystem"] = int.from_bytes(data[opt + 68:opt + 70], "little")
+    dd = opt + (112 if pe32_plus else 96)
+
+    def datadir(idx):
+        off = dd + idx * 8
+        if off + 8 > len(data):
+            return 0, 0
+        return int.from_bytes(data[off:off + 4], "little"), int.from_bytes(data[off + 4:off + 8], "little")
+
+    clr_rva, clr_size = datadir(14)
+    sec_rva, sec_size = datadir(4)
+    out["dotnet"] = bool(clr_rva and clr_size)
+    out["signed"] = bool(sec_rva and sec_size)
+    out["file_info"] = _run(["file", path], timeout=30)[:250]
+    return out
+
+
+def _app_inspect(path: str) -> str:
+    p = Path(path).expanduser()
+    if not p.exists():
+        return f"not found: {path}"
+    if p.is_dir():
+        res = _inspect_app_dir(p)
+    else:
+        try:
+            head = p.open("rb").read(8)
+        except OSError as exc:
+            return f"read error: {exc}"
+        suffix = p.suffix.lower()
+        if head[:4] == b"PK\x03\x04":
+            try:
+                with zipfile.ZipFile(p) as z:
+                    names = z.namelist()
+            except Exception as exc:
+                return f"bad zip: {exc}"
+            if "AndroidManifest.xml" in names or suffix in (".apk", ".apks", ".xapk") or any(n.endswith(".dex") for n in names):
+                res = _inspect_apk(str(p))
+            elif any(re.match(r"Payload/[^/]+\.app/Info\.plist$", n) for n in names) or suffix == ".ipa":
+                res = _inspect_ipa(str(p))
+            else:
+                return json.dumps({"error": "zip is not an APK/IPA; use triage_file or zip_inspect",
+                                   "entries": names[:12]})[:1500]
+        elif head[:2] == b"MZ":
+            res = _inspect_pe(str(p))
+        else:
+            return f"unsupported artifact for app_inspect (expect .apk/.ipa/.app dir/PE): {path}"
+    return json.dumps(res, ensure_ascii=False, separators=(",", ":"))[:5000]
+
+
+def _http_race(url: str, method: str = "POST", headers: dict | None = None,
+               body: str = "", count: int = 10, timeout: int = 15) -> str:
+    host = urllib.parse.urlparse(url).hostname or ""
+    ok, msg = _scope_check_host(host)
+    if not ok:
+        return f"SCOPE DENY: {msg}"
+    count = max(2, min(int(count), 25))
+    method = (method or "POST").upper()
+    data = body.encode() if body and method not in ("GET", "HEAD") else None
+    barrier = threading.Barrier(count)
+
+    def one(i):
+        try:
+            barrier.wait(timeout=10)
+        except threading.BrokenBarrierError:
+            return i, 0, "barrier_timeout", 0.0
+        t0 = time.perf_counter()
+        try:
+            req = urllib.request.Request(url, data=data, headers=dict(headers or {}), method=method)
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                txt = r.read(4000).decode("utf-8", "replace")
+                return i, r.status, txt, (time.perf_counter() - t0) * 1000
+        except urllib.error.HTTPError as exc:
+            txt = exc.read(4000).decode("utf-8", "replace")
+            return i, exc.code, txt, (time.perf_counter() - t0) * 1000
+        except Exception as exc:
+            return i, -1, f"error: {exc}", (time.perf_counter() - t0) * 1000
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=count) as ex:
+        rows = list(ex.map(one, range(count)))
+    status_counts = {}
+    groups = {}
+    for i, st, txt, _ms in rows:
+        status_counts[str(st)] = status_counts.get(str(st), 0) + 1
+        key = (st, re.sub(r"\s+", " ", txt.strip())[:240])
+        row = groups.setdefault(key, {"count": 0, "sample_index": i, "body": txt.strip()[:200]})
+        row["count"] += 1
+    times = sorted(r[3] for r in rows)
+    median = times[len(times) // 2] if times else 0
+    summary = {
+        "url": url, "method": method, "count": count,
+        "status_counts": status_counts,
+        "latency_ms": {"min": round(times[0], 1) if times else 0,
+                       "median": round(median, 1),
+                       "max": round(times[-1], 1) if times else 0},
+        "distinct_responses": sorted(groups.values(), key=lambda g: -g["count"])[:8],
+    }
+    return msg + "\n" + json.dumps(summary, ensure_ascii=False, indent=1)[:3200]
 
 
 # ---------------------------------------------------------------- registry
@@ -1767,6 +2318,19 @@ TOOLS = [
     ("esolang_decode", "Run simple esolangs: brainfuck (bf) and Ook!.",
      _s(kind={"type": "string"}, text={"type": "string"}), ["kind", "text"],
      lambda a: _esolang_decode(a["kind"], a["text"])),
+    ("extract_endpoints", "Scan source/decompiled files for URLs, API routes, auth/crypto markers and secret tokens (masked by default).",
+     _s(path={"type": "string"}, exts={"type": "string"}, max_files={"type": "integer"},
+        show_secrets={"type": "boolean"}), ["path"],
+     lambda a: _extract_endpoints(a["path"], a.get("exts", ""),
+                                  int(a.get("max_files", 2000)), bool(a.get("show_secrets", False)))),
+    ("app_inspect", "Summarize APK/IPA/.app/PE metadata: package/bundle, permissions, URL schemes, frameworks, .NET/signed flags.",
+     _s(path={"type": "string"}), ["path"], lambda a: _app_inspect(a["path"])),
+    ("http_race", "Send synchronized concurrent HTTP requests (thread barrier) for TOCTOU/race-condition probes; scope-gated.",
+     _s(url={"type": "string"}, method={"type": "string"},
+        headers={"type": "object", "additionalProperties": {"type": "string"}},
+        body={"type": "string"}, count={"type": "integer"}, timeout={"type": "integer"}), ["url"],
+     lambda a: _http_race(a["url"], a.get("method", "POST"), a.get("headers"),
+                          a.get("body", ""), int(a.get("count", 10)), int(a.get("timeout", 15)))),
 ]
 
 PROMPTS = [
