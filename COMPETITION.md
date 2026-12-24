@@ -76,6 +76,14 @@ checked. Follow the active harness's tool names, permissions, and model choices.
   an unset scope with exit 2; scope still follows the engagement policy.
 - `bash scripts/install_ctf_tools.sh --verify` reports installed CLI tools and
   Python modules with hints for what is missing.
+- MCP servers wired in `.opencode/opencode.json` (Code Mode: `tools.<server>.<tool>`):
+  `radare2` (r2mcp: `open_file`, `list_functions`, `decompile_function`, `xrefs_*`,
+  `list_strings`), `ghidra` (headless ghidra-mcp: call `open_binary` then
+  `get_program_info`, then `decompile_function` / `get_xrefs_*` / `list_functions`;
+  one binary at a time; re-opening the same content reuses its project), and
+  `playwright` (browser automation for web tasks). Prefer one structured MCP
+  call (decompile, listing, graph) over a chain of shell dumps; fall back to
+  CLI tools if a server is down (`opencode mcp list`).
 
 ## Hard challenges
 
