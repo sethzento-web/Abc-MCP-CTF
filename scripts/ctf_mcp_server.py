@@ -574,6 +574,52 @@ def _toolchain() -> str:
             f"venv python: {venv if venv.exists() else 'absent'}")
 
 
+def _volatility(dump: str, plugin: str, extra_args: list | None = None) -> str:
+    vol = Path.home() / ".ctf-tools" / "venv" / "bin" / "vol"
+    if not vol.exists():
+        return "volatility3 not found in the tools venv"
+    if not Path(dump).is_file():
+        return f"dump not found: {dump}"
+    cmd = [str(vol), "-f", dump, plugin] + [str(x) for x in (extra_args or [])]
+    return _run(cmd, timeout=300)[:6000]
+
+
+def _pcap_http(path: str) -> str:
+    return _run(["tshark", "-r", path, "-Y", "http.request", "-T", "fields",
+                 "-e", "frame.number", "-e", "http.host", "-e", "http.request.method",
+                 "-e", "http.request.uri", "-e", "http.user_agent"], timeout=120)[:4000]
+
+
+def _pcap_dns(path: str) -> str:
+    return _run(["tshark", "-r", path, "-Y", "dns", "-T", "fields",
+                 "-e", "frame.number", "-e", "dns.qry.name", "-e", "dns.a"], timeout=120)[:4000]
+
+
+def _pcap_stream(path: str, stream: int | str, proto: str = "tcp") -> str:
+    return _run(["tshark", "-r", path, "-q", "-z", f"follow,{proto},ascii,{stream}"], timeout=120)[:6000]
+
+
+def _nmap_scan(target: str, extra_args: list | None = None) -> str:
+    host = target.split("/")[0] if "/" in target else target
+    if host.count(":") == 1:
+        host = host.split(":")[0]
+    ok, msg = _scope_check_host(host)
+    if not ok:
+        return f"SCOPE DENY: {msg}"
+    args = [str(x) for x in (extra_args or ["-Pn", "-sV"])]
+    return f"{msg}\n" + _run(["nmap", *args, target], timeout=300)[:6000]
+
+
+def _sqlmap_scan(url: str, extra_args: list | None = None) -> str:
+    host = urllib.parse.urlparse(url).hostname or ""
+    ok, msg = _scope_check_host(host)
+    if not ok:
+        return f"SCOPE DENY: {msg}"
+    args = [str(x) for x in (extra_args or [])]
+    return f"{msg}\n" + _run(["sqlmap", "-u", url, "--batch", "--disable-coloring", *args],
+                              timeout=300)[:6000]
+
+
 # ---------------------------------------------------------------- registry
 
 
@@ -680,6 +726,25 @@ TOOLS = [
      lambda a: _run_tool(a["tool"], a.get("args"))),
     ("run_python", "Run a short Python snippet (venv python) and return output.",
      _s(code={"type": "string"}), ["code"], lambda a: _run_python(a["code"])),
+    # forensics / memory / pcap extras
+    ("volatility", "Run a Volatility 3 plugin on a memory image (e.g. windows.pslist).",
+     _s(dump={"type": "string"}, plugin={"type": "string"},
+        extra_args={"type": "array", "items": {"type": "string"}}), ["dump", "plugin"],
+     lambda a: _volatility(a["dump"], a["plugin"], a.get("extra_args"))),
+    ("pcap_http", "List HTTP requests from a pcap (frame, host, method, uri, ua).",
+     _s(path={"type": "string"}), ["path"], lambda a: _pcap_http(a["path"])),
+    ("pcap_dns", "List DNS queries/answers from a pcap.",
+     _s(path={"type": "string"}), ["path"], lambda a: _pcap_dns(a["path"])),
+    ("pcap_stream", "Follow one TCP/UDP stream from a pcap as ASCII (tshark follow).",
+     _s(path={"type": "string"}, stream={"type": "integer"}, proto={"type": "string"}), ["path", "stream"],
+     lambda a: _pcap_stream(a["path"], a["stream"], a.get("proto", "tcp"))),
+    # pentest (scope-gated)
+    ("nmap_scan", "Scope-gated nmap scan (default -Pn -sV; pass extra_args to override).",
+     _s(target={"type": "string"}, extra_args={"type": "array", "items": {"type": "string"}}), ["target"],
+     lambda a: _nmap_scan(a["target"], a.get("extra_args"))),
+    ("sqlmap_scan", "Scope-gated sqlmap run against a URL (batch mode).",
+     _s(url={"type": "string"}, extra_args={"type": "array", "items": {"type": "string"}}), ["url"],
+     lambda a: _sqlmap_scan(a["url"], a.get("extra_args"))),
 ]
 
 PROMPTS = [

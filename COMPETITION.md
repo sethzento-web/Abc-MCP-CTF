@@ -86,10 +86,11 @@ checked. Follow the active harness's tool names, permissions, and model choices.
   `gdb_version`; paths under /tmp or $HOME), `playwright` (browser), and `ctftools`
   (33 tools: `ctf_auto_decode`, `ctf_flag_scan`, JWT/cyclic XOR/Caesar/Vigenere/hash-id,
   `rsa_solve`, `rsa_common_modulus`, `rsa_shared_prime`, `rsa_hastad`, `hash_crack`,
-  `pcap_summary`, `zip_inspect`, `zip_crack`, `image_analyze`, `stego_lsb_scan`,
-  `image_bitplanes`, `extract_strings`, `hexdump`, `http_request`/`web_recon`
-  (scope-gated), `dns_lookup`, `lookup_knowledge`, `scope_check`, `binary_info`,
-  `toolchain_status`, `run_tool`, `run_python`; prompt `ctftools:solve_challenge`).
+  `pcap_summary`/`pcap_http`/`pcap_dns`/`pcap_stream`, `volatility`, `zip_inspect`,
+  `zip_crack`, `image_analyze`, `stego_lsb_scan`, `image_bitplanes`, `extract_strings`,
+  `hexdump`, `http_request`/`web_recon`/`nmap_scan`/`sqlmap_scan` (scope-gated),
+  `dns_lookup`, `lookup_knowledge`, `scope_check`, `binary_info`, `toolchain_status`,
+  `run_tool`, `run_python`; prompt `ctftools:solve_challenge`).
   Prefer one structured MCP call over a chain of shell dumps; fall back to CLI tools
   if a server is down (`opencode mcp list`).
 - Challenge images: when a challenge ships a `Dockerfile`/`docker-compose.yml`, run
