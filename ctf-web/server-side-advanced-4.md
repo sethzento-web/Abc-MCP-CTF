@@ -478,3 +478,55 @@ for R in $(bzr log --line | awk '{print $1}'); do bzr diff -r$((R-1))..$R; done
 **Key insight:** Exposed `.bzr/` (or `.git/`, `.hg/`, `.svn/`) directories leak full commit history; bzr is particularly friendly because it tolerates partial repos and reports the missing path verbatim, so a wget-in-a-loop solver finishes the job. Always diff revisions, not just `HEAD` — flags, wallet keys, and decryption keys are often *removed* in a later commit but still recoverable. Once the tree is reconstructed you can chain with challenges like STEM CTF "Medium is overrated", where revision N stores a base64 ciphertext and revision M stores the AES-ECB key.
 
 **References:** STEM CTF Cyber Challenge 2019 — My First Blog & Medium is overrated, writeups 13380 and 13379
+
+---
+
+## Tier HPP and HLS ingest job leak a host console
+
+- Date: 2026-12-03
+- Challenge type: Multi-stage web lab with a Django social app, a Flask HLS camera API, and a Docker host. Outside help: a user-supplied writeup described the intended chain; each step was reproduced on the live target.
+- Symptom / obstacle: A low-privilege guard token could list an admin-only camera, but the stream request downgraded an admin tier supplied only in the JSON body to guard, so the admin manifest and the keypad code stayed hidden. The SCADA terminal also rejected the first flag and its common encodings.
+- What failed and why: Changing only the JSON body tier to admin returned effective_tier guard. Encoding the first flag as hex, base64, or a hash did not satisfy the SCADA terminal. A 4-digit SCADA token brute force and broad credential guessing were unproductive and generated enough load to make the lab services intermittently unreachable; stop high-concurrency guessing when the target starts timing out.
+- What worked: Send the privileged tier in both the query string and the JSON body to /v1/streams/request (camera_id=cam-admin and tier=admin in the query plus the same fields in the body). The API returned effective_tier admin. The admin HLS manifest exposed #EXT-X-SESSION-DATA endpoints /v1/ingest/diagnostics and /v1/ingest/jobs plus an rtsp_url. A POST to /v1/ingest/diagnostics created a job; GET /v1/ingest/jobs/<JOB> returned the console port and a token; sending that token to the console yielded a shell as a video-operations service account whose home held the second flag half. A world-readable helper then opened a shell as a second user in the docker group; sg docker -c 'docker exec <CONTAINER> ...' exposed the SCADA source and unlock code. Submitting the unlock code to the exit-check endpoint returned the third flag, and the final escape check accepted all three flags.
+- Generalizable rule and prerequisites: When a JSON API derives an authorization tier from the body, test HTTP parameter pollution with the tier and camera in both the query string and the body; privileged HLS manifests can expose internal ingest job endpoints whose job token opens a host console. Prerequisites: a valid low-privilege token and a tier comparison that merges query parameters.
+
+[Verified evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-12-03-tier-hpp-and-hls-ingest-job-leak-a-host-console---tier-hpp-and-hls-ingest-job-leak-a-host-console).
+
+---
+
+## Scoped cache key timing oracle and quota eviction poisoning
+
+- Date: 2026-12-05
+- Challenge type: Scheduled release lane using a shared HTTP build cache with scoped tokens, immutable keys, prefix restore, and LRU quota
+- Symptom / obstacle: The release-only secret was used only in a scheduled sign job. Its toolchain came from a cache entry whose key was a truncated hash of a root-only lock file. The community token could not restore the release-scope entry, direct prefix guesses did not affect the release lane, and the exact key was masked in logs.
+- What failed and why: Saving guessed toolchain prefixes in community scope did not make the release lane use them. Forcing a cache miss only made the release runner copy the trusted toolchain and try to save it under the same key. The exact key stayed masked.
+- What worked: Time GET /v1/restore?prefix=<guess> with the community token. A prefix matching the scope-hidden release entry produced a 130-180 ms slow 404, while non-matching prefixes took about 0.7-1.1 ms because the cache loaded and verified the matching entry before the scope check. Testing each next hex character recovered the full 12-hex key. Save incompressible community entries until the shared 12 MiB quota evicted the release entry, then immediately save a malicious gzip tar under the freed exact key with the community token. The next scheduled release logged a 0.00 MiB hit and extracted the community tar; the sign step executed the attacker-controlled signer with the release secret in its environment. Printing the secret as hex and base64 bypassed exact-value log masking.
+- Generalizable rule and prerequisites: For a scope-isolated cache with prefix restore, recover a hidden entry key by timing prefix guesses (a matching prefix is slower because the entry is loaded before the scope check); then evict the immutable entry with quota-filling saves and store a malicious payload under the freed exact key before the victim restore. Prerequisites: prefix lookup, LRU quota eviction, and a restore path that accepts the community entry after the key is freed.
+
+[Verified evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-12-05-scoped-cache-key-timing-oracle-and-quota-eviction-poisoning---scoped-cache-key-timing-oracle-and-quota-eviction-poisoning).
+
+---
+
+## PostgreSQL channel-name truncation and keeper band collision
+
+- Date: 2026-12-05
+- Challenge type: Flask/PostgreSQL SSE app with private notification channels and a TESLA-style key-chain vault
+- Symptom / obstacle: Private streams required owner or admin. The keeper handoff band was hidden and its name was reserved. Channels were built as <workspace uuid>:<stream name>, PostgreSQL truncates LISTEN/NOTIFY names at 63 bytes, stream names were limited to 24 JavaScript string units, and the vault required live interval keys for three consecutive intervals.
+- What failed and why: Direct tuning to private streams returned 403. Exact keeper band names were rejected as reserved. Invite-only workspace joins, mass assignment, SQL and path tricks, key-seed derivations, and forcing server errors did not produce the live key. The per-user stream limit blocked large candidate sets until old test streams were deleted.
+- What worked: A private rotation stream with a long name was eavesdropped by creating a public stream whose channel shared the first 63 bytes; the rotation events exposed a vault path, delayed-disclosure keys, and a keeper handoff band name. The handoff band name was reserved, but appending a single UTF-16 unit was allowed. Creating public streams named <band><single unit> in the same workspace made PostgreSQL truncate both channels to the same 63 bytes, so the listeners received the live handoff event at each interval start. Submitting the live key to the vault API for three consecutive intervals advanced the turns and the final response contained the vault contents.
+- Generalizable rule and prerequisites: In PostgreSQL LISTEN/NOTIFY apps, channel identifiers truncate to 63 bytes: a public stream whose channel shares that prefix with a private band receives its events, and a reserved band name can be collided by appending a single UTF-16 unit. Collect per-interval live keys from the band at interval boundaries and submit them in three consecutive intervals. Prerequisites: app channels are <workspace uuid>:<stream name>, the name-length budget allows one extra unit, and candidate streams can be created in the same workspace.
+
+[Verified evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-12-05-postgresql-channel-name-truncation-and-keeper-band-collision---postgresql-channel-name-truncation-and-keeper-band-collision).
+
+---
+
+## nginx request_uri rewrite traversal and PDO NUL identifier injection
+
+- Date: 2026-12-24
+- Challenge type: Web: PHP 8.4 + nginx + MariaDB animal app with HMAC-signed JSON API
+- Symptom / obstacle: The app signed API requests with HMAC, nginx blocked .php URIs and normalized ordinary traversal, and the flag file name was randomized at build; source disclosure was needed to learn the app secret and the API shape.
+- What failed and why: Ordinary ../ and %2f traversal was normalized by nginx, direct PHP requests were blocked by a \.php(?:$|/) rule, and the signed endpoints refused requests without the HMAC key.
+- What worked: Triggered the nginx rewrite `^ /index.php$request_uri last` with an absolute-form empty-path target (`GET http://host?/static/../config.php%20`): the rewritten URI starts /index.php? and escapes the php regex, so the unanchored static try_files regex traversed and returned config.php source with APP_SECRET_KEY. With that key, signed /index.php/api/animal/<double-encoded-name>/fields/<double-encoded-fields>; the extra nginx URI decode turned %2500 into a NUL, and PDO emulated-prepare placeholder confusion (NUL inside a backtick identifier plus a trailing #) let a bound value inject and return imagedir glob:///flag-* (leaking the randomized flag name). Repeated the traversal to read /flag-<random>.txt.
+- Generalizable rule and prerequisites: nginx `rewrite ... $request_uri last` can be abused with an absolute-form empty-path target (GET http://host?/static/../file) so the rewritten URI begins /index.php?; unanchored static location regexes then allow .. traversal and source disclosure. With a leaked HMAC key, chain a double-encoding nginx decode into PDO emulated-prepare NUL-in-identifier + comment injection to alter bound values or return glob:// paths, then read the named file.
+
+[Verified evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-12-24-nginx-request-uri-rewrite-traversal-and-pdo-nul-identifier-i---nginx-request_uri-rewrite-traversal-and-pdo-nul-identifier-injection).
