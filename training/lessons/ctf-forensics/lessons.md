@@ -172,3 +172,13 @@
 - Evidence / verification status: verified; observed_output: Each decompressed layer was identified as the next expected format by file -b; the carved 198-byte LZIP stream passed lzip -t and decompressed to a valid XZ stream; the final hex layer decoded to a flag-format string with readable words (value not stored).
 - Generalizable rule and prerequisites: When a file's extension lies and each layer is a different compression or archive format, iterate file -b plus the matching decompressor until a text layer, using language bindings when a CLI is missing (Python lz4.frame). If a tiny lzop block has no available decompressor but an inner-format magic is visible, the LZO block stored literals: carve from that magic and accept the carve only when the inner format's own integrity check passes (for example lzip -t), because a genuinely compressed inner stream cannot pass it.
 - Confirmed helpful uses:
+
+## ctf-forensics-2026-12-24-ad-explorer-snapshot-with-no-literal-flag-needs-the-challeng - AD Explorer snapshot with no literal flag needs the challenge oracle
+- Date: 2026-12-24
+- Challenge type: Forensics: Active Directory admin snapshot (AD Explorer .dat artifact) with no explicit question
+- Symptom / obstacle: Backup.dat is a win-ad-ob AD Explorer snapshot; the description asks only what can be gleaned, and exhaustive structural parsing found no literal or trivially encoded flag.
+- What failed and why: Flag-prefix scans in ASCII/UTF-16LE/BE/UTF-32/EBCDIC and common transforms returned nothing; schema and ACLs are stock; sensitive-attribute checks (KeyCredential, ManagedPassword, passwords, SIDHistory) were empty; only semantic account anomalies exist.
+- What worked: Parsed the whole snapshot: 4126 object records, 1498 schema attributes, 269 classes, ACLs and the trailing object tree; confirmed every file section is accounted for and no hidden blob remains, so the blocker is the missing question/oracle rather than an unparsed region (a prior privileged-account candidate did not match the expected format).
+- Evidence / verification status: unverified; observed_output: The prefix scan across five encodings returned -1, all 56327 string values and raw blobs decoded to nothing flag-like, and attribute/class counts matched stock AD tables; no oracle was available to validate any semantic candidate.
+- Generalizable rule and prerequisites: Before deep-diving a directory-snapshot forensics challenge, establish the exact question and flag oracle: an AD Explorer snapshot can contain no literal flag and expect a semantic answer; validate a candidate only against the oracle or the exact expected format, and report the missing oracle as the blocker.
+- Confirmed helpful uses:
