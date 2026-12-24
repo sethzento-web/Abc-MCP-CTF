@@ -796,3 +796,29 @@ s.get(f'http://target/profile/{user}')
 **Key insight:** CDNs cache by URL path/extension, not response `Content-Type` or `Vary: Cookie`; a `.js` (or `.css`, `.svg`, `.ico`, `.png`) suffix often flips a per-user page into a globally-shared static asset and converts a self-XSS into a wormable stored XSS. Always test whether appending common static extensions yields the *same* authenticated content from an unauthenticated fetch — that is the poisoning primitive. Admin-bot challenges behind CloudFlare are especially vulnerable; once poisoned, the next admin visit executes your payload with their cookies.
 
 **References:** CONFidence CTF 2019 Teaser — Web 50, writeup 13925. Background: [PortSwigger: Practical Web Cache Poisoning](https://portswigger.net/blog/practical-web-cache-poisoning).
+
+---
+
+## Cached profile leak via popup priming login CSRF and stored XSS
+
+- Date: 2026-12-24
+- Challenge type: Web app with a per-user profile page cached as private max-age, a stored firstname XSS, a CSRF-able login endpoint and a link-opening admin bot
+- Symptom / obstacle: The admin bot opened reported links in a fresh browser context with an admin session cookie (SameSite=Lax), so state could not persist across visits; the admin's API key was rendered only on the admin's own /profile, cross-site POSTs could not use the admin cookie, and X-Frame-Options denied iframes.
+- What failed and why: Two-visit cache priming failed because the bot used a fresh context per report (cookies, localStorage and the HTTP cache did not persist, and a report submitted while the bot was busy was dropped). A cross-site form POST to /profile with an XSS firstname was not authenticated because the admin cookie was SameSite=Lax. In local Chromium 156 the window.open-primed profile was not returned by an only-if-cached fetch, and an over-narrow API-key regex missed the admin's differently formatted key.
+- What worked: One visit: the attacker page opened the target /profile in a popup so the admin profile was cached, submitted a cross-site POST to /login with the attacker's credentials (no existing cookie needed; the response replaced the session), then navigated the popup to /profile?x=1 (cache-busted) where the stored firstname XSS ran; the XSS fetched /profile, received the cached admin profile, extracted the text of the api-key element and exfiltrated it with an Image request. Submitting that key to the logged-in verify endpoint returned the flag.
+- Generalizable rule and prerequisites: When a bot holds a SameSite=Lax session on an app whose per-user page is cached (private, max-age) and login accepts a cross-site POST, you can read the victim's cached page in one visit: prime the victim page in a popup, log the browser into your account with the login POST (no existing cookie needed), then load your stored-XSS page under a cache-busting query and fetch the original URL so the fetch is served from the victim's cache. Extract the secret by element id or selector instead of assuming a key format. Prerequisites: the login POST replaces the session, the victim page is cacheable and popups are allowed.
+
+[Verified evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-12-24-cached-profile-leak-via-popup-priming-login-csrf-and-stored---cached-profile-leak-via-popup-priming-login-csrf-and-stored-xss).
+
+---
+
+## Blob XSS via data URL in download_api leaks redirect URL token
+
+- Date: 2026-12-24
+- Challenge type: Web app with a client-side download page and an admin link-review bot
+- Symptom / obstacle: The data export endpoint /api/userdata required a per-user X-Download-Token header; the admin export containing the flag was not readable with the member session or member token, and no direct access-control bypass was obvious. The /download page fetched a user-controlled download_api URL, wrapped the body in a Blob using the response Content-Type, created an object URL, and opened it in a new tab.
+- What failed and why: In the first local headless Chromium test the blob page opened and its inline script ran, but relative fetch('/export') failed with a URL parse error because relative paths do not resolve against a blob: document base. Using absolute URLs fixed it; no popup-blocking or CSP obstacle appeared in the replica or on the live report bot.
+- What worked: Submitted a /report link to <TARGET>/download passing an url-encoded data:text/html;base64 script as download_api (with an arbitrary token query value). The page fetched the data URL successfully despite the custom header; its response Content-Type text/html became the Blob type, and clicking the generated blob link opened a same-origin blob tab that executed the script with the admin cookies. The script fetched <TARGET>/export, followed the redirect, read the admin download token from the final fetch response.url, called /api/userdata with the X-Download-Token header, and sent the JSON to an external callback with a no-cors GET.
+- Generalizable rule and prerequisites: When a download helper fetches a caller-controlled URL into a Blob using the response Content-Type and opens the object URL in a new tab, pass a data:text/html URL (base64-encoded to avoid filters) to obtain same-origin script execution in the blob tab. In that script use absolute URLs because relative fetches fail to resolve in a blob document, and read fetch(...).url after a same-origin redirect to capture token query parameters hidden from redirect:manual. Prerequisites: no URL scheme allowlist, HTML MIME type preserved, blob tab allowed, and the privileged session cookie sent to same-origin fetches.
+
+[Verified evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-12-24-blob-xss-via-data-url-in-download-api-leaks-redirect-url-tok---blob-xss-via-data-url-in-download_api-leaks-redirect-url-token).
