@@ -625,3 +625,16 @@ adb logcat | grep -i flag
 5. **Validate:** with `Date.now` and `crypto.randomBytes` fixed, the unmodified script must re-encrypt the recovered plaintext to exactly the given ciphertext; also match a simulation against the original script on a control input.
 
 **Key insight:** a self-hashing loader makes in-place edits silently break key derivation; a `--require` preload hook reads the original hash without touching the file. Timestamp-derived keys are brute-forceable in a narrow window around artifact mtimes, and byte-identical re-encryption with the unmodified script is the proof.
+
+---
+
+## Godot .NET exports keep game logic in the managed DLL
+
+- Date: 2026-11-25
+- Challenge type: Godot 4 .NET game client reverse engineering
+- Symptom / obstacle: The game export was a Godot runtime plus an opaque resource pack; strings from the pack and binary did not expose the network protocol or keys.
+- What failed and why: Searching the resource pack and the native runtime strings only produced asset names and engine symbols; the pack directory format also yielded no useful files.
+- What worked: The export's data_* directory contains the game's managed DLL and GodotSharp. Decompiled the game DLL with an ilspycmd version compatible with the installed runtime, then read the HTTP client and crypto helper classes to recover the API endpoints, the HMAC key, the signature message format, the rotated-token handling, and unused derivation helpers.
+- Generalizable rule and prerequisites: For Godot 4 .NET exports, decompile data_*/<GAME>.dll rather than the .pck: the managed assembly holds networking, keys, and protocol logic, while the pack holds assets. Install an ilspycmd version that matches the local .NET runtime, and treat unused crypto or derivation helpers as hints to hidden server behavior.
+
+[Verified evidence](../training/lessons/ctf-reverse/lessons.md#ctf-reverse-2026-11-25-godot-net-exports-keep-game-logic-in-the-managed-dll---godot-net-exports-keep-game-logic-in-the-managed-dll).
