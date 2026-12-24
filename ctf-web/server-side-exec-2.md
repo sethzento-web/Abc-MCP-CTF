@@ -808,3 +808,29 @@ nc target 6200
 ---
 
 *See also: [server-side.md](server-side.md) for core injection attacks (SQLi, SSTI, SSRF, XXE, command injection, PHP type juggling, PHP file inclusion).*
+
+---
+
+## Hidden diff section via RFC934 and X-indented headers
+
+- Date: 2026-12-05
+- Challenge type: CI documentation-patch policy bot with a GNU patch 2.7.6 apply step
+- Symptom / obstacle: The policy bot parsed unified diffs itself and rejected any file section outside docs, stray +++ or --- headers, and hunk headers without a file section. The real apply step used GNU patch, so a plain hidden Makefile section was rejected by the bot.
+- What failed and why: A plain second ---/+++ header section for Makefile was rejected (R5/R7). Prefixing the whole section with RFC934 '- ' made the bot treat the headers as commentary, but a bare +++ and @@ still tripped R5/R8. Prefixing every line with '- ' also failed because GNU patch applies RFC934 encapsulation only to lines beginning with '-'.
+- What worked: Keep the bot-visible docs hunk normal, then hide a second file section: write the old header as '- --- a/<file>', the new header as 'X+++ b/<file>', the hunk header as 'X@@ ... @@', and indent every hunk body line by one space. GNU patch treats X as indentation, strips it, and applies the section; the bot treats the X-prefixed headers as commentary and the indented body as commentary, while the '- ---' line is not a header to it. The apply log showed both docs and the hidden file patched, and make executed a marker added to the hidden Makefile section.
+- Generalizable rule and prerequisites: When a policy validator and the real tool use different diff parsers, test a hidden file section that the validator sees as commentary but GNU patch still applies: RFC934 '- ' encapsulation for the old header plus X-prefixed new and hunk headers and one-space-indented hunk lines. Prerequisites: a GNU patch apply step, a validator that only recognizes column-0 headers, and one valid in-policy file section to satisfy at least one change.
+
+[Verified evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-12-05-hidden-diff-section-via-rfc934-and-x-indented-headers---hidden-diff-section-via-rfc934-and-x-indented-headers).
+
+---
+
+## Client-supplied Lua save logic executed server-side
+
+- Date: 2026-12-20
+- Challenge type: Web save-import API that evaluates client-supplied Lua score logic from an upload
+- Symptom / obstacle: The save import endpoint accepted only an undocumented binary FSSV format and rejected raw JSON and plain numeric bodies with malformed or bad-magic errors.
+- What failed and why: Guessing JSON fields and plain score text did not pass the parser; the chunk layout and which chunk carried executable logic were unknown until the downloadable official client was inspected.
+- What worked: The client showed the format: FSSV magic, a u16 version, then [tag:u8][len:u32][payload] chunks, with a trailing tag 5 after which the rest of the file is Lua save logic; the server loads and runs that text with a save table, and the exposed globals included os, io, and debug, so os.execute ran callbacks and a chosen score was returned.
+- Generalizable rule and prerequisites: When a save or score import service evaluates official-client validation logic, recover the binary format from the client and test any client-supplied logic field as a code sink; check the Lua globals for os, io, and debug before assuming a sandbox.
+
+[Verified evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-12-20-client-supplied-lua-save-logic-executed-server-side---client-supplied-lua-save-logic-executed-server-side).
