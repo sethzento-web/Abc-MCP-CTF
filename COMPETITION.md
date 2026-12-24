@@ -93,7 +93,8 @@ checked. Follow the active harness's tool names, permissions, and model choices.
   `run_tool`, `run_python`, `binwalk_scan`, `zsteg_scan`, `steghide_cmd`, `foremost_carve`,
   `sleuthkit_cmd`, `pngcheck_scan`, `qr_decode`, `searchsploit_search`, `whatweb_scan`,
   `wafw00f_scan`, `dig_lookup`, `ffuf_fuzz`, `tool_inventory`, `rop_gadgets`, `one_gadget`,
-  `john_crack`, `whois_lookup`, `nuclei_scan`, `dalfox_scan`, `arjun_scan`; prompt
+  `john_crack`, `whois_lookup`, `nuclei_scan`, `dalfox_scan`, `arjun_scan`, `libc_profile`,
+  `seccomp_dump`, `ecdsa_nonce_reuse`, `lcg_recover`, `verify_flag`, `scan_decoys`; prompt
   `ctftools:solve_challenge`).
   Prefer one structured MCP call over a chain of shell dumps; fall back to CLI tools
   if a server is down (`opencode mcp list`).

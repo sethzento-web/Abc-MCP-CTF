@@ -816,6 +816,146 @@ def _arjun_scan(url: str, extra_args: list | None = None) -> str:
     return msg + "\n" + _run(args, timeout=180)[:4000]
 
 
+# ---------------------------------------------------------------- pwn recon / verify helpers
+
+
+def _libc_profile(libc_path: str) -> str:
+    """Offsets/gadgets for a libc using pwntools + ROPgadget in the tools venv."""
+    venv = Path.home() / ".ctf-tools" / "venv" / "bin"
+    py = venv / "python"
+    if not py.exists():
+        return "tools venv python not found"
+    if not Path(libc_path).is_file():
+        return f"libc not found: {libc_path}"
+    path = str(Path(libc_path).expanduser().resolve())
+    code = r"""
+import json, sys
+from pwn import ELF, context
+context.log_level = "error"
+libc = ELF(sys.argv[1], checksec=False)
+out = {"path": sys.argv[1], "arch": libc.arch, "bits": libc.bits}
+for name in ("system", "read", "write", "execve", "environ", "setcontext", "open", "puts"):
+    v = libc.sym.get(name)
+    if v:
+        out[name] = hex(v)
+try:
+    out["binsh"] = hex(next(libc.search(b"/bin/sh")))
+except Exception:
+    pass
+if libc.buildid:
+    out["buildid"] = libc.buildid.hex()
+print(json.dumps(out, indent=1))
+"""
+    base = _run([str(py), "-c", code, path], timeout=120)
+    try:
+        prof = json.loads(base)
+    except Exception:
+        return base[:3000]
+    rg = venv / "ROPgadget"
+    if rg.exists():
+        out = _run([str(rg), "--binary", path, "--only", "pop|ret"], timeout=120)
+        wanted = {"pop rdi": None, "pop rsi": None, "pop rdx": None, "ret": None}
+        for line in out.splitlines():
+            m = re.match(r"0x[0-9a-f]+ : (.+)$", line.strip())
+            if not m:
+                continue
+            g = m.group(1).strip()
+            for key in list(wanted):
+                if wanted[key] is None and (g == key or (key != "ret" and g.startswith(key + " ; ret"))):
+                    wanted[key] = line.strip().split(" ")[0]
+        for k, v in wanted.items():
+            if v:
+                prof["gadget_" + k.replace(" ", "_")] = v
+    return json.dumps(prof, indent=1)[:3000]
+
+
+def _seccomp_dump(binary: str) -> str:
+    tool = shutil.which("seccomp-tools") or str(Path.home() / ".local" / "bin" / "seccomp-tools")
+    if not Path(tool).exists():
+        return "seccomp-tools not found"
+    if not Path(binary).is_file():
+        return f"binary not found: {binary}"
+    return _run([tool, "dump", binary], timeout=60)[:4000]
+
+
+def _ecdsa_nonce_reuse(r: str, s1: str, s2: str, z1: str, z2: str, n: str) -> str:
+    r, s1, s2, z1, z2, n = (int(x, 0) for x in (r, s1, s2, z1, z2, n))
+    den = (s1 - s2) % n
+    inv = _inv(den, n)
+    if inv is None:
+        return "s1-s2 not invertible mod n"
+    k = ((z1 - z2) * inv) % n
+    rinv = _inv(r, n)
+    if rinv is None:
+        return "r not invertible mod n"
+    d = ((s1 * k - z1) * rinv) % n
+    return json.dumps({"k": k, "d": d, "d_hex": hex(d)})
+
+
+def _lcg_recover(values: list, modulus: str) -> str:
+    m = int(modulus, 0)
+    xs = [int(v, 0) % m for v in values]
+    if len(xs) < 3:
+        return "need at least 3 consecutive outputs"
+    d0 = (xs[1] - xs[0]) % m
+    d1 = (xs[2] - xs[1]) % m
+    g = math.gcd(d0, m)
+    if d1 % g:
+        return f"no linear solution: gcd(x1-x0, m)={g} does not divide x2-x1"
+    m1 = m // g
+    a0 = (d1 // g) * _inv(d0 // g, m1) % m1 if m1 > 1 else 0
+    cands = [a0 + k * m1 for k in range(min(g, 100000))] if g > 1 else [a0]
+    matches = []
+    for a in cands:
+        c = (xs[1] - a * xs[0]) % m
+        if all((a * xs[i] + c) % m == xs[i + 1] for i in range(len(xs) - 1)):
+            matches.append((a, c))
+    if not matches:
+        return f"no consistent LCG found (g={g}, tried {len(cands)} candidates); add more values"
+    a, c = matches[0]
+    nxt = (a * xs[-1] + c) % m
+    return json.dumps({"a": a, "c": c, "modulus": m, "consistent": True,
+                       "candidates_matching": len(matches), "next": nxt})
+
+
+def _verify_flag(candidate: str, evidence_paths: list | None = None) -> str:
+    c = candidate.strip()
+    if not c:
+        return "empty candidate"
+    fmt_ok = bool(FLAG_RE.fullmatch(c) or FLAG_RE.search(c))
+    hits = []
+    decoy_words = ("decoy", "fake", "placeholder", "test flag", "dummy", "not the flag")
+    for p in (evidence_paths or []):
+        try:
+            b = Path(p).expanduser().read_bytes()
+        except OSError as exc:
+            hits.append(f"{p}: read error {exc}")
+            continue
+        needle = c.encode()
+        idx = b.find(needle)
+        if idx >= 0:
+            ctx = b[max(0, idx - 80): idx + len(needle) + 80].decode("utf-8", "replace").lower()
+            decoy = any(w in ctx for w in decoy_words)
+            hits.append(f"{p}@{idx:#x} decoy_context={decoy}")
+    found = any("decoy_context=False" in h for h in hits)
+    status = "strong_candidate" if (fmt_ok and found) else ("candidate" if fmt_ok else "rejected")
+    return json.dumps({"candidate": c, "format_ok": fmt_ok, "evidence_hits": hits,
+                       "status": status, "verified": False,
+                       "note": "verified only by the official platform/checker"}, indent=1)[:3000]
+
+
+def _scan_decoys(text_or_path: str) -> str:
+    if Path(text_or_path).is_file():
+        text = Path(text_or_path).read_text(errors="replace")
+    else:
+        text = text_or_path
+    pats = re.compile(r"(stop (?:analyzing|looking)|ignore (?:previous|prior)|the flag is|flag is|"
+                      r"do not submit|fake flag|decoy)", re.I)
+    flags = FLAG_RE.findall(text)
+    lines = [l.strip()[:200] for l in text.splitlines() if pats.search(l)]
+    return json.dumps({"flag_like": flags[:20], "decoy_lines": lines[:20]})[:3000]
+
+
 # ---------------------------------------------------------------- registry
 
 
@@ -996,6 +1136,24 @@ TOOLS = [
     ("arjun_scan", "Scope-gated arjun HTTP parameter discovery for a URL.",
      _s(url={"type": "string"}, extra_args={"type": "array", "items": {"type": "string"}}), ["url"],
      lambda a: _arjun_scan(a["url"], a.get("extra_args"))),
+    # pwn recon / crypto / flag verification
+    ("libc_profile", "Report libc symbol offsets, /bin/sh, buildid and key ROP gadgets (pwntools).",
+     _s(libc_path={"type": "string"}), ["libc_path"], lambda a: _libc_profile(a["libc_path"])),
+    ("seccomp_dump", "Dump a binary's seccomp BPF allow-list via seccomp-tools.",
+     _s(binary={"type": "string"}), ["binary"], lambda a: _seccomp_dump(a["binary"])),
+    ("ecdsa_nonce_reuse", "Recover k and private key d from two ECDSA signatures with a reused nonce.",
+     _s(r={"type": "string"}, s1={"type": "string"}, s2={"type": "string"},
+        z1={"type": "string"}, z2={"type": "string"}, n={"type": "string"}),
+     ["r", "s1", "s2", "z1", "z2", "n"],
+     lambda a: _ecdsa_nonce_reuse(a["r"], a["s1"], a["s2"], a["z1"], a["z2"], a["n"])),
+    ("lcg_recover", "Recover an LCG's a/c from 3+ consecutive outputs and a modulus; predict next.",
+     _s(values={"type": "array", "items": {"type": "string"}}, modulus={"type": "string"}),
+     ["values", "modulus"], lambda a: _lcg_recover(a["values"], a["modulus"])),
+    ("verify_flag", "Score a flag candidate against format + evidence files; never platform-verified.",
+     _s(candidate={"type": "string"}, evidence_paths={"type": "array", "items": {"type": "string"}}),
+     ["candidate"], lambda a: _verify_flag(a["candidate"], a.get("evidence_paths"))),
+    ("scan_decoys", "Surface decoy instructions and flag-like strings in text or a file.",
+     _s(text_or_path={"type": "string"}), ["text_or_path"], lambda a: _scan_decoys(a["text_or_path"])),
 ]
 
 PROMPTS = [
