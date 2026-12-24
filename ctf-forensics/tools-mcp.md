@@ -5,7 +5,9 @@ Wired in this setup (call through `tools.ctftools.*` in Code Mode):
 - `pcap_summary` — tshark protocol hierarchy + TCP conversations.
 - `pcap_http` / `pcap_dns` / `pcap_stream` — HTTP request lines, DNS query/answer pairs, follow one TCP/UDP stream as ASCII.
 - `volatility(dump, plugin)` — Volatility 3 from the tools venv (e.g. `windows.pslist`, `windows.netscan`, `linux.pslist`).
-- `zip_inspect` / `zip_crack`, `image_analyze`, `stego_lsb_scan`, `image_bitplanes`, `extract_strings`, `hexdump`, `run_tool` (allowlist: exiftool, tshark, 7z, binwalk, strings, ...).
+- `zip_inspect` / `zip_crack`, `image_analyze`, `stego_lsb_scan`, `image_bitplanes`, `extract_strings`, `hexdump`, `run_tool`.
+- Stego/carving: `binwalk_scan(extract=)`, `zsteg_scan`, `steghide_cmd(info|extract)`, `foremost_carve`, `sleuthkit_cmd(mmls|fls|fsstat|istat|icat|...)`, `pngcheck_scan`, `qr_decode`.
+- `tool_inventory` lists installed/missing tools by group.
 
 Prefer these over long shell loops; fall back to CLI tools when a server is down (`opencode mcp list`).
 

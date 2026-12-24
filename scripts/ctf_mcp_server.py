@@ -620,6 +620,131 @@ def _sqlmap_scan(url: str, extra_args: list | None = None) -> str:
                               timeout=300)[:6000]
 
 
+# ---------------------------------------------------------------- extra tool wrappers
+
+DATA_TOOLS_GROUPS = {
+    "recon/web": ["nmap", "masscan", "rustscan", "httpx", "ffuf", "gobuster", "dirb", "wfuzz",
+                  "nikto", "wpscan", "whatweb", "wafw00f", "sqlmap", "hydra", "medusa",
+                  "searchsploit", "msfconsole", "dig", "whois", "host", "amass", "subfinder"],
+    "forensics": ["tshark", "exiftool", "binwalk", "foremost", "scalpel", "steghide", "zsteg",
+                  "pngcheck", "zbarimg", "qrencode", "fls", "mmls", "icat", "fsstat", "istat"],
+    "crypto/misc": ["john", "hashcat", "hashid", "openssl", "gpg", "jq", "ffmpeg", "sox"],
+    "binary": ["gdb", "r2", "objdump", "readelf", "strings", "xxd", "checksec", "qemu-system-x86_64"],
+}
+TSK_TOOLS = {"mmls", "fls", "fsstat", "istat", "icat", "blkcat", "blkls", "mactime", "img_stat"}
+
+
+def _tool_inventory() -> str:
+    lines = []
+    for group, tools in DATA_TOOLS_GROUPS.items():
+        have = [t for t in tools if shutil.which(t)]
+        miss = [t for t in tools if t not in have]
+        lines.append(f"[{group}] have({len(have)}): {' '.join(have)}")
+        if miss:
+            lines.append(f"[{group}] missing: {' '.join(miss)}")
+    venv = Path.home() / ".ctf-tools" / "venv" / "bin"
+    if venv.is_dir():
+        have_v = sorted(x.name for x in venv.iterdir()
+                        if x.name in {"vol", "sqlmap", "angr", "z3", "pwn", "ropper", "ROPgadget", "checksec"})
+        lines.append("venv: " + " ".join(have_v))
+    return "\n".join(lines)
+
+
+def _binwalk_scan(path: str, extract: bool = False) -> str:
+    if not Path(path).is_file():
+        return f"file not found: {path}"
+    args = ["binwalk"]
+    if extract:
+        args.append("-e")
+    args.append(path)
+    out = _run(args, timeout=300)
+    if extract:
+        d = Path(path).parent
+        extracted = [x.name for x in d.iterdir() if x.name.startswith("_") and x.is_dir()]
+        out += "\nextracted dirs: " + ", ".join(extracted[:10]) if extracted else ""
+    return out[:5000]
+
+
+def _zsteg_scan(path: str) -> str:
+    return _run(["zsteg", "-a", path], timeout=180)[:5000]
+
+
+def _steghide_cmd(action: str, path: str, passphrase: str = "", out: str = "") -> str:
+    if action == "info":
+        cmd = ["steghide", "info", "-sf", path, "-p", passphrase]
+    elif action == "extract":
+        out = out or str(Path(path).with_name(Path(path).name + ".extracted"))
+        cmd = ["steghide", "extract", "-sf", path, "-xf", out, "-p", passphrase]
+    else:
+        return "action must be info or extract"
+    return _run(cmd, timeout=120)[:4000]
+
+
+def _foremost_carve(path: str, outdir: str = "") -> str:
+    if not Path(path).is_file():
+        return f"file not found: {path}"
+    out = outdir or str(Path(path).parent / "foremost_out")
+    res = _run(["foremost", "-v", "-i", path, "-o", out], timeout=300)
+    return f"outdir={out}\n" + res[:3000]
+
+
+def _sleuthkit_cmd(tool: str, args: list | None = None) -> str:
+    if tool not in TSK_TOOLS:
+        return f"tool not allowed: {tool}; allowed: {', '.join(sorted(TSK_TOOLS))}"
+    return _run([tool, *[str(a) for a in (args or [])]], timeout=120)[:4000]
+
+
+def _pngcheck_scan(path: str) -> str:
+    return _run(["pngcheck", "-v", path], timeout=60)[:3000]
+
+
+def _qr_decode(path: str) -> str:
+    return _run(["zbarimg", "-q", "--raw", path], timeout=60)[:2000]
+
+
+def _searchsploit_search(query: str) -> str:
+    return _run(["searchsploit", query], timeout=120)[:4000]
+
+
+def _whatweb_scan(url: str) -> str:
+    host = urllib.parse.urlparse(url).hostname or ""
+    ok, msg = _scope_check_host(host)
+    if not ok:
+        return f"SCOPE DENY: {msg}"
+    return msg + "\n" + _run(["whatweb", "--color=never", "--no-errors", url], timeout=120)[:3000]
+
+
+def _wafw00f_scan(url: str) -> str:
+    host = urllib.parse.urlparse(url).hostname or ""
+    ok, msg = _scope_check_host(host)
+    if not ok:
+        return f"SCOPE DENY: {msg}"
+    return msg + "\n" + _run(["wafw00f", url], timeout=120)[:3000]
+
+
+def _dig_lookup(name: str, rtype: str = "ANY") -> str:
+    return _run(["dig", "+short", name, rtype], timeout=30)[:2000]
+
+
+def _ffuf_fuzz(url: str, wordlist: str = "", extra_args: list | None = None) -> str:
+    host = urllib.parse.urlparse(url).hostname or ""
+    ok, msg = _scope_check_host(host)
+    if not ok:
+        return f"SCOPE DENY: {msg}"
+    wl = wordlist or ""
+    if not wl:
+        for cand in ("/usr/share/seclists/Discovery/Web-Content/common.txt",
+                     "/usr/share/wordlists/dirb/common.txt"):
+            if Path(cand).is_file():
+                wl = cand
+                break
+    if not wl or not Path(wl).is_file():
+        return "no wordlist found (pass wordlist=...; common seclists/dirb paths checked)"
+    args = ["-u", url, "-w", wl, "-mc", "200,204,301,302,307,401,403", "-s",
+            *[str(x) for x in (extra_args or [])]]
+    return msg + "\n" + _run(["ffuf", *args], timeout=300)[:4000]
+
+
 # ---------------------------------------------------------------- registry
 
 
@@ -745,6 +870,41 @@ TOOLS = [
     ("sqlmap_scan", "Scope-gated sqlmap run against a URL (batch mode).",
      _s(url={"type": "string"}, extra_args={"type": "array", "items": {"type": "string"}}), ["url"],
      lambda a: _sqlmap_scan(a["url"], a.get("extra_args"))),
+    # stego / carving / packet / disk wrappers
+    ("binwalk_scan", "Run binwalk on a file; extract=True unpacks embedded data.",
+     _s(path={"type": "string"}, extract={"type": "boolean"}), ["path"],
+     lambda a: _binwalk_scan(a["path"], bool(a.get("extract", False)))),
+    ("zsteg_scan", "Run zsteg -a on an image (PNG/BMP LSB stego).",
+     _s(path={"type": "string"}), ["path"], lambda a: _zsteg_scan(a["path"])),
+    ("steghide_cmd", "Run steghide info or extract on a file with a passphrase.",
+     _s(action={"type": "string"}, path={"type": "string"}, passphrase={"type": "string"},
+        out={"type": "string"}), ["action", "path"],
+     lambda a: _steghide_cmd(a["action"], a["path"], a.get("passphrase", ""), a.get("out", ""))),
+    ("foremost_carve", "Carve files from an image with foremost into a directory.",
+     _s(path={"type": "string"}, outdir={"type": "string"}), ["path"],
+     lambda a: _foremost_carve(a["path"], a.get("outdir", ""))),
+    ("sleuthkit_cmd", "Run an allowlisted sleuthkit tool (mmls, fls, fsstat, istat, icat, ...).",
+     _s(tool={"type": "string"}, args={"type": "array", "items": {"type": "string"}}), ["tool"],
+     lambda a: _sleuthkit_cmd(a["tool"], a.get("args"))),
+    ("pngcheck_scan", "Run pngcheck -v on a PNG file.",
+     _s(path={"type": "string"}), ["path"], lambda a: _pngcheck_scan(a["path"])),
+    ("qr_decode", "Decode QR/bar codes with zbarimg (--raw).",
+     _s(path={"type": "string"}), ["path"], lambda a: _qr_decode(a["path"])),
+    ("searchsploit_search", "Search Exploit-DB via searchsploit.",
+     _s(query={"type": "string"}), ["query"], lambda a: _searchsploit_search(a["query"])),
+    ("whatweb_scan", "Scope-gated whatweb fingerprint of a URL.",
+     _s(url={"type": "string"}), ["url"], lambda a: _whatweb_scan(a["url"])),
+    ("wafw00f_scan", "Scope-gated wafw00f WAF detection for a URL.",
+     _s(url={"type": "string"}), ["url"], lambda a: _wafw00f_scan(a["url"])),
+    ("dig_lookup", "dig +short lookup for a name and record type.",
+     _s(name={"type": "string"}, rtype={"type": "string"}), ["name"],
+     lambda a: _dig_lookup(a["name"], a.get("rtype", "ANY"))),
+    ("ffuf_fuzz", "Scope-gated ffuf content discovery (default common wordlist).",
+     _s(url={"type": "string"}, wordlist={"type": "string"},
+        extra_args={"type": "array", "items": {"type": "string"}}), ["url"],
+     lambda a: _ffuf_fuzz(a["url"], a.get("wordlist", ""), a.get("extra_args"))),
+    ("tool_inventory", "Grouped inventory of installed/missing security tools.", _s(), [],
+     lambda a: _tool_inventory()),
 ]
 
 PROMPTS = [

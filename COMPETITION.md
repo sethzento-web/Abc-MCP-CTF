@@ -90,7 +90,10 @@ checked. Follow the active harness's tool names, permissions, and model choices.
   `zip_crack`, `image_analyze`, `stego_lsb_scan`, `image_bitplanes`, `extract_strings`,
   `hexdump`, `http_request`/`web_recon`/`nmap_scan`/`sqlmap_scan` (scope-gated),
   `dns_lookup`, `lookup_knowledge`, `scope_check`, `binary_info`, `toolchain_status`,
-  `run_tool`, `run_python`; prompt `ctftools:solve_challenge`).
+  `run_tool`, `run_python`, `binwalk_scan`, `zsteg_scan`, `steghide_cmd`, `foremost_carve`,
+  `sleuthkit_cmd`, `pngcheck_scan`, `qr_decode`, `searchsploit_search`, `whatweb_scan`,
+  `wafw00f_scan`, `dig_lookup`, `ffuf_fuzz`, `tool_inventory`; prompt
+  `ctftools:solve_challenge`).
   Prefer one structured MCP call over a chain of shell dumps; fall back to CLI tools
   if a server is down (`opencode mcp list`).
 - Challenge images: when a challenge ships a `Dockerfile`/`docker-compose.yml`, run
