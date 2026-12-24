@@ -625,7 +625,8 @@ def _sqlmap_scan(url: str, extra_args: list | None = None) -> str:
 DATA_TOOLS_GROUPS = {
     "recon/web": ["nmap", "masscan", "rustscan", "httpx", "ffuf", "gobuster", "dirb", "wfuzz",
                   "nikto", "wpscan", "whatweb", "wafw00f", "sqlmap", "hydra", "medusa",
-                  "searchsploit", "msfconsole", "dig", "whois", "host", "amass", "subfinder"],
+                  "searchsploit", "msfconsole", "dig", "whois", "host", "amass", "subfinder",
+                  "nuclei", "dalfox", "arjun", "theHarvester", "dnsrecon", "dnsenum"],
     "forensics": ["tshark", "exiftool", "binwalk", "foremost", "scalpel", "steghide", "zsteg",
                   "pngcheck", "zbarimg", "qrencode", "fls", "mmls", "icat", "fsstat", "istat"],
     "crypto/misc": ["john", "hashcat", "hashid", "openssl", "gpg", "jq", "ffmpeg", "sox"],
@@ -783,6 +784,36 @@ def _john_crack(hash_value: str, fmt: str = "", wordlist: str = "") -> str:
 
 def _whois_lookup(name: str) -> str:
     return _run(["whois", name], timeout=60)[:3000]
+
+
+def _nuclei_scan(url: str, severity: str = "", extra_args: list | None = None) -> str:
+    host = urllib.parse.urlparse(url).hostname or ""
+    ok, msg = _scope_check_host(host)
+    if not ok:
+        return f"SCOPE DENY: {msg}"
+    args = ["nuclei", "-u", url, "-silent", "-no-color"]
+    if severity:
+        args += ["-severity", severity]
+    args += [str(x) for x in (extra_args or [])]
+    return msg + "\n" + _run(args, timeout=300)[:4000]
+
+
+def _dalfox_scan(url: str, extra_args: list | None = None) -> str:
+    host = urllib.parse.urlparse(url).hostname or ""
+    ok, msg = _scope_check_host(host)
+    if not ok:
+        return f"SCOPE DENY: {msg}"
+    args = ["dalfox", "url", url, "--no-color"] + [str(x) for x in (extra_args or [])]
+    return msg + "\n" + _run(args, timeout=180)[:4000]
+
+
+def _arjun_scan(url: str, extra_args: list | None = None) -> str:
+    host = urllib.parse.urlparse(url).hostname or ""
+    ok, msg = _scope_check_host(host)
+    if not ok:
+        return f"SCOPE DENY: {msg}"
+    args = ["arjun", "-u", url, "-q"] + [str(x) for x in (extra_args or [])]
+    return msg + "\n" + _run(args, timeout=180)[:4000]
 
 
 # ---------------------------------------------------------------- registry
@@ -955,6 +986,16 @@ TOOLS = [
      lambda a: _john_crack(a["hash_value"], a.get("fmt", ""), a.get("wordlist", ""))),
     ("whois_lookup", "Run whois for a domain name.",
      _s(name={"type": "string"}), ["name"], lambda a: _whois_lookup(a["name"])),
+    ("nuclei_scan", "Scope-gated nuclei template scan of a URL (optional severity).",
+     _s(url={"type": "string"}, severity={"type": "string"},
+        extra_args={"type": "array", "items": {"type": "string"}}), ["url"],
+     lambda a: _nuclei_scan(a["url"], a.get("severity", ""), a.get("extra_args"))),
+    ("dalfox_scan", "Scope-gated dalfox XSS scan of a URL.",
+     _s(url={"type": "string"}, extra_args={"type": "array", "items": {"type": "string"}}), ["url"],
+     lambda a: _dalfox_scan(a["url"], a.get("extra_args"))),
+    ("arjun_scan", "Scope-gated arjun HTTP parameter discovery for a URL.",
+     _s(url={"type": "string"}, extra_args={"type": "array", "items": {"type": "string"}}), ["url"],
+     lambda a: _arjun_scan(a["url"], a.get("extra_args"))),
 ]
 
 PROMPTS = [
