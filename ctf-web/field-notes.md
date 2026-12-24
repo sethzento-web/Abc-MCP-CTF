@@ -639,4 +639,5 @@ Server builds XML from headers without escaping. Inject `</ip><admin>true</admin
 ## Common Flag Locations
 
 Files: `/flag.txt`, `/flag`, `/app/flag.txt`, `/home/*/flag*`. Env: `/proc/self/environ`. DB: `flag`, `flags`, `secret` tables. Headers: `x-flag`, `x-archive-tag`, `x-proof`. DOM: `display:none` elements, `data-*` attributes.
-See pat-reference.md for bulk payload wordlists per category.
+
+After RCE, try in order: `/flag`, `/flag.txt`, `/root/flag.txt`, `/home/*/flag*`, `/app/flag.txt`, `/var/www/html/flag*`; then `env | grep -i flag` / `/proc/self/environ`, `find / -name 'flag*' 2>/dev/null`, `ps aux`, and config files (`.env`, `config.php`, `config.py`) → database tables `flag`/`flags`/`secret` and `information_schema.columns WHERE column_name LIKE '%flag%'`, `SELECT LOAD_FILE('/flag.txt')` when FILE privilege exists. For LFI, at every traversal depth try both `flag` and `flag.txt`/`.flag`; for admin panels, inspect debug/config/profile fields and HTML/JS comments. Extract programmatically (copy/paste or an LLM can drop hex characters), check `html.unescape`/base64/whitespace/expected length, and confirm with the challenge checker (`verify_flag`). See pat-reference.md for bulk payload wordlists per category.

@@ -114,6 +114,8 @@ Use a controlled callback to verify execution in the validation context; the obs
 
 **Key insight:** Send identical requests simultaneously. The server reads the "before" state for all of them, then applies all changes — each request sees the pre-modification state.
 
+**Tight-window techniques:** plain threads still jitter. Warm connections first, then either (1) use an **HTTP/2 single-packet attack**: multiplex N requests on one connection and withhold each request's final DATA/HEADERS byte, releasing all final bytes in one TCP packet (Burp Repeater "Send group in parallel (single-packet attack)" or Turbo Intruder `race-single-packet-attack.py`), or (2) use **HTTP/1.1 last-byte sync**: open N connections, send every byte except the final one, then release them together. Also test **multi-endpoint / partial-construction** races (request A changes email while request B verifies it; use a newly created user before verification/MFA completes; race one-time reset/OTP/attempt limits) with 2–5 requests first. `http_race` in ctftools provides a barrier-synchronized parallel probe for simpler windows; it is not true single-packet timing.
+
 ```python
 import asyncio, aiohttp
 

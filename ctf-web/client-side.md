@@ -165,6 +165,12 @@ requests.get("https://target.tld/cdn/app.js",
 
 **References:** CSAW CTF Qualification Round 2018 — Hacker Movie Club, writeup 11277
 
+### Web Cache Deception
+
+**Pattern:** A cache/CDN caches static-looking paths (`.css`, `.js`, `.png`, `;.css`, `%2e.css`) while the origin routes them to an authenticated page (`/account/profile.css` still reaches `/account/profile`). A victim who visits the crafted URL gets their private page stored in the cache; the attacker fetches the same URL and reads it.
+
+**Test with your own account:** request a private page with a static suffix, `;`, or encoded dot and compare with an unauthenticated fetch (e.g. `/account/profile` → `/account/profile.css`, `/account/profile;.css`, `/account/profile%2e.css`). If the cache stores the authenticated body, treat it as high-impact PII/session leakage. Fix: never cache authenticated responses (`Cache-Control: private, no-store`), normalize cache keys and routes consistently at edge and origin, and enforce auth before caching.
+
 ---
 
 ## Hidden DOM Elements
