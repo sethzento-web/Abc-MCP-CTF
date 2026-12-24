@@ -21,6 +21,7 @@
 - [Google Maps Crowd-Sourced Photo Verification (MidnightCTF 2026)](#google-maps-crowd-sourced-photo-verification-midnightctf-2026)
 - [Overpass Turbo Spatial Queries (LAB'OSINT 2025)](#overpass-turbo-spatial-queries-labosint-2025)
 - [Music-Themed Landmark Geolocation with Key Encoding (BSidesSF 2026)](#music-themed-landmark-geolocation-with-key-encoding-bsidessf-2026)
+- [DTMF Audio to 1990s Phone/BBS Lookup (DUCTF 2025 zer0c00l)](#dtmf-audio-to-1990s-phonebbs-lookup-ductf-2025-zer0c00l)
 
 ---
 
@@ -462,3 +463,17 @@ print(flag)
 **When to recognize:** Challenge provides multiple images with a musical or thematic thread. Each image requires individual geolocation. The flag isn't at any single location — it's encoded across all of them.
 
 **References:** BSidesSF 2026 "strike-a-coord"
+
+---
+
+## DTMF Audio to 1990s Phone/BBS Lookup (DUCTF 2025 zer0c00l)
+
+**Pattern (zer0c00l):** a 1995 tape-backup MP3 is described as "a Sydney number and there must be a modem at the other end - who are they calling?". The first ~2 seconds carry DTMF digits.
+
+**Steps:**
+1. Decode DTMF with a Goertzel row/column detector (697/770/852/941 Hz x 1209/1336/1477 Hz) on the first ~2 s -> a digit string (7 digits for Sydney in 1995).
+2. Treat it as a local phone number for the stated region and era and format it internationally (e.g. +61-2-...).
+3. Search the exact number against 1990s Usenet signatures and BBS lists - it identifies the board that owned the number.
+4. Wrap the board name in the challenge flag format. The rest of the audio (2100 Hz answer tone, FSK handshake) only corroborates the modem context; do not burn time demodulating it.
+
+**Key insight:** dial-up/BBS audio OSINT usually wants identity, not demodulation: DTMF first, then international-format phone-number research in era sources.

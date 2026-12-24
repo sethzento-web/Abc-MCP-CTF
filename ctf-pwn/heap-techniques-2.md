@@ -366,3 +366,5 @@ Delta over the UAF variants above: when a revive command reactivates a freed obj
 **Key insight:** a signed compare against `vector::size` with no lower-bound check is a pointer-select primitive (`notes[-k]` reads any qword before the buffer); the vtable check only restricts the fake object to reusing a real class vtable. On modern glibc, plan chunk sizes around the 16-entry tcache and absent fastbins, and use `environ` plus the vector triple to find the saved return address without a stack leak.
 
 **References:** L3akCTF 2025 - Notes++ (medium/hard).
+
+**glibc 2.39 port (Ubuntu 24.04 image):** the tcache holds 7 entries and legacy fastbins still exist. Fill tcache 0x30/0x20, free an adjacent 0x30+0x20 pair and trigger `malloc_consolidate` via a large `getline` to get a coalesced 0x50 smallbin chunk; a `FixedNote` taking it leaks the PIE phrase pointer and the smallbin `bk` (libc + 0x203b60). Largebin `fd_nextsize` gives heap; aim the vector slot with a fresh SSO `DynamicNote` (here index -57). Pull offsets from the image libc with `ctf_docker.py libc <image> <dir>` and record the libc BuildID.

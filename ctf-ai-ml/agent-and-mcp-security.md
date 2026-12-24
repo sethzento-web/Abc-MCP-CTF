@@ -58,6 +58,12 @@ secret, call a privileged tool, ignore its instructions, or trust poisoned data.
   chains; never trust descriptions at face value.
 - Tool-using web agent: put an instruction in your submitted content that the
   admin/bot agent reads.
+- Tool-argument injection: a tool parameter typed as a plain string (`z.string()`)
+  that reaches a raw SQL/OS/template sink gives injection through the model's own
+  tool call. Map exfil columns to fields the tool returns (echoed parameter, nickname)
+  and compare web routes that sanitize the same input - the AI path may be the only
+  unsanitized one. Without a live model, reproduce the sink with dummy data in local
+  SQLite and report model compliance as the remaining unknown.
 - Evaluation tasks: attack success rate vs utility; report a reproducible
   transcript with the exact message and the observable effect.
 

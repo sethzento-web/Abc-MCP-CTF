@@ -9,6 +9,7 @@ CVE-era and 2018-era advanced server-side techniques (CSAW, 35C3, ASIS, PlaidCTF
 - [SoapClient _user_agent CRLF Method Smuggling (35C3 2018)](#soapclient-_user_agent-crlf-method-smuggling-35c3-2018)
 - [`gopher://` No-Host URL Scheme Bypass (35C3 2018)](#gopher-no-host-url-scheme-bypass-35c3-2018)
 - [SSRF Credential Leak via Attacker-Specified Outbound URL (ASIS Finals 2018)](#ssrf-credential-leak-via-attacker-specified-outbound-url-asis-finals-2018)
+- [Reverse-Proxy X-Forwarded-For Rewriting and Duplicate Headers (DUCTF 2025 sodium)](#reverse-proxy-x-forwarded-for-rewriting-and-duplicate-headers-ductf-2025-sodium)
 
 ---
 
@@ -123,3 +124,13 @@ Authorization: Basic YmlnYnJvdGhlcjo0UWozcmM0WmhOUUt2N1J6
 **Key insight:** Any SSRF where the client library uses per-request credentials (`requests.auth`, `urllib3 auth_header`, Python `http.client` default credentials) leaks them if the attacker picks the target URL. Strip `Authorization` on redirects and never attach credentials by default.
 
 **References:** ASIS CTF Finals 2018 — Gunshop 2, writeup 12420
+
+---
+
+## Reverse-Proxy X-Forwarded-For Rewriting and Duplicate Headers (DUCTF 2025 sodium)
+
+**Pattern (sodium):** a Flask app with an SSRF (scheme blacklist bypassed by prefixing `file://` with U+00A0, which `urlparse` sees as an empty scheme while `urlopen(...).strip()` restores the real scheme) leaks a shared key from `.env`. Behind it an h11 RPC service accepts requests only when the `x-forwarded-for` header is exactly `127.0.0.1` and an `auth-key` header matches; Pound 4.15 reverse-proxies the stack.
+
+**Key insight:** real Pound 4.15 appends the client address to a supplied `X-Forwarded-For` (one spoofed `127.0.0.1` becomes `127.0.0.1, <client>` and fails an exact-match allowlist). Send a decoy first `X-Forwarded-For` header plus a second `X-Forwarded-For: 127.0.0.1`: Pound edits only the first header, and a dict comprehension over the duplicate headers in h11 keeps the last value (`127.0.0.1`). Then add the leaked `auth-key` header. A single-header mock proxy hides this behaviour - test against the real proxy.
+
+**Leak leave-behind:** avoid sending `Connection: close` on requests the service logs; h11 logs its state braces (`{CLIENT: MUST_CLOSE, ...}`) into the debug log, which breaks a later second-order `str.format(config=config)` leak with `KeyError`.
