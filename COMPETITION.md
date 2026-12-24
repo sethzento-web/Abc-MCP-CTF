@@ -84,6 +84,13 @@ checked. Follow the active harness's tool names, permissions, and model choices.
   `playwright` (browser automation for web tasks). Prefer one structured MCP
   call (decompile, listing, graph) over a chain of shell dumps; fall back to
   CLI tools if a server is down (`opencode mcp list`).
+- Challenge images: when a challenge ships a `Dockerfile`/`docker-compose.yml`, run
+  it instead of emulating host versions: `python3 scripts/ctf_docker.py up <dir>`
+  (builds and starts the compose services, then shows ports), `ps`, `logs [svc]`,
+  `down` (removes containers/volumes), `libc <image> <outdir>` (extracts
+  libc/ld for pwn), and `run`/`shell <image>`. The host's glibc and tooling
+  versions can differ from the image; record the image libc/package versions in
+  the solve notes.
 
 ## Hard challenges
 
