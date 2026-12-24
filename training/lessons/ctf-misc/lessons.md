@@ -79,3 +79,13 @@
 - Evidence / verification status: verified; observed_output: The local proof returned member x (131037 bytes) containing the absolute marker after 65501 filler bytes; the control without planted volumes returned a 0-byte member with no marker; the 7z log showed Multivolume +, Volume Index 2, CRC Failed and Everything is Ok; 7-Zip changelog lists multivolume ZIP support from 16.00. No outside help used.
 - Generalizable rule and prerequisites: When a service stores uploads at predictable hash-named paths and exposes more than one archive extractor, chain them: use a traversal-enabled extractor (unzip -:) to plant a split-ZIP volume symlink beside a hash-named upload, then have a multivolume-capable 7-Zip extractor read the symlink target as member data (a CRC failure does not stop extract-and-rearchive wrappers).
 - Confirmed helpful uses:
+
+## ctf-misc-2026-12-24-deinterleave-1024-byte-blocks-to-reunite-png-streams - Deinterleave 1024-byte blocks to reunite PNG streams
+- Date: 2026-12-24
+- Challenge type: Misc: corrupted-looking PNG file whose bytes are block-interleaved across three PNG images
+- Symptom / obstacle: warped.png was 1,569,792 bytes (exactly 1533 blocks of 1024 bytes) and failed normal PNG decoding; the file size and repeated PNG signature positions were the only structural clues.
+- What failed and why: Parsing it as a single PNG, running standard image analysis, or chasing pixel/steganography transforms failed because the file was actually interleaved content.
+- What worked: Treated the file as 1024-byte blocks and split blocks by index modulo 3: blocks 0,1,2 formed the starts of three independent PNG streams. Each stream had valid PNG chunks and CRCs, and visual inspection of the reconstructed images yielded text fragments that concatenated into the flag; the candidate matched the SHA-256 oracle.
+- Evidence / verification status: verified; observed_output: Split warped.png into 1024-byte blocks and distributed every third block into three files; all three reconstructed PNGs parsed with valid chunk CRCs (13/9/10 chunks) and revealed readable text fragments; the concatenated candidate SHA-256 matched flag.sha256.
+- Generalizable rule and prerequisites: When a corrupt media file has a size that is an exact multiple of a block size and valid file signatures appear at regular block strides, test deinterleaving by block index modulo the signature count before assuming steganography; validate each reconstructed stream with the file format's own parser/CRC checks. Prerequisites: repeated signatures or headers at fixed offsets and enough blocks per stream to pass container validation.
+- Confirmed helpful uses:
