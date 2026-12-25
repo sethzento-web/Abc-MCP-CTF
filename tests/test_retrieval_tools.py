@@ -26,6 +26,7 @@ class TestLookupKnowledge(unittest.TestCase):
         result = run(
             LOOKUP, "coppersmith unknown divisor",
             "--category", "ctf-crypto", "--limit", "4", "--json",
+            "--scope", "refs",
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         hits = json.loads(result.stdout)
@@ -40,6 +41,38 @@ class TestLookupKnowledge(unittest.TestCase):
         self.assertTrue(
             all(h["anchor"] and h["file"].endswith(".md") for h in hits)
         )
+        self.assertTrue(all(h["source"] == "ref" for h in hits))
+
+    def test_lessons_scope_finds_verified_lesson(self):
+        result = run(
+            LOOKUP, "postviewer scf preview salt leak", "--scope", "lessons",
+            "--limit", "3", "--json",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        hits = json.loads(result.stdout)
+        self.assertTrue(hits)
+        top = hits[0]
+        self.assertEqual(top["source"], "lesson")
+        self.assertTrue(top["file"].startswith("training/lessons/ctf-"))
+        self.assertTrue(top["verified"])
+        self.assertTrue(top["lesson_id"].startswith("ctf-web-"))
+        self.assertIn("postviewer", top["heading"].lower())
+
+    def test_default_scope_includes_both_sources(self):
+        result = run(LOOKUP, "bcrypt 72 byte truncation", "--limit", "10", "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        sources = {h["source"] for h in json.loads(result.stdout)}
+        self.assertIn("lesson", sources)
+
+    def test_refs_scope_has_no_lessons(self):
+        result = run(
+            LOOKUP, "postviewer scf preview salt leak", "--scope", "refs",
+            "--limit", "5", "--json",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        hits = json.loads(result.stdout)
+        self.assertTrue(all(h["source"] == "ref" for h in hits))
+        self.assertTrue(all(not h["file"].startswith("training/") for h in hits))
 
     def test_text_lookup_prints_file_and_anchor(self):
         result = run(

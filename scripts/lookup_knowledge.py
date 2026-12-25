@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Symptom-based lookup over the CTF skill reference files.
+"""Symptom-based lookup over the CTF skill reference files and verified lessons.
 
 Usage (from the repository root):
     python3 scripts/lookup_knowledge.py "coppersmith unknown divisor" --category ctf-crypto
     python3 scripts/lookup_knowledge.py "jwt none algorithm" --limit 5 --json
+    python3 scripts/lookup_knowledge.py "bcrypt truncation" --scope lessons
+    # --scope all (default) searches reference docs and training/lessons
 
 Prints the best matching sections with file paths and heading anchors so only
 those sections need to be opened, instead of loading a whole skill reference.
@@ -95,43 +97,64 @@ def score_section(heading: str, body: str, terms: list[str], query: str,
     return score, snippet
 
 
-def search(root: Path, query: str, category: str = "all", limit: int = 5) -> list[dict]:
+def search(root: Path, query: str, category: str = "all", limit: int = 5,
+           scope: str = "all") -> list[dict]:
     terms = query_terms(query)
     if not terms:
         return []
-    directories = sorted(
-        p for p in root.glob("ctf-*") if (p / "SKILL.md").is_file()
-    )
-    if category and category != "all":
-        directories = [p for p in directories if p.name == category]
     corpus = []
-    for directory in directories:
-        for path in sorted(directory.rglob("*.md")):
-            if not path.is_file():
-                continue
+    if scope in ("all", "refs"):
+        directories = sorted(
+            p for p in root.glob("ctf-*") if (p / "SKILL.md").is_file()
+        )
+        if category and category != "all":
+            directories = [p for p in directories if p.name == category]
+        for directory in directories:
+            for path in sorted(directory.rglob("*.md")):
+                if not path.is_file():
+                    continue
+                for heading, line_no, body in iter_sections(path):
+                    corpus.append((directory.name, path, heading, line_no, body, "ref"))
+    if scope in ("all", "lessons"):
+        lesson_dirs = sorted(
+            p for p in (root / "training" / "lessons").glob("ctf-*")
+            if (p / "lessons.md").is_file()
+        )
+        if category and category != "all":
+            lesson_dirs = [p for p in lesson_dirs if p.name == category]
+        for directory in lesson_dirs:
+            path = directory / "lessons.md"
             for heading, line_no, body in iter_sections(path):
-                corpus.append((directory, path, heading, line_no, body))
+                corpus.append((directory.name, path, heading, line_no, body, "lesson"))
     weights = {}
     for term in terms:
         df = sum(
-            1 for _, _, heading, _, body in corpus
+            1 for _, _, heading, _, body, _ in corpus
             if term in heading.lower() or term in body.lower()
         )
         weights[term] = 1.0 + math.log((1 + len(corpus)) / (1 + df))
     hits: list[dict] = []
-    for directory, path, heading, line_no, body in corpus:
+    for dirname, path, heading, line_no, body, source in corpus:
         score, snippet = score_section(heading, body, terms, query, weights)
         if score <= 0:
             continue
-        hits.append({
+        verified = bool(re.search(r"verification status:\s*verified", body))
+        if source == "lesson" and verified:
+            score *= 1.1
+        hit = {
             "score": round(score, 1),
-            "category": directory.name,
+            "category": dirname,
+            "source": source,
             "file": path.relative_to(root).as_posix(),
             "line": line_no,
             "heading": heading,
             "anchor": slug(heading),
             "snippet": snippet,
-        })
+        }
+        if source == "lesson":
+            hit["verified"] = verified
+            hit["lesson_id"] = heading.split(" - ", 1)[0].strip()
+        hits.append(hit)
     hits.sort(key=lambda h: (-h["score"], h["file"], h["line"]))
     return hits[:limit]
 
@@ -141,6 +164,8 @@ def main(argv=None) -> int:
     parser.add_argument("query")
     parser.add_argument("--category", default="all",
                         help="ctf-* skill name, or 'all' (default)")
+    parser.add_argument("--scope", choices=("all", "refs", "lessons"), default="all",
+                        help="search references, verified lessons, or both (default all)")
     parser.add_argument("--limit", type=int, default=5)
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--root", type=Path, default=ROOT, help=argparse.SUPPRESS)
@@ -148,7 +173,7 @@ def main(argv=None) -> int:
     if args.category != "all" and not (args.root / args.category / "SKILL.md").is_file():
         print(f"lookup_knowledge: unknown category {args.category!r}", file=sys.stderr)
         return 2
-    hits = search(args.root, args.query, args.category, max(1, args.limit))
+    hits = search(args.root, args.query, args.category, max(1, args.limit), args.scope)
     if args.json:
         print(json.dumps(hits, indent=2))
         return 0
@@ -157,7 +182,7 @@ def main(argv=None) -> int:
         return 0
     for index, hit in enumerate(hits, 1):
         print(
-            f"{index}. score={hit['score']} "
+            f"{index}. score={hit['score']} [{hit.get('source', 'ref')}] "
             f"{hit['file']}#{hit['anchor']} line={hit['line']}"
         )
         print(f"   {hit['heading']}")
