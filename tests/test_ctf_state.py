@@ -73,6 +73,40 @@ def test_state_requires_init(tmp_path):
     assert "not initialized" in result.stderr
 
 
+def test_packet_routes_class_and_snapshot(tmp_path):
+    solve = tmp_path / "solve"
+    assert run("init", "--dir", str(solve), "--mode", "EXPERT",
+               "--objective", "web box").returncode == 0
+    assert run("constraint", "add", "--dir", str(solve), "--kind", "deny",
+               "--text", "no destructive payloads").returncode == 0
+    r = run("route", "--dir", str(solve), "--id", "R1", "--state", "dead",
+            "--class", "ssrf", "--title", "SSRF via url fetch",
+            "--note", "urlopen blocks file scheme")
+    assert r.returncode == 0, r.stderr
+    assert run("route", "--dir", str(solve), "--id", "R2", "--state", "live",
+               "--class", "ssti", "--title", "SSTI in template").returncode == 0
+    state = json.loads((solve / "state.json").read_text())
+    assert state["routes"][0].get("cls") == "ssrf"
+    filtered = run("routes", "--dir", str(solve), "--state", "dead", "--json")
+    assert filtered.returncode == 0, filtered.stderr
+    items = json.loads(filtered.stdout)
+    assert len(items) == 1 and items[0]["id"] == "R1" and items[0]["cls"] == "ssrf"
+    packet = run("packet", "--dir", str(solve))
+    assert packet.returncode == 0, packet.stderr
+    assert "Dead routes" in packet.stdout and "ssrf" in packet.stdout
+    assert "no destructive payloads" in packet.stdout
+    assert "R2" in packet.stdout
+    pj = run("packet", "--dir", str(solve), "--json")
+    assert pj.returncode == 0, pj.stderr
+    payload = json.loads(pj.stdout)
+    assert payload["dead_routes"][0]["id"] == "R1"
+    snap = run("snapshot", "--dir", str(solve))
+    assert snap.returncode == 0, snap.stderr
+    snap_path = solve / "compact-state.md"
+    assert snap_path.is_file()
+    assert "Dead routes" in snap_path.read_text()
+
+
 def test_engagement_graph_workflow(tmp_path):
     solve = tmp_path / "solve"
     assert run("init", "--dir", str(solve), "--mode", "EXPERT",

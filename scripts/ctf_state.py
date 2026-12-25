@@ -10,7 +10,10 @@ Existing core commands:
     observe --source SRC --text TEXT [--trust untrusted|trusted]
     candidate --value VALUE [--origin static]
     verify --candidate C1 --method METHOD --result RESULT
-    route --id R1 [--state untested|live|blocked|dead] [--title T] [--note N]
+    route --id R1 [--state untested|live|blocked|dead] [--class C] [--title T] [--note N]
+    routes [--state dead]      list hypothesis routes (dead = disproven, do not retry)
+    packet [--max-bytes N]     compact hand-off packet for a subagent
+    snapshot [--out FILE]      write a compact rehydration snapshot (compact-state.md)
     status
 
 Engagement graph commands:
@@ -181,6 +184,7 @@ def render_state(state: dict) -> str:
                          if c.get("checks") else ""))
     section("Routes", state["routes"],
             lambda r: f"- {r['id']} [{r['state']}]"
+                      + (f" <{r['cls']}>" if r.get("cls") else "")
                       + (f" {r['title']}" if r.get("title") else "")
                       + (f" -- {r['note']}" if r.get("note") else ""))
     return "\n".join(lines)
@@ -278,21 +282,130 @@ def cmd_route(args) -> None:
                 item["title"] = args.title
             if args.note is not None:
                 item["note"] = args.note
+            if getattr(args, "cls", None) is not None:
+                item["cls"] = args.cls
             item["seq"] = touch(state)
             break
     else:
         item = {
             "id": args.id, "state": args.state or "untested",
             "title": args.title or "", "note": args.note or "",
+            "cls": getattr(args, "cls", None) or "",
             "created": utc_now(), "seq": touch(state),
         }
         state["routes"].append(item)
     ledger(args.dir, "route", {
         "id": item["id"], "state": item["state"],
         "title": item.get("title", ""), "note": item.get("note", ""),
+        "cls": item.get("cls", ""),
     })
     save(args.dir, state)
     print(f"{item['id']} [{item['state']}]")
+
+
+def cmd_routes(args) -> None:
+    state = load_state(args.dir)
+    items = state["routes"]
+    state_filter = getattr(args, "state_filter", None)
+    if state_filter:
+        items = [r for r in items if r["state"] == state_filter]
+    if getattr(args, "json", False):
+        print(json.dumps(items, indent=2))
+        return
+    if not items:
+        print("no routes")
+        return
+    for r in items:
+        line = f"- {r['id']} [{r['state']}]"
+        if r.get("cls"):
+            line += f" <{r['cls']}>"
+        if r.get("title"):
+            line += f" {r['title']}"
+        if r.get("note"):
+            line += f" -- {r['note']}"
+        print(line)
+
+
+def _packet_text(state: dict, max_bytes: int = 4000) -> str:
+    lines = [
+        "# CTF packet",
+        "",
+        f"- mode: {state['mode']}",
+        f"- objective: {state.get('objective') or '(not set)'}",
+        "",
+    ]
+
+    def block(title: str, items: list, fmt, limit: int = 12) -> None:
+        lines.append(f"## {title}")
+        if items:
+            for item in items[:limit]:
+                lines.append(f"- {fmt(item)}")
+            if len(items) > limit:
+                lines.append(f"- ... {len(items) - limit} more")
+        else:
+            lines.append("- (none)")
+        lines.append("")
+
+    block("Constraints", state["constraints"],
+          lambda c: f"[{c['kind']}] {c['text']}")
+    dead = [r for r in state["routes"] if r["state"] == "dead"]
+    block("Dead routes (do not retry)", dead,
+          lambda r: f"{r['id']}" + (f" <{r['cls']}>" if r.get("cls") else "")
+          + (f" {r['title']}" if r.get("title") else "")
+          + (f" -- {r['note']}" if r.get("note") else ""))
+    live = [r for r in state["routes"] if r["state"] != "dead"]
+    block("Open routes", live,
+          lambda r: f"{r['id']} [{r['state']}]"
+          + (f" <{r['cls']}>" if r.get("cls") else "")
+          + (f" {r['title']}" if r.get("title") else ""))
+    block("Open goals", [g for g in state["goals"] if g["status"] != "met"],
+          lambda g: f"{g['id']} {g['text']}")
+    block("Facts", state["facts"][-12:],
+          lambda f: f"{f['id']} {f['text']}"
+          + (f" (evidence {','.join(f.get('evidence', []))})"
+             if f.get("evidence") else ""))
+    block("Unacked hints", [h for h in state["hints"] if not h["acked"]],
+          lambda h: f"{h['id']} {h['text']}")
+    block("Findings", state["findings"],
+          lambda f: f"{f['id']} [{f['severity']}; {f['status']}] {f['title']}")
+    block("Candidates", state["candidates"][-12:],
+          lambda c: f"{c['id']} `{c['value']}` "
+          f"{'verified' if c['verified'] else 'unverified'}")
+    block("Evidence", state["evidence"][-12:],
+          lambda e: f"{e['id']} [{e['kind']}] "
+          f"{e.get('path') or (e.get('text') or '')[:80]}")
+    text = "\n".join(lines).rstrip() + "\n"
+    if len(text.encode()) > max_bytes:
+        text = text.encode()[:max_bytes].decode("utf-8", "ignore").rstrip() + "\n... [truncated]\n"
+    return text
+
+
+def cmd_packet(args) -> None:
+    state = load_state(args.dir)
+    if getattr(args, "json", False):
+        payload = {
+            "mode": state["mode"], "objective": state.get("objective", ""),
+            "constraints": state["constraints"],
+            "dead_routes": [r for r in state["routes"] if r["state"] == "dead"],
+            "routes": state["routes"],
+            "goals": state["goals"], "facts": state["facts"],
+            "hints": [h for h in state["hints"] if not h["acked"]],
+            "findings": state["findings"], "candidates": state["candidates"],
+            "evidence": state["evidence"],
+        }
+        print(json.dumps(payload, indent=1)[: max(2000, getattr(args, "max_bytes", 4000))])
+        return
+    print(_packet_text(state, getattr(args, "max_bytes", 4000)), end="")
+
+
+def cmd_snapshot(args) -> None:
+    state = load_state(args.dir)
+    out = args.out or (args.dir / "compact-state.md")
+    text = _packet_text(state, getattr(args, "max_bytes", 4000))
+    text += f"\nfull state: {args.dir / 'STATE.md'}\nledger: {args.dir / 'evidence.jsonl'}\n"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+    print(f"snapshot {out}")
 
 
 def cmd_status(args) -> None:
@@ -839,9 +952,26 @@ def build_parser() -> argparse.ArgumentParser:
     add_dir(p)
     p.add_argument("--id", required=True)
     p.add_argument("--state", choices=ROUTE_STATES)
+    p.add_argument("--class", dest="cls", help="attack class label (e.g. rsa_wiener)")
     p.add_argument("--title")
     p.add_argument("--note")
     p.set_defaults(func=cmd_route)
+
+    p = sub.add_parser("routes", help="list hypothesis routes (optional --state filter)")
+    add_dir(p)
+    p.add_argument("--state", dest="state_filter", choices=ROUTE_STATES)
+    p.set_defaults(func=cmd_routes)
+
+    p = sub.add_parser("packet", help="compact hand-off packet for a subagent")
+    add_dir(p)
+    p.add_argument("--max-bytes", type=int, default=4000)
+    p.set_defaults(func=cmd_packet)
+
+    p = sub.add_parser("snapshot", help="write a compact rehydration snapshot")
+    add_dir(p)
+    p.add_argument("--out", type=Path)
+    p.add_argument("--max-bytes", type=int, default=4000)
+    p.set_defaults(func=cmd_snapshot)
 
     p = sub.add_parser("status", help="print STATE.md")
     add_dir(p)
