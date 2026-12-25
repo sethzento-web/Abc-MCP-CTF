@@ -7,10 +7,14 @@ tools/list, tools/call, prompts/list, prompts/get, ping.
 
 from __future__ import annotations
 
+import base64
+import bz2
 import concurrent.futures
+import gzip
 import hashlib
 import io
 import json
+import lzma
 import math
 import os
 import plistlib
@@ -19,6 +23,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tarfile
 import threading
 import time
 import urllib.error
@@ -1525,6 +1530,266 @@ def _flag_preflight(directory: str, regex: str = "", max_files: int = 3000) -> s
                        "candidates": [{"flag": v, "path": seen[v]} for v in list(seen)[:40]]})[:3000]
 
 
+_FLAG_HUNT_B64_RE = re.compile(r"(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{16,6000}={0,2}(?![A-Za-z0-9+/=])")
+_FLAG_HUNT_HEX_RE = re.compile(r"(?<![0-9a-fA-F])[0-9a-fA-F]{16,6000}(?![0-9a-fA-F])")
+_HASH64_RE = re.compile(r"(?<![0-9a-fA-F])[0-9a-fA-F]{64}(?![0-9a-fA-F])")
+
+
+def _flag_hunt_add(store: dict, value: str, where: str, context: str = "",
+                   decoded_from: str = "") -> None:
+    rec = store.get(value)
+    if rec is None:
+        if len(store) >= 400:
+            return
+        rec = {"flag": value, "placeholder": _flag_is_placeholder(value), "count": 0,
+               "where": [], "context": "", "decoded_from": []}
+        store[value] = rec
+    rec["count"] += 1
+    if where and where not in rec["where"] and len(rec["where"]) < 6:
+        rec["where"].append(where)
+    if context and not rec["context"]:
+        rec["context"] = context[:160]
+    if decoded_from and decoded_from not in rec["decoded_from"] and len(rec["decoded_from"]) < 3:
+        rec["decoded_from"].append(decoded_from)
+
+
+def _flag_hunt_scan_text(store: dict, text: str, pat: re.Pattern, where: str) -> None:
+    for m in pat.finditer(text):
+        s = max(0, m.start() - 48)
+        e = min(len(text), m.end() + 48)
+        _flag_hunt_add(store, m.group(0), where, " ".join(text[s:e].split()))
+
+
+def _flag_hunt_try_token(store: dict, token: str, kind: str, pat: re.Pattern, where: str) -> None:
+    raw = None
+    try:
+        if kind == "hex":
+            if len(token) % 2 == 0:
+                raw = bytes.fromhex(token)
+        else:
+            pad = "=" * ((4 - len(token) % 4) % 4)
+            raw = base64.b64decode(token + pad, validate=False)
+    except Exception:
+        return
+    if not raw or len(raw) > 200_000:
+        return
+    txt = raw.decode("latin1", "replace")
+    for m in pat.finditer(txt):
+        s = max(0, m.start() - 48)
+        e = min(len(txt), m.end() + 48)
+        _flag_hunt_add(store, m.group(0), where, " ".join(txt[s:e].split()),
+                       decoded_from=kind)
+
+
+def _flag_hunt_bytes(store: dict, data: bytes, pat: re.Pattern, where: str,
+                     deep: bool) -> None:
+    text = data.decode("latin1", "replace")
+    _flag_hunt_scan_text(store, text, pat, where)
+    if b"\x00" in data[:4096]:
+        try:
+            t16 = data.decode("utf-16-le", "ignore")
+        except Exception:
+            t16 = ""
+        if t16 and t16 != text:
+            _flag_hunt_scan_text(store, t16, pat, where)
+    if not deep or len(text) > 1_500_000:
+        return
+    if "%" in text:
+        try:
+            u = urllib.parse.unquote(text)
+        except Exception:
+            u = text
+        if u != text:
+            _flag_hunt_scan_text(store, u, pat, where + " (url-decoded)")
+    budget = 120
+    for rx, kind in ((_FLAG_HUNT_B64_RE, "base64"), (_FLAG_HUNT_HEX_RE, "hex")):
+        for m in rx.finditer(text):
+            if budget <= 0 or len(store) >= 400:
+                break
+            budget -= 1
+            _flag_hunt_try_token(store, m.group(0), kind, pat, where)
+
+
+def _flag_hunt_archive(store: dict, f: Path, data: bytes, pat: re.Pattern,
+                       where: str, deep: bool) -> bool:
+    ext = f.suffix.lower()
+    if data[:4] == b"PK\x03\x04" or ext in (".zip", ".whl", ".jar", ".apk", ".docx", ".xlsx", ".pptx"):
+        try:
+            with zipfile.ZipFile(f) as z:
+                for info in z.infolist()[:200]:
+                    nm = info.filename
+                    _flag_hunt_scan_text(store, nm, pat, where + "!" + nm)
+                    if info.is_dir() or info.file_size > 2_000_000:
+                        continue
+                    try:
+                        payload = z.read(info)[:2_000_000]
+                    except Exception:
+                        continue
+                    _flag_hunt_bytes(store, payload, pat, where + "!" + nm, False)
+            return True
+        except Exception:
+            pass
+    try:
+        if tarfile.is_tarfile(f):
+            with tarfile.open(f, "r:*") as t:
+                for mem in t.getmembers()[:200]:
+                    _flag_hunt_scan_text(store, mem.name, pat, where + "!" + mem.name)
+                    if not mem.isfile() or mem.size > 2_000_000:
+                        continue
+                    fh = t.extractfile(mem)
+                    if fh is None:
+                        continue
+                    _flag_hunt_bytes(store, fh.read(2_000_000), pat, where + "!" + mem.name, False)
+            return True
+    except Exception:
+        pass
+    raw = None
+    try:
+        head = data[:6]
+        if head[:2] == b"\x1f\x8b":
+            raw = gzip.decompress(data)[:4_000_000]
+        elif head[:3] == b"BZh":
+            raw = bz2.decompress(data)[:4_000_000]
+        elif head[:6] == b"\xfd7zXZ\x00" or ext == ".xz":
+            raw = lzma.decompress(data)[:4_000_000]
+    except Exception:
+        raw = None
+    if raw is not None:
+        _flag_hunt_bytes(store, raw, pat, where + " (decompressed)", deep)
+        return True
+    return False
+
+
+def _flag_hunt(path: str, regex: str = "", max_files: int = 2000,
+               deep: bool = True, git_history: bool = False) -> str:
+    root = Path(path).expanduser()
+    if not root.exists():
+        return f"not found: {path}"
+    pat = re.compile(regex) if regex else FLAG_RE
+    store: dict = {}
+    if root.is_file():
+        files = [root]
+    else:
+        files = []
+        for dirpath, dirnames, filenames in os.walk(root):
+            dirnames[:] = sorted(d for d in dirnames if d != ".git")
+            for fn in sorted(filenames):
+                files.append(Path(dirpath) / fn)
+                if len(files) >= max_files:
+                    break
+            if len(files) >= max_files:
+                break
+    scanned = 0
+    for f in files:
+        if scanned >= max_files or len(store) >= 400:
+            break
+        try:
+            if f.is_symlink() or not f.is_file():
+                continue
+            size = f.stat().st_size
+        except OSError:
+            continue
+        scanned += 1
+        where = str(f.relative_to(root)) if root.is_dir() else f.name
+        _flag_hunt_scan_text(store, f.name, pat, where + " (name)")
+        if size > 64_000_000:
+            continue
+        try:
+            with f.open("rb") as fh:
+                data = fh.read(4_000_000)
+        except OSError:
+            continue
+        if _flag_hunt_archive(store, f, data, pat, where, deep):
+            continue
+        _flag_hunt_bytes(store, data, pat, where, deep)
+    if git_history:
+        try:
+            base = root if root.is_dir() else root.parent
+            rp = subprocess.run(["git", "-C", str(base), "rev-parse", "--show-toplevel"],
+                                capture_output=True, text=True, timeout=30)
+            repo = rp.stdout.strip()
+            if rp.returncode == 0 and repo:
+                lg = subprocess.run(["git", "-C", repo, "log", "--all", "--format=%B"],
+                                    capture_output=True, text=True, timeout=60)
+                _flag_hunt_scan_text(store, lg.stdout, pat, "git commit messages")
+                objs = subprocess.run(["git", "-C", repo, "rev-list", "--objects", "--all"],
+                                      capture_output=True, text=True, timeout=120).stdout.splitlines()
+                for line in objs[:400]:
+                    parts = line.split(" ", 1)
+                    sha = parts[0]
+                    if len(sha) != 40:
+                        continue
+                    if len(parts) > 1:
+                        _flag_hunt_scan_text(store, parts[1], pat, "git object name " + sha[:10])
+                    if len(store) >= 400:
+                        break
+                    try:
+                        blob = subprocess.run(["git", "-C", repo, "cat-file", "blob", sha],
+                                              capture_output=True, timeout=30)
+                        if blob.returncode == 0 and blob.stdout:
+                            _flag_hunt_bytes(store, blob.stdout[:1_000_000], pat,
+                                             "git blob " + sha[:10], False)
+                    except Exception:
+                        continue
+        except Exception:
+            pass
+
+    def score(rec: dict) -> int:
+        s = 55
+        if not rec["placeholder"]:
+            s += 20
+        s += min(rec["count"], 5) * 4
+        if rec["decoded_from"]:
+            s += 6
+        if re.search(r"flag|success|correct|accepted|congrat", rec["context"], re.I):
+            s += 4
+        return s
+
+    items = sorted(store.values(), key=lambda r: (-score(r), r["flag"]))
+    cands = [{
+        "flag": rec["flag"], "score": score(rec), "placeholder": rec["placeholder"],
+        "count": rec["count"], "where": rec["where"][:5], "context": rec["context"],
+        **({"decoded_from": rec["decoded_from"]} if rec["decoded_from"] else {}),
+    } for rec in items[:30]]
+    return json.dumps({"root": str(root), "files_scanned": scanned,
+                       "total_candidates": len(items), "candidates": cands}, indent=1)[:4000]
+
+
+def _flag_hash_check(candidate: str, oracle: str = "", expected_sha256: str = "") -> str:
+    c = candidate.strip()
+    exp: set[str] = set()
+    if expected_sha256:
+        exp.update(h.lower() for h in _HASH64_RE.findall(expected_sha256))
+    if oracle:
+        p = Path(oracle).expanduser()
+        try:
+            if p.is_file():
+                exp.update(h.lower() for h in _HASH64_RE.findall(p.read_text(errors="replace")))
+            else:
+                found = [h.lower() for h in _HASH64_RE.findall(str(oracle))]
+                if not found:
+                    return f"oracle not found and no sha256 present: {oracle}"
+                exp.update(found)
+        except OSError as exc:
+            return f"oracle read error: {exc}"
+    variants = []
+    seen: set[str] = set()
+    for name, s in (("raw", candidate), ("stripped", c),
+                    ("stripped_quotes", c.strip("\"'")),
+                    ("strip_newline", candidate.rstrip("\r\n"))):
+        if s in seen:
+            continue
+        seen.add(s)
+        h = hashlib.sha256(s.encode("utf-8", "surrogatepass")).hexdigest()
+        variants.append({"variant": name, "len": len(s), "sha256": h, "match": h in exp})
+    matched = next((v for v in variants if v["match"]), None)
+    return json.dumps({"match": matched is not None,
+                       "matched_variant": matched["variant"] if matched else None,
+                       "candidate_len": len(c),
+                       "expected_hash_count": len(exp),
+                       "variants": variants[:4]}, indent=1)[:3000]
+
+
 def _revshell_payload(host: str, port: int, kind: str = "bash") -> str:
     h, p_, k = host, port, kind.lower()
     T = {
@@ -2310,6 +2575,15 @@ TOOLS = [
     ("flag_preflight", "Scan a directory for flag-shaped candidates (optional custom regex).",
      _s(directory={"type": "string"}, regex={"type": "string"}), ["directory"],
      lambda a: _flag_preflight(a["directory"], a.get("regex", ""))),
+    ("flag_hunt", "Deep recursive flag hunt: text, binaries, archives, base64/hex/url layers, optional git history; ranked candidates with locations.",
+     _s(path={"type": "string"}, regex={"type": "string"}, max_files={"type": "integer"},
+        deep={"type": "boolean"}, git_history={"type": "boolean"}), ["path"],
+     lambda a: _flag_hunt(a["path"], a.get("regex", ""), int(a.get("max_files", 2000)),
+                          bool(a.get("deep", True)), bool(a.get("git_history", False)))),
+    ("flag_hash_check", "Compare a candidate's SHA-256 (raw/stripped variants) with hashes from an oracle file or hex string.",
+     _s(candidate={"type": "string"}, oracle={"type": "string"}, expected_sha256={"type": "string"}),
+     ["candidate"],
+     lambda a: _flag_hash_check(a["candidate"], a.get("oracle", ""), a.get("expected_sha256", ""))),
     ("revshell_payload", "Generate a reverse-shell payload string (bash/nc/python3/php/perl/ruby/socat/powershell/node).",
      _s(host={"type": "string"}, port={"type": "integer"}, kind={"type": "string"}), ["host", "port"],
      lambda a: _revshell_payload(a["host"], int(a["port"]), a.get("kind", "bash"))),

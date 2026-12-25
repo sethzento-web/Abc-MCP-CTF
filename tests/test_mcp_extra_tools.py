@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import importlib.util
 import json
 import os
 import plistlib
+import shutil
+import subprocess
 import tempfile
 import threading
 import time
@@ -182,6 +186,101 @@ class TestVerifyFlagScoring(unittest.TestCase):
             dec = json.loads(M._verify_flag("flag{real_candidate_value}", [str(decoy)]))
             self.assertNotEqual(dec["status"], "strong_candidate")
             self.assertLess(dec["confidence"], result["confidence"])
+
+
+class TestFlagHunt(unittest.TestCase):
+    def _build_tree(self, tmp: Path) -> None:
+        (tmp / "note.txt").write_text("answer: flag{txt_candidate_123}\n")
+        (tmp / "blob.bin").write_bytes(b"\x00\x01flag{bin_candidate_456}\x00\xff")
+        with zipfile.ZipFile(tmp / "pack.zip", "w") as z:
+            z.writestr("inner.txt", "flag{zip_candidate_789}")
+        enc = base64.b64encode(b"flag{b64_candidate_abc}").decode()
+        (tmp / "enc.txt").write_text("token " + enc + " end")
+        (tmp / "wide.bin").write_bytes("flag{utf16_candidate_def}".encode("utf-16-le"))
+        (tmp / "ph.txt").write_text("flag{placeholder}\n")
+
+    def test_hunts_text_binary_archives_and_decodings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            self._build_tree(d)
+            out = json.loads(M._flag_hunt(str(d)))
+            flags = {c["flag"] for c in out["candidates"]}
+            self.assertIn("flag{txt_candidate_123}", flags)
+            self.assertIn("flag{bin_candidate_456}", flags)
+            self.assertIn("flag{zip_candidate_789}", flags)
+            self.assertIn("flag{b64_candidate_abc}", flags)
+            self.assertIn("flag{utf16_candidate_def}", flags)
+            self.assertIn("flag{placeholder}", flags)
+            ph = next(c for c in out["candidates"] if c["flag"] == "flag{placeholder}")
+            self.assertTrue(ph["placeholder"])
+            good = next(c for c in out["candidates"] if c["flag"] == "flag{txt_candidate_123}")
+            self.assertFalse(good["placeholder"])
+            self.assertGreater(good["score"], ph["score"])
+            self.assertTrue(any("note.txt" in w for w in good["where"]))
+            b64 = next(c for c in out["candidates"] if c["flag"] == "flag{b64_candidate_abc}")
+            self.assertIn("base64", b64.get("decoded_from", []))
+
+    def test_custom_regex(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "a.txt").write_text("prefix CTF{custom_one} suffix\n")
+            (d / "b.txt").write_text("plain flag{other_value}\n")
+            out = json.loads(M._flag_hunt(str(d), regex=r"CTF\{[^}\s]+\}"))
+            flags = {c["flag"] for c in out["candidates"]}
+            self.assertEqual(flags, {"CTF{custom_one}"})
+
+    def test_git_history_finds_deleted_flag(self):
+        if not shutil.which("git"):
+            self.skipTest("git not available")
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            (repo / "notes.txt").write_text("the secret is flag{deleted_git_blob}\n")
+            git = ["git", "-C", str(repo)]
+            subprocess.run(git + ["init", "-q"], check=True)
+            subprocess.run(git + ["add", "notes.txt"], check=True)
+            subprocess.run(git + ["-c", "user.email=t@t", "-c", "user.name=t",
+                                  "commit", "-qm", "add"], check=True)
+            (repo / "notes.txt").write_text("cleaned up\n")
+            subprocess.run(git + ["add", "notes.txt"], check=True)
+            subprocess.run(git + ["-c", "user.email=t@t", "-c", "user.name=t",
+                                  "commit", "-qm", "cleanup"], check=True)
+            work = json.loads(M._flag_hunt(str(repo)))
+            self.assertNotIn("flag{deleted_git_blob}",
+                             {c["flag"] for c in work["candidates"]})
+            hist = json.loads(M._flag_hunt(str(repo), git_history=True))
+            self.assertIn("flag{deleted_git_blob}",
+                          {c["flag"] for c in hist["candidates"]})
+
+
+class TestFlagHashCheck(unittest.TestCase):
+    def test_hash_match_variants_and_mismatch(self):
+        candidate = "flag{hash_candidate_xyz}"
+        h = hashlib.sha256(candidate.encode()).hexdigest()
+        with tempfile.TemporaryDirectory() as tmp:
+            oracle = Path(tmp) / "flag.sha256"
+            oracle.write_text(h + "\n")
+            out = json.loads(M._flag_hash_check(candidate, oracle=str(oracle)))
+            self.assertTrue(out["match"])
+            self.assertEqual(out["matched_variant"], "raw")
+            self.assertEqual(out["expected_hash_count"], 1)
+            # padded candidate matches via the stripped variant
+            out_pad = json.loads(M._flag_hash_check("  " + candidate + "  ", oracle=str(oracle)))
+            self.assertTrue(out_pad["match"])
+            self.assertEqual(out_pad["matched_variant"], "stripped")
+            # trailing newline candidate still matches via a stripped variant
+            out2 = json.loads(M._flag_hash_check(candidate + "\n", oracle=str(oracle)))
+            self.assertTrue(out2["match"])
+            self.assertEqual(out2["matched_variant"], "stripped")
+            # mismatch
+            out3 = json.loads(M._flag_hash_check("flag{wrong_value}", oracle=str(oracle)))
+            self.assertFalse(out3["match"])
+            self.assertIsNone(out3["matched_variant"])
+            # direct hash input (no file)
+            out4 = json.loads(M._flag_hash_check(candidate, expected_sha256=h))
+            self.assertTrue(out4["match"])
+            # hex string passed as oracle argument
+            out5 = json.loads(M._flag_hash_check(candidate, oracle=h))
+            self.assertTrue(out5["match"])
 
 
 if __name__ == "__main__":
