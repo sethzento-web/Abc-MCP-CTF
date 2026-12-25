@@ -179,6 +179,98 @@ class TestFlagAssemble(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout), [])
 
 
+class TestLcgTruncated(unittest.TestCase):
+    def _make(self, shift=8, n=8):
+        m = 1 << 24
+        a, c = 1103515245 % m, 12345
+        x = 0x123456 % m
+        states = []
+        for _ in range(n):
+            states.append(x)
+            x = (a * x + c) % m
+        return m, a, c, shift, states, [s >> shift for s in states], x
+
+    def test_recovers_states_and_predicts(self):
+        m, a, c, shift, states, ys, nxt = self._make()
+        result = run("lcg-truncated", ",".join(map(str, ys)), "--modulus", str(m),
+                     "--a", str(a), "--c", str(c), "--shift", str(shift), "--json")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        out = json.loads(result.stdout)
+        self.assertTrue(out["solved"], out)
+        self.assertEqual(out["states"], states)
+        self.assertEqual(out["next_state"], nxt)
+
+    def test_kept_bits_alias_and_shift_zero_error(self):
+        m, a, c, shift, states, ys, nxt = self._make()
+        result = run("lcg-truncated", " ".join(map(str, ys)), "--modulus", hex(m),
+                     "--a", hex(a), "--c", hex(c),
+                     "--kept-bits", str(m.bit_length() - shift), "--json")
+        out = json.loads(result.stdout)
+        self.assertTrue(out["solved"], out)
+        bad = run("lcg-truncated", "1,2,3", "--modulus", str(m), "--a", str(a),
+                  "--shift", "0", "--json")
+        self.assertFalse(json.loads(bad.stdout)["solved"])
+
+
+class TestLfsrAndSubsetSum(unittest.TestCase):
+    def test_lfsr_berlekamp_massey(self):
+        bits = [1, 0, 1, 1]
+        while len(bits) < 24:
+            bits.append(bits[-1] ^ bits[-4])
+        given = "".join(map(str, bits[:20]))
+        result = run("lfsr-bm", given, "--count", "4", "--json")
+        out = json.loads(result.stdout)
+        self.assertEqual(out["length"], 4)
+        self.assertEqual(out["connection_poly"], [1, 1, 0, 0, 1])
+        self.assertEqual(out["next_bits"], "".join(map(str, bits[20:24])))
+
+    def test_subset_sum_mitm(self):
+        out = json.loads(run("subset-sum", "9", "3,34,4,12,5,2", "--json").stdout)
+        self.assertTrue(out["solved"])
+        self.assertEqual(out["sum"], 9)
+        none = json.loads(run("subset-sum", "100", "1,2,3", "--json").stdout)
+        self.assertFalse(none["solved"])
+
+
+class TestVmSolve(unittest.TestCase):
+    @staticmethod
+    def _z3_available():
+        try:
+            import z3  # noqa: F401
+            return True
+        except Exception:
+            return False
+
+    def test_checks_loop_program(self):
+        if not self._z3_available():
+            self.skipTest("z3 not installed")
+        target = "flag{vm}"
+        reject = len(target) * 4 + 1
+        ops = []
+        for ch in target:
+            ops += [["in"], ["push", ord(ch)], ["eq"], ["jz", reject]]
+        ops += [["accept"], ["reject"]]
+        with tempfile.TemporaryDirectory() as tmp:
+            prog = Path(tmp) / "prog.json"
+            prog.write_text(json.dumps(ops))
+            result = run("vm-solve", str(prog), "--length", str(len(target)),
+                         "--prefix", "flag{", "--json")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            out = json.loads(result.stdout)
+            self.assertTrue(out["solved"], out)
+            self.assertEqual(out["input"], target)
+
+    def test_arithmetic_constraint_program(self):
+        if not self._z3_available():
+            self.skipTest("z3 not installed")
+        ops = [["in"], ["in"], ["xor"], ["push", 42], ["eq"], ["jz", 6],
+               ["accept"], ["reject"]]
+        result = run("vm-solve", json.dumps(ops), "--length", "2", "--json")
+        out = json.loads(result.stdout)
+        self.assertTrue(out["solved"], out)
+        self.assertEqual(out["bytes"][0] ^ out["bytes"][1], 42)
+
+
 def caesar(text: str, shift: int) -> str:
     out = []
     for ch in text:

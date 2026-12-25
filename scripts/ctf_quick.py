@@ -14,6 +14,10 @@ Subcommands:
     jwt-forge             build a token from a JSON payload (HS256/384/512 or none)
     flag-scan DATA|FILE   print distinct flag-shaped candidates
     flag-assemble SRC     join split flag fragments (comment prefix, JS/b64/hex/escape suffix)
+    lcg-truncated OUTS    recover LCG states from truncated high-bit outputs (HNP + LLL)
+    lfsr-bm BITS          Berlekamp-Massey GF(2) recurrence + next-bit prediction
+    subset-sum TARGET V   meet-in-the-middle subset sum
+    vm-solve PROG.json    solve a tiny stack-VM checker program with z3
 
 `flag-assemble` takes text, a file, or a directory. It collects unterminated
 prefix fragments (`flag{part1`) and closing fragments (`part2}`), decoding
@@ -727,6 +731,631 @@ def jwt_forge(payload: dict, alg: str = "HS256", secret: str = "",
     return {"token": signing_input + "." + _b64url(signature)}
 
 
+# --------------------------------------------------------------------------- lattice / PRNG / constraint solvers
+
+MASK64 = (1 << 64) - 1
+
+
+def _to_int(value) -> int:
+    if isinstance(value, bool):
+        return int(value)
+    if isinstance(value, int):
+        return value
+    s = str(value).strip()
+    try:
+        return int(s, 0)
+    except ValueError:
+        return int(s, 10)
+
+
+def parse_int_list(text) -> list[int]:
+    """Parse comma/space separated ints (decimal or 0x hex) or a list of values."""
+    if isinstance(text, (list, tuple)):
+        return [_to_int(v) for v in text]
+    parts = [p for p in re.split(r"[\s,]+", str(text).strip()) if p]
+    return [_to_int(p) for p in parts]
+
+
+def _lll_reduce(basis: list[list[int]], delta: tuple[int, int] = (3, 4)) -> list[list[int]]:
+    """LLL-reduce integer row vectors with exact Fraction Gram-Schmidt.
+
+    Intended for the small lattices (dimension <= ~24) used by the truncated-LCG
+    hidden-number attack; dependency-free and deterministic.
+    """
+    from fractions import Fraction
+    B = [[int(x) for x in row] for row in basis]
+    n = len(B)
+    if n <= 1:
+        return B
+    dim = len(B[0])
+    delta_f = Fraction(delta[0], delta[1])
+
+    def gram_schmidt():
+        ortho: list[list[Fraction]] = []
+        mu = [[Fraction(0)] * n for _ in range(n)]
+        norms = [Fraction(0)] * n
+        for i in range(n):
+            v = [Fraction(x) for x in B[i]]
+            for j in range(i):
+                if norms[j] == 0:
+                    continue
+                mu[i][j] = sum(Fraction(B[i][k]) * ortho[j][k] for k in range(dim)) / norms[j]
+                v = [v[k] - mu[i][j] * ortho[j][k] for k in range(dim)]
+            ortho.append(v)
+            norms[i] = sum(x * x for x in v)
+        return ortho, mu, norms
+
+    ortho, mu, norms = gram_schmidt()
+    k = 1
+    while k < n:
+        for j in range(k - 1, -1, -1):
+            q = round(mu[k][j])
+            if q:
+                B[k] = [B[k][t] - q * B[j][t] for t in range(dim)]
+                ortho, mu, norms = gram_schmidt()
+        if norms[k] >= (delta_f - mu[k][k - 1] ** 2) * norms[k - 1]:
+            k += 1
+        else:
+            B[k], B[k - 1] = B[k - 1], B[k]
+            ortho, mu, norms = gram_schmidt()
+            k = max(k - 1, 1)
+    return B
+
+
+def lcg_truncated_solve(outputs, modulus, a, c=0, shift=None, kept_bits=None) -> dict:
+    """Recover LCG states from truncated high-bit outputs (HNP + LLL).
+
+    Model: x_{i+1} = a*x_i + c (mod m), observed y_i = x_i >> shift.
+    Unknown low parts e_i in [0, 2^shift) satisfy e_{i+1} = a*e_i + d_i (mod m),
+    so e_i = a^i*e_0 + b_i and (a^i*e_0 + b_i) mod m must be small for every i.
+    That hidden-number problem is solved on the lattice spanned by m*e_i plus
+    the recurrence row and the constant row (Kannan embedding, last coordinate
+    identifies the solution vector).
+    """
+    m = _to_int(modulus)
+    if m <= 1:
+        return {"solved": False, "error": "modulus must be > 1"}
+    a = _to_int(a) % m
+    c = _to_int(c) % m
+    ys = [_to_int(v) for v in outputs]
+    if shift is None:
+        if kept_bits is None:
+            return {"solved": False,
+                    "error": "provide shift (unknown low bits per output) or kept_bits"}
+        shift = m.bit_length() - _to_int(kept_bits)
+    shift = _to_int(shift)
+    if shift <= 0:
+        return {"solved": False,
+                "error": "shift must be > 0; use lcg_recover for full outputs"}
+    if len(ys) < 3:
+        return {"solved": False, "error": "need at least 3 truncated outputs"}
+    B = 1 << shift
+    if B >= m:
+        return {"solved": False,
+                "error": "2**shift >= modulus; the unknown low part is too wide"}
+    if any(y < 0 or (y << shift) >= m for y in ys):
+        return {"solved": False,
+                "error": "an output shifted by `shift` is >= modulus; wrong shift or modulus"}
+    d = len(ys)
+    alpha = [1 % m]
+    beta = [0]
+    for i in range(d - 1):
+        di = (a * (ys[i] << shift) + c - (ys[i + 1] << shift)) % m
+        alpha.append((a * alpha[-1]) % m)
+        beta.append((a * beta[-1] + di) % m)
+    basis: list[list[int]] = []
+    for i in range(d):
+        row = [0] * (d + 2)
+        row[i] = m
+        basis.append(row)
+    basis.append(alpha + [1, 0])
+    basis.append(beta + [0, 1])
+    reduced = _lll_reduce(basis)
+    solutions = []
+    seen_e0: set[int] = set()
+    for row in reduced:
+        if abs(row[-1]) != 1:
+            continue
+        sign = 1 if row[-1] == 1 else -1
+        e0 = row[d] * sign
+        if e0 in seen_e0 or not (0 <= e0 < B):
+            continue
+        seen_e0.add(e0)
+        es = [(alpha[i] * e0 + beta[i]) % m for i in range(d)]
+        if any(e >= B for e in es):
+            continue
+        states = [(ys[i] << shift) + es[i] for i in range(d)]
+        if any(s >= m for s in states):
+            continue
+        if all((a * states[i] + c) % m == states[i + 1] for i in range(d - 1)):
+            solutions.append({"e0": e0, "residuals": es, "states": states})
+    if not solutions:
+        return {"solved": False,
+                "error": "LLL found no consistent state; add outputs, verify shift/a/c, "
+                         "or try a nearby shift",
+                "lattice_dimension": d + 2}
+    states = solutions[0]["states"]
+    nxt = (a * states[-1] + c) % m
+    return {
+        "solved": True,
+        "states": states,
+        "residuals": solutions[0]["residuals"],
+        "next_state": nxt,
+        "next_truncated": nxt >> shift,
+        "candidates": len(solutions),
+    }
+
+
+def _parse_bits(text) -> list[int]:
+    s = str(text).strip()
+    compact = re.sub(r"[\s,]+", "", s)
+    if compact and re.fullmatch(r"[01]+", compact):
+        return [int(ch) for ch in compact]
+    return [v & 1 for v in parse_int_list(text)]
+
+
+def _berlekamp_massey(seq: list[int]) -> tuple[int, list[int]]:
+    C = [1]
+    B = [1]
+    L = 0
+    m = 1
+    for i in range(len(seq)):
+        d = seq[i] & 1
+        for j in range(1, L + 1):
+            if j < len(C):
+                d ^= C[j] & seq[i - j]
+        if d == 0:
+            m += 1
+            continue
+        T = C[:]
+        need = len(B) + m
+        if len(C) < need:
+            C += [0] * (need - len(C))
+        for j in range(len(B)):
+            C[j + m] ^= B[j]
+        if 2 * L <= i:
+            L = i + 1 - L
+            B = T
+            m = 1
+        else:
+            m += 1
+    C = (C + [0] * (L + 1))[: L + 1]
+    return L, C
+
+
+def lfsr_berlekamp_massey(bits, count: int = 16) -> dict:
+    """Recover the shortest GF(2) linear recurrence with Berlekamp-Massey and
+    predict the next `count` bits."""
+    seq = _parse_bits(bits)
+    if len(seq) < 2:
+        return {"error": "need at least 2 bits"}
+    L, C = _berlekamp_massey(seq)
+    fits = True
+    for i in range(L, len(seq)):
+        v = 0
+        for j in range(1, L + 1):
+            v ^= C[j] & seq[i - j]
+        if v != (seq[i] & 1):
+            fits = False
+            break
+    work = seq[:]
+    out = []
+    for _ in range(max(0, int(count))):
+        nxt = 0
+        for j in range(1, L + 1):
+            nxt ^= C[j] & work[-j]
+        work.append(nxt)
+        out.append(nxt)
+    return {
+        "length": L,
+        "connection_poly": C,
+        "recurrence": "s[n] = XOR_{j=1..L} C[j] & s[n-j]  (GF(2))",
+        "next_bits": "".join(str(b) for b in out),
+        "input_bits": len(seq),
+        "fits_sequence": fits,
+    }
+
+
+def subset_sum_mitm(values, target, max_items: int = 40) -> dict:
+    """Meet-in-the-middle subset sum: find a subset of `values` summing to `target`."""
+    vals = parse_int_list(values) if isinstance(values, str) else [_to_int(v) for v in values]
+    target = _to_int(target)
+    n = len(vals)
+    if n == 0:
+        return {"solved": False, "error": "no values"}
+    if n > max_items:
+        return {"solved": False, "error": f"too many values ({n} > max_items={max_items})"}
+    mid = n // 2
+    left, right = vals[:mid], vals[mid:]
+
+    def build(arr: list[int]) -> dict[int, int]:
+        sums: dict[int, int] = {0: 0}
+        for i, v in enumerate(arr):
+            bit = 1 << i
+            for s, mask in list(sums.items()):
+                ns = s + v
+                if ns not in sums:
+                    sums[ns] = mask | bit
+        return sums
+
+    nl = build(left)
+    nr = build(right)
+    for s, ml in nl.items():
+        mr = nr.get(target - s)
+        if mr is not None:
+            indices = [i for i in range(mid) if (ml >> i) & 1]
+            indices += [mid + i for i in range(n - mid) if (mr >> i) & 1]
+            chosen = [vals[i] for i in indices]
+            return {"solved": True, "target": target, "subset": chosen,
+                    "indices": indices, "sum": sum(chosen)}
+    return {"solved": False, "target": target, "items": n,
+            "note": "no subset matched within the search space"}
+
+
+def _norm_vm_program(program):
+    if isinstance(program, (str, Path)):
+        text = str(program)
+        try:
+            p = Path(text).expanduser()
+            if p.is_file():
+                text = p.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            pass
+        try:
+            data = json.loads(text)
+        except json.JSONDecodeError as exc:
+            return None, f"invalid VM program JSON: {exc}"
+    else:
+        data = program
+    if isinstance(data, dict):
+        data = data.get("program") or data.get("code") or data.get("ops")
+    if not isinstance(data, list):
+        return None, "VM program must be a JSON list of instructions"
+    prog = []
+    for item in data:
+        if isinstance(item, (list, tuple)) and item:
+            op = str(item[0]).lower()
+            args = list(item[1:])
+            if op in ("push", "jz", "jnz", "in") and args:
+                try:
+                    args[0] = _to_int(args[0])
+                except Exception:
+                    return None, f"instruction {item!r}: numeric argument required"
+            prog.append([op, *args])
+        elif isinstance(item, str):
+            prog.append([item.lower()])
+        else:
+            return None, f"bad instruction: {item!r}"
+    return prog, ""
+
+
+def _vm_binop(op, a, b, z3):
+    if isinstance(a, bool):
+        a = int(a)
+    if isinstance(b, bool):
+        b = int(b)
+    if isinstance(a, int) and isinstance(b, int):
+        if op == "add":
+            return (a + b) & MASK64
+        if op == "sub":
+            return (a - b) & MASK64
+        if op == "mul":
+            return (a * b) & MASK64
+        if op == "xor":
+            return (a ^ b) & MASK64
+        if op == "and":
+            return (a & b) & MASK64
+        if op == "or":
+            return (a | b) & MASK64
+        if op == "mod":
+            return (a % b) if b else 0
+        if op == "shl":
+            return (a << (b & 63)) & MASK64
+        if op == "shr":
+            return (a & MASK64) >> (b & 63)
+
+    def bv(x):
+        if isinstance(x, bool):
+            return z3.BitVecVal(int(x), 64)
+        if isinstance(x, int):
+            return z3.BitVecVal(x & MASK64, 64)
+        if z3.is_bool(x):
+            return z3.If(x, z3.BitVecVal(1, 64), z3.BitVecVal(0, 64))
+        return x
+
+    A, Bv = bv(a), bv(b)
+    if op == "add":
+        return A + Bv
+    if op == "sub":
+        return A - Bv
+    if op == "mul":
+        return A * Bv
+    if op == "xor":
+        return A ^ Bv
+    if op == "and":
+        return A & Bv
+    if op == "or":
+        return A | Bv
+    if op == "mod":
+        return z3.URem(A, Bv)
+    if op == "shl":
+        return A << (Bv & z3.BitVecVal(63, 64))
+    if op == "shr":
+        return z3.LShR(A, Bv & z3.BitVecVal(63, 64))
+    raise ValueError(f"unsupported op {op}")
+
+
+def _vm_cmp(op, a, b, z3):
+    if isinstance(a, bool):
+        a = int(a)
+    if isinstance(b, bool):
+        b = int(b)
+    if isinstance(a, int) and isinstance(b, int):
+        if op == "eq":
+            return a == b
+        if op == "ne":
+            return a != b
+        if op == "lt":
+            return a < b
+        if op == "gt":
+            return a > b
+        if op == "le":
+            return a <= b
+        if op == "ge":
+            return a >= b
+
+    def bv(x):
+        if isinstance(x, bool):
+            return z3.BitVecVal(int(x), 64)
+        if isinstance(x, int):
+            return z3.BitVecVal(x & MASK64, 64)
+        if z3.is_bool(x):
+            return z3.If(x, z3.BitVecVal(1, 64), z3.BitVecVal(0, 64))
+        return x
+
+    A, Bv = bv(a), bv(b)
+    if op == "eq":
+        return A == Bv
+    if op == "ne":
+        return A != Bv
+    if op == "lt":
+        return z3.ULT(A, Bv)
+    if op == "gt":
+        return z3.UGT(A, Bv)
+    if op == "le":
+        return z3.ULE(A, Bv)
+    if op == "ge":
+        return z3.UGE(A, Bv)
+    raise ValueError(f"unsupported compare {op}")
+
+
+def _vm_concrete(program: list, data: bytes, max_steps: int = 200000) -> bool:
+    stack: list = []
+    pc = 0
+    in_idx = 0
+    steps = 0
+    n = len(data)
+    while steps < max_steps and 0 <= pc < len(program):
+        ins = program[pc]
+        op, args = ins[0], ins[1:]
+        steps += 1
+        if op == "push":
+            stack.append(_to_int(args[0]) & MASK64)
+        elif op == "in":
+            idx = _to_int(args[0]) if args else in_idx
+            if not args:
+                in_idx += 1
+            if not (0 <= idx < n):
+                return False
+            stack.append(data[idx])
+        elif op == "dup":
+            if not stack:
+                return False
+            stack.append(stack[-1])
+        elif op == "swap":
+            if len(stack) < 2:
+                return False
+            stack[-1], stack[-2] = stack[-2], stack[-1]
+        elif op == "drop":
+            if stack:
+                stack.pop()
+        elif op == "over":
+            if len(stack) < 2:
+                return False
+            stack.append(stack[-2])
+        elif op in ("add", "sub", "mul", "xor", "and", "or", "mod", "shl", "shr"):
+            if len(stack) < 2:
+                return False
+            b = stack.pop()
+            a = stack.pop()
+            stack.append(_vm_binop(op, a, b, None))
+        elif op == "neg":
+            if not stack:
+                return False
+            stack.append((-int(stack.pop())) & MASK64)
+        elif op == "not":
+            if not stack:
+                return False
+            stack.append((~int(stack.pop())) & MASK64)
+        elif op in ("eq", "ne", "lt", "gt", "le", "ge"):
+            if len(stack) < 2:
+                return False
+            b = stack.pop()
+            a = stack.pop()
+            stack.append(_vm_cmp(op, a, b, None))
+        elif op in ("jz", "jnz"):
+            if not stack:
+                return False
+            cond = stack.pop()
+            zero = (not cond) if isinstance(cond, bool) else ((int(cond) & MASK64) == 0)
+            target = _to_int(args[0])
+            pc = target if zero == (op == "jz") else pc + 1
+            continue
+        elif op == "accept":
+            return True
+        elif op in ("reject", "halt"):
+            return False
+        else:
+            return False
+        pc += 1
+    return False
+
+
+def vm_symbolic_solve(program, input_len: int, printable: bool = True,
+                      prefix: str = "", max_paths: int = 256,
+                      max_steps: int = 50000) -> dict:
+    """Solve a tiny stack-VM bytecode checker with z3 (symbolic execution).
+
+    Instruction format (JSON list of lists); stack values are unsigned 64-bit:
+      ["push", n]            push constant
+      ["in"] / ["in", i]     push next / indexed input byte (8-bit)
+      ["dup"] ["swap"] ["drop"] ["over"]
+      ["add","sub","mul","xor","and","or","mod","shl","shr","neg","not"]
+      ["eq","ne","lt","gt","le","ge"]   push 1/0 (Bool while symbolic)
+      ["jz", addr] ["jnz", addr]        pop condition, jump/fallthrough
+      ["accept"] ["reject"] ["halt"]
+    Branches on symbolic conditions fork with path constraints; accepting paths
+    are solved and the model is re-checked with a concrete interpreter.
+    """
+    try:
+        import z3
+    except Exception:
+        return {"solved": False, "error": "z3 not installed (pip install z3-solver)"}
+    prog, err = _norm_vm_program(program)
+    if prog is None:
+        return {"solved": False, "error": err}
+    input_len = int(input_len)
+    if not (1 <= input_len <= 4096):
+        return {"solved": False, "error": "input_len must be 1..4096"}
+    chars = [z3.BitVec(f"c{i}", 8) for i in range(input_len)]
+    base = []
+    for c in chars:
+        if printable:
+            base.append(z3.UGE(c, z3.BitVecVal(32, 8)))
+            base.append(z3.ULE(c, z3.BitVecVal(126, 8)))
+        else:
+            base.append(z3.ULE(c, z3.BitVecVal(255, 8)))
+    for i, ch in enumerate(prefix[:input_len]):
+        base.append(chars[i] == ord(ch))
+
+    def sym(idx: int):
+        return z3.ZeroExt(56, chars[idx])
+
+    accept_cons: list[list] = []
+    work = [{"pc": 0, "stack": [], "constraints": list(base), "in_idx": 0}]
+    explored = 0
+    while work and explored < max_paths and len(accept_cons) < 8:
+        st = work.pop()
+        explored += 1
+        pc = st["pc"]
+        stack = list(st["stack"])
+        cons = list(st["constraints"])
+        in_idx = st["in_idx"]
+        steps = 0
+        while steps < max_steps and 0 <= pc < len(prog):
+            ins = prog[pc]
+            op, args = ins[0], ins[1:]
+            steps += 1
+            if op == "push":
+                stack.append(_to_int(args[0]) & MASK64)
+            elif op == "in":
+                idx = _to_int(args[0]) if args else in_idx
+                if not args:
+                    in_idx += 1
+                if not (0 <= idx < input_len):
+                    break
+                stack.append(sym(idx))
+            elif op == "dup":
+                if not stack:
+                    break
+                stack.append(stack[-1])
+            elif op == "swap":
+                if len(stack) < 2:
+                    break
+                stack[-1], stack[-2] = stack[-2], stack[-1]
+            elif op == "drop":
+                if stack:
+                    stack.pop()
+            elif op == "over":
+                if len(stack) < 2:
+                    break
+                stack.append(stack[-2])
+            elif op in ("add", "sub", "mul", "xor", "and", "or", "mod", "shl", "shr"):
+                if len(stack) < 2:
+                    break
+                b = stack.pop()
+                a = stack.pop()
+                stack.append(_vm_binop(op, a, b, z3))
+            elif op == "neg":
+                if not stack:
+                    break
+                stack.append(_vm_binop("sub", 0, stack.pop(), z3))
+            elif op == "not":
+                if not stack:
+                    break
+                stack.append(_vm_binop("xor", stack.pop(), MASK64, z3))
+            elif op in ("eq", "ne", "lt", "gt", "le", "ge"):
+                if len(stack) < 2:
+                    break
+                b = stack.pop()
+                a = stack.pop()
+                stack.append(_vm_cmp(op, a, b, z3))
+            elif op in ("jz", "jnz"):
+                if not stack:
+                    break
+                cond = stack.pop()
+                target = _to_int(args[0])
+                jump_zero = (op == "jz")
+                if isinstance(cond, bool):
+                    pc = target if ((not cond) == jump_zero) else pc + 1
+                    continue
+                if isinstance(cond, int):
+                    pc = target if (((cond & MASK64) == 0) == jump_zero) else pc + 1
+                    continue
+                if z3.is_bool(cond):
+                    jump_cond = z3.Not(cond) if jump_zero else cond
+                    fall_cond = cond if jump_zero else z3.Not(cond)
+                else:
+                    zero_bv = z3.BitVecVal(0, 64)
+                    jump_cond = (cond == zero_bv) if jump_zero else (cond != zero_bv)
+                    fall_cond = (cond != zero_bv) if jump_zero else (cond == zero_bv)
+                work.append({"pc": target, "stack": list(stack),
+                             "constraints": cons + [jump_cond], "in_idx": in_idx})
+                cons = cons + [fall_cond]
+                pc += 1
+                continue
+            elif op == "accept":
+                accept_cons.append(cons)
+                break
+            elif op in ("reject", "halt"):
+                break
+            else:
+                break
+            pc += 1
+
+    if not accept_cons:
+        return {"solved": False, "paths_explored": explored,
+                "error": "no accepting path reached (check input_len, program, path/step limits)"}
+    for cons in accept_cons:
+        solver = z3.Solver()
+        solver.add(*cons)
+        if solver.check() != z3.sat:
+            continue
+        model = solver.model()
+        data = bytearray()
+        for c in chars:
+            data.append(model.eval(c, model_completion=True).as_long() & 0xFF)
+        payload = bytes(data)
+        if not _vm_concrete(prog, payload):
+            continue
+        return {"solved": True, "input": payload.decode("latin-1"),
+                "bytes": list(payload), "paths_explored": explored,
+                "accept_paths": len(accept_cons)}
+    return {"solved": False, "paths_explored": explored,
+            "accept_paths": len(accept_cons),
+            "error": "accepting paths were unsatisfiable or the model failed the concrete re-check"}
+
+
 # --------------------------------------------------------------------------- CLI
 
 # --------------------------------------------------------------------------- split flag assembly
@@ -961,6 +1590,34 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("data", help="text, path to a file, or directory")
     p.add_argument("--prefix", default="", help="preferred flag prefix (e.g. flag{)")
     p.add_argument("--json", action="store_true")
+
+    p = sub.add_parser("lcg-truncated")
+    p.add_argument("outputs", help="comma/space separated truncated outputs")
+    p.add_argument("--modulus", required=True)
+    p.add_argument("--a", required=True)
+    p.add_argument("--c", default="0")
+    p.add_argument("--shift", type=int, default=None, help="unknown low bits per output")
+    p.add_argument("--kept-bits", type=int, default=None,
+                   help="known high bits (shift = modulus.bit_length() - kept_bits)")
+    p.add_argument("--json", action="store_true")
+
+    p = sub.add_parser("lfsr-bm")
+    p.add_argument("bits", help="0/1 bitstring or comma-separated integers (LSB used)")
+    p.add_argument("--count", type=int, default=16)
+    p.add_argument("--json", action="store_true")
+
+    p = sub.add_parser("subset-sum")
+    p.add_argument("target")
+    p.add_argument("values", help="comma/space separated integers")
+    p.add_argument("--max-items", type=int, default=40)
+    p.add_argument("--json", action="store_true")
+
+    p = sub.add_parser("vm-solve")
+    p.add_argument("program", help="VM program JSON file or JSON text")
+    p.add_argument("--length", type=int, required=True, help="input byte length")
+    p.add_argument("--prefix", default="")
+    p.add_argument("--no-printable", action="store_true")
+    p.add_argument("--json", action="store_true")
     return parser
 
 
@@ -1025,6 +1682,19 @@ def main(argv=None) -> int:
                     print(f"{row['candidate']}  (score {row['score']}; {parts})")
                 if not rows:
                     print("no assembled flag fragments")
+        elif args.command == "lcg-truncated":
+            _print(lcg_truncated_solve(parse_int_list(args.outputs), args.modulus,
+                                       args.a, args.c, shift=args.shift,
+                                       kept_bits=args.kept_bits), args.json)
+        elif args.command == "lfsr-bm":
+            _print(lfsr_berlekamp_massey(args.bits, args.count), args.json)
+        elif args.command == "subset-sum":
+            _print(subset_sum_mitm(parse_int_list(args.values), args.target,
+                                   args.max_items), args.json)
+        elif args.command == "vm-solve":
+            _print(vm_symbolic_solve(args.program, args.length,
+                                     printable=not args.no_printable,
+                                     prefix=args.prefix), args.json)
     except (ValueError, OSError, json.JSONDecodeError) as exc:
         print(f"ctf_quick: {exc}", file=sys.stderr)
         return 1

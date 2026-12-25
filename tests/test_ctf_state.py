@@ -194,3 +194,23 @@ def test_engagement_graph_workflow(tmp_path):
                str(tmp_path / "dump.json")).returncode == 1
     assert run("import", "--dir", str(imported), "--file",
                str(tmp_path / "dump.json"), "--force").returncode == 0
+
+
+def test_secret_tracking_and_frontier(tmp_path):
+    solve = tmp_path / "solve"
+    assert run("init", "--dir", str(solve), "--mode", "FAST", "--objective", "x").returncode == 0
+    assert run("route", "--dir", str(solve), "--id", "R1", "--title", "lsb",
+               "--state", "untested").returncode == 0
+    assert run("route", "--dir", str(solve), "--id", "R2", "--title", "pcap",
+               "--state", "live").returncode == 0
+    assert run("route", "--dir", str(solve), "--id", "R3", "--title", "dead end",
+               "--state", "dead").returncode == 0
+    sec = run("secret", "add", "--dir", str(solve), "--value", "hunter2",
+              "--kind", "password", "--source", "R2")
+    assert sec.returncode == 0 and sec.stdout.strip() == "S1"
+    listing = json.loads(run("secret", "list", "--dir", str(solve), "--json").stdout)
+    assert listing[0]["value"] == "hunter2"
+    frontier = json.loads(run("frontier", "--dir", str(solve), "--json").stdout)
+    assert [row["id"] for row in frontier] == ["R1", "R2"]
+    packet = run("packet", "--dir", str(solve)).stdout
+    assert "hunter2" in packet and "Frontier" in packet

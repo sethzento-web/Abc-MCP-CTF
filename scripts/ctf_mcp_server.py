@@ -1024,6 +1024,33 @@ def _lcg_recover(values: list, modulus: str) -> str:
                        "candidates_matching": len(matches), "next": nxt})
 
 
+def _lcg_truncated(outputs, modulus: str, a: str, c: str = "0",
+                   shift: int | None = None, kept_bits: int | None = None) -> str:
+    q = _quick_mod()
+    res = q.lcg_truncated_solve(q.parse_int_list(outputs), modulus, a, c or "0",
+                                shift=shift, kept_bits=kept_bits)
+    return json.dumps(res, indent=1)[:4000]
+
+
+def _lfsr_bm(bits, count: int = 16) -> str:
+    q = _quick_mod()
+    return json.dumps(q.lfsr_berlekamp_massey(bits, int(count)), indent=1)[:3000]
+
+
+def _subset_sum(target, values, max_items: int = 40) -> str:
+    q = _quick_mod()
+    res = q.subset_sum_mitm(q.parse_int_list(values), target, int(max_items))
+    return json.dumps(res, indent=1)[:3000]
+
+
+def _vm_solve(program: str, input_len: int, printable: bool = True,
+              prefix: str = "") -> str:
+    q = _quick_mod()
+    res = q.vm_symbolic_solve(program, int(input_len), printable=bool(printable),
+                              prefix=prefix)
+    return json.dumps(res, indent=1)[:4000]
+
+
 _FLAG_PLACEHOLDER_INNERS = {
     "...", "example", "placeholder", "redacted", "dummy", "fake", "fake_flag",
     "local_test_flag", "test_flag", "test flag", "not_the_flag", "your_flag",
@@ -2267,6 +2294,23 @@ def _state_fact(directory: str, text: str, intent: str = "",
     return _ctf_state(*args)[:1000]
 
 
+def _state_secret(directory: str, value: str, kind: str = "other",
+                  source: str = "", note: str = "") -> str:
+    args = ["secret", "add", "--dir", directory, "--value", value, "--kind", kind]
+    if source:
+        args += ["--source", source]
+    if note:
+        args += ["--note", note]
+    return _ctf_state(*args)[:1000]
+
+
+def _state_frontier(directory: str, top: int = 5, as_json: bool = True) -> str:
+    args = ["frontier", "--dir", directory, "--top", str(top)]
+    if as_json:
+        args.append("--json")
+    return _ctf_state(*args)[:4000]
+
+
 def _revshell_payload(host: str, port: int, kind: str = "bash") -> str:
     h, p_, k = host, port, kind.lower()
     T = {
@@ -3027,6 +3071,24 @@ TOOLS = [
     ("lcg_recover", "Recover an LCG's a/c from 3+ consecutive outputs and a modulus; predict next.",
      _s(values={"type": "array", "items": {"type": "string"}}, modulus={"type": "string"}),
      ["values", "modulus"], lambda a: _lcg_recover(a["values"], a["modulus"])),
+    ("lcg_truncated", "Recover LCG states from truncated high-bit outputs (HNP + LLL): x_{i+1}=a*x_i+c mod m, y_i=x_i>>shift; predicts the next state/output.",
+     _s(outputs={"type": "array", "items": {"type": "string"}}, modulus={"type": "string"},
+        a={"type": "string"}, c={"type": "string"}, shift={"type": "integer"},
+        kept_bits={"type": "integer"}), ["outputs", "modulus", "a"],
+     lambda a: _lcg_truncated(a["outputs"], a["modulus"], a["a"], a.get("c", "0"),
+                              a.get("shift"), a.get("kept_bits"))),
+    ("lfsr_bm", "Berlekamp-Massey over GF(2): recover the shortest LFSR recurrence from a bit sequence and predict the next bits.",
+     _s(bits={"type": "string"}, count={"type": "integer"}), ["bits"],
+     lambda a: _lfsr_bm(a["bits"], int(a.get("count", 16)))),
+    ("subset_sum", "Meet-in-the-middle subset sum: find a subset summing to target (<=40 values).",
+     _s(target={"type": "string"}, values={"type": "array", "items": {"type": "string"}},
+        max_items={"type": "integer"}), ["target", "values"],
+     lambda a: _subset_sum(a["target"], a["values"], int(a.get("max_items", 40)))),
+    ("vm_solve", "Symbolically solve a tiny stack-VM checker program (JSON, ctf_quick vm-solve ISA) with z3 plus a concrete re-check.",
+     _s(program={"type": "string"}, input_len={"type": "integer"}, prefix={"type": "string"},
+        printable={"type": "boolean"}), ["program", "input_len"],
+     lambda a: _vm_solve(a["program"], int(a["input_len"]),
+                         bool(a.get("printable", True)), a.get("prefix", ""))),
     ("verify_flag", "Score a flag candidate against format + evidence files; never platform-verified.",
      _s(candidate={"type": "string"}, evidence_paths={"type": "array", "items": {"type": "string"}}),
      ["candidate"], lambda a: _verify_flag(a["candidate"], a.get("evidence_paths"))),
@@ -3115,6 +3177,16 @@ TOOLS = [
      ["directory", "text"],
      lambda a: _state_fact(a["directory"], a["text"], a.get("intent", ""),
                            a.get("evidence", []))),
+    ("state_secret", "Record an intermediate secret (password/key/token/decoded blob) in ctf_state so later chain stages can reuse it.",
+     _s(directory={"type": "string"}, value={"type": "string"}, kind={"type": "string"},
+        source={"type": "string"}, note={"type": "string"}), ["directory", "value"],
+     lambda a: _state_secret(a["directory"], a["value"], a.get("kind", "other"),
+                             a.get("source", ""), a.get("note", ""))),
+    ("state_frontier", "Rank open ctf_state hypothesis routes (untested > live > blocked) as the next tests; included in state_packet.",
+     _s(directory={"type": "string"}, top={"type": "integer"}, as_json={"type": "boolean"}),
+     ["directory"],
+     lambda a: _state_frontier(a["directory"], int(a.get("top", 5)),
+                               bool(a.get("as_json", True)))),
     ("revshell_payload", "Generate a reverse-shell payload string (bash/nc/python3/php/perl/ruby/socat/powershell/node).",
      _s(host={"type": "string"}, port={"type": "integer"}, kind={"type": "string"}), ["host", "port"],
      lambda a: _revshell_payload(a["host"], int(a["port"]), a.get("kind", "bash"))),

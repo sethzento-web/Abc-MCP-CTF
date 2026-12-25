@@ -409,6 +409,8 @@ What to do next:
 
 **When this works best:** modulus is known, leakage is consecutive, and the hidden low part is much smaller than the modulus.
 
+**One-shot helper:** `python3 scripts/ctf_quick.py lcg-truncated '<outputs>' --modulus M --a A --c C --shift T --json` (`--kept-bits K` is accepted when you know how many high bits leak; shift = `modulus.bit_length() - kept_bits`). It builds the same HNP lattice with a pure-Python LLL, verifies the recurrence, and returns the recovered states plus the next state/truncated output. MCP: `lcg_truncated(outputs=[...], modulus=..., a=..., c=..., shift=...)`. If LLL returns nothing, add consecutive outputs or check the shift by one.
+
 ---
 
 ## LWE via Embedding and CVP (PlaidCTF 2016, Aero CTF 2020)

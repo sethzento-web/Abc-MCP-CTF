@@ -648,3 +648,36 @@ See [patterns-runtime.md](patterns-runtime.md) for malware patching, multi-stage
 - Generalizable rule and prerequisites: When a checker prints a secret only after a comparison, trace which buffer keys the output. If the output loop reads the transformed buffer that passed memcmp rather than the raw user input, reconstruct the secret from the static expected array (equality is already required) and the exact index expression, then require printable output before accepting it. Prerequisites: the success path is only reached on equality, so the transformed buffer equals the expected array; confirm whether the output indexes the user input, the transformed buffer, or a separate table.
 
 [Verified evidence](../training/lessons/ctf-reverse/lessons.md#ctf-reverse-2026-12-04-post-check-certificate-keys-off-expected-buffer---post-check-certificate-keys-off-expected-buffer).
+
+---
+
+## Tiny stack-VM checker: symbolic solve with `ctf_quick.py vm-solve`
+
+**Pattern:** a bytecode/op-list checker (hand-written VM, JS/Python interpreter, or lifted VM bytecode) that pushes constants, reads input bytes, applies stack arithmetic/XOR/compare, and branches on failure. When the op set is small and the program is straight-line or per-character, translate it to a JSON instruction list and let z3 solve it instead of inverting by hand.
+
+**Instruction ISA** (`vm_solve`; MCP tool `vm_solve(program, input_len, prefix=...)`):
+
+- `["push", n]` — push constant (unsigned 64-bit)
+- `["in"]` / `["in", i]` — push next / indexed input byte (8-bit; sequential by default)
+- `["dup"]`, `["swap"]`, `["drop"]`, `["over"]`
+- `["add","sub","mul","xor","and","or","mod","shl","shr","neg","not"]`
+- `["eq","ne","lt","gt","le","ge"]` — push 1/0 (Bool while symbolic)
+- `["jz", addr]`, `["jnz", addr]` — pop condition, jump or fall through
+- `["accept"]`, `["reject"]`, `["halt"]`
+
+Branches on symbolic conditions fork with path constraints (bounded); accepting paths are solved with z3 and the model is re-checked by a concrete interpreter. `--prefix flag{` pins known bytes; printable ASCII is assumed unless `--no-printable`.
+
+**Example — per-character check loop:**
+
+```json
+[["in"],["push",102],["eq"],["jz",21],
+ ["in"],["push",108],["eq"],["jz",21],
+ ...,
+ ["accept"],["reject"]]
+```
+
+```bash
+python3 scripts/ctf_quick.py vm-solve prog.json --length 20 --prefix 'flag{' --json
+```
+
+**Workflow:** dump or hand-transcribe the op list exactly (mind the stack order of binary ops: the second popped value is the right operand), run `vm-solve`, then replay the returned input through the real checker. If the VM uses memory/loops over an array or mixed widths, fall back to angr/emulation ([tools-dynamic.md](tools-dynamic.md), [unicorn-emulation.md](unicorn-emulation.md)).

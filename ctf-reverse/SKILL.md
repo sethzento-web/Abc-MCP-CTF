@@ -52,6 +52,7 @@ After the exercise: run the [Learning loop](../COMPETITION.md#learning-loop) deb
 | Per-byte transform then compare | identify `transform(input)==const` vs `input==transform(const)`; invert | [patterns.md](patterns.md) |
 | `memcmp` argument order unclear | check comparison direction and width | [patterns.md](patterns.md) |
 | Custom VM / unusual bytecode | map opcodes, lift, emulate | [patterns.md](patterns.md), [unicorn-emulation.md](unicorn-emulation.md) |
+| Simple stack-VM checker (push/add/xor/eq/jz opcodes) | `python3 scripts/ctf_quick.py vm-solve prog.json --length N` (z3 symbolic, MCP `vm_solve`) | [patterns.md](patterns.md) |
 | Packed / high entropy / UPX | unpack, check sections and imports | [tools.md](tools.md), [anti-analysis.md](anti-analysis.md) |
 | Anti-debug / anti-VM / timing checks | patch the check; Frida/ScyllaHide; attach late | [anti-analysis.md](anti-analysis.md), [anti-analysis-ctf.md](anti-analysis-ctf.md) |
 | Depends on runtime state or heap | dump memory at the comparison, replay | [patterns-runtime.md](patterns-runtime.md) |

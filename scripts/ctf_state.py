@@ -56,10 +56,10 @@ CONSTRAINT_KINDS = ("allow", "deny")
 ASSET_KINDS = ("host", "service", "endpoint", "other")
 COVERAGE_RESULTS = ("finding", "no_issue_found", "skipped")
 NEXT_KEYS = ("candidate", "goal", "intent", "fact", "hint", "constraint",
-             "asset", "coverage", "finding", "evidence", "change")
+             "asset", "coverage", "finding", "evidence", "change", "secret")
 LISTS = ("observations", "candidates", "routes", "goals", "intents", "facts",
          "hints", "constraints", "assets", "coverage", "findings", "evidence",
-         "target_changes")
+         "target_changes", "secrets")
 
 
 def utc_now() -> str:
@@ -153,6 +153,10 @@ def render_state(state: dict) -> str:
                          if g.get("evidence") else ""))
     section("Intents", state["intents"], _intent_line)
     section("Facts", state["facts"], _fact_line)
+    section("Secrets", state["secrets"],
+            lambda s: f"- {s['id']} [{s['kind']}] `{s['value'][:120]}`"
+                      + (f" source={s['source']}" if s.get("source") else "")
+                      + (f" -- {s['note']}" if s.get("note") else ""))
     section("Hints", state["hints"],
             lambda h: f"- {h['id']} [{'acked' if h['acked'] else 'unacked'}] {h['text']}")
     section("Constraints", state["constraints"],
@@ -358,12 +362,19 @@ def _packet_text(state: dict, max_bytes: int = 4000) -> str:
           lambda r: f"{r['id']} [{r['state']}]"
           + (f" <{r['cls']}>" if r.get("cls") else "")
           + (f" {r['title']}" if r.get("title") else ""))
+    block("Frontier (test next)", _frontier(state, 3),
+          lambda r: f"{r['id']} [{r['state']}]"
+          + (f" <{r['cls']}>" if r.get("cls") else "")
+          + (f" {r['title']}" if r.get("title") else ""))
     block("Open goals", [g for g in state["goals"] if g["status"] != "met"],
           lambda g: f"{g['id']} {g['text']}")
     block("Facts", state["facts"][-12:],
           lambda f: f"{f['id']} {f['text']}"
           + (f" (evidence {','.join(f.get('evidence', []))})"
              if f.get("evidence") else ""))
+    block("Secrets", state["secrets"][-12:],
+          lambda s: f"{s['id']} [{s['kind']}] {s['value']}"
+          + (f" -- {s['note']}" if s.get("note") else ""))
     block("Unacked hints", [h for h in state["hints"] if not h["acked"]],
           lambda h: f"{h['id']} {h['text']}")
     block("Findings", state["findings"],
@@ -392,6 +403,8 @@ def cmd_packet(args) -> None:
             "hints": [h for h in state["hints"] if not h["acked"]],
             "findings": state["findings"], "candidates": state["candidates"],
             "evidence": state["evidence"],
+            "secrets": state["secrets"],
+            "frontier": _frontier(state, 5),
         }
         print(json.dumps(payload, indent=1)[: max(2000, getattr(args, "max_bytes", 4000))])
         return
@@ -523,6 +536,75 @@ def cmd_fact_add(args) -> None:
 def cmd_fact_list(args) -> None:
     state = load_state(args.dir)
     _print_list(args, state["facts"], lambda f: _fact_line(f).lstrip("- "))
+
+
+def cmd_secret_add(args) -> None:
+    state = load_state(args.dir)
+    identifier = new_id(state, "secret", "S")
+    state["secrets"].append({
+        "id": identifier, "value": args.value, "kind": args.kind or "other",
+        "source": args.source or "", "note": args.note or "",
+        "created": utc_now(), "seq": touch(state),
+    })
+    ledger(args.dir, "secret_add", {
+        "id": identifier, "kind": args.kind or "other", "source": args.source or "",
+    })
+    save(args.dir, state)
+    print(identifier)
+
+
+def cmd_secret_list(args) -> None:
+    state = load_state(args.dir)
+    _print_list(args, state["secrets"],
+                lambda s: f"{s['id']} [{s['kind']}] {s['value']}"
+                + (f" -- {s['note']}" if s.get("note") else ""))
+
+
+ROUTE_WEIGHTS = {"untested": 3.0, "live": 2.0, "blocked": 1.0}
+
+
+def _frontier(state: dict, top: int = 5) -> list[dict]:
+    """Rank open routes as the next hypotheses to test (untested > live > blocked)."""
+    rows = []
+    for route in state["routes"]:
+        weight = ROUTE_WEIGHTS.get(route.get("state", ""), 0.0)
+        if weight <= 0:
+            continue
+        score = weight
+        if route.get("note"):
+            score += 0.25
+        if route.get("cls"):
+            score += 0.25
+        rows.append((score, route.get("seq", 0), route))
+    rows.sort(key=lambda t: (-t[0], -t[1]))
+    out = []
+    for score, _, route in rows[:max(1, int(top))]:
+        out.append({
+            "id": route["id"], "state": route["state"],
+            "cls": route.get("cls", ""), "title": route.get("title", ""),
+            "note": route.get("note", ""), "score": round(score, 2),
+        })
+    return out
+
+
+def cmd_frontier(args) -> None:
+    state = load_state(args.dir)
+    rows = _frontier(state, getattr(args, "top", 5))
+    if getattr(args, "json", False):
+        print(json.dumps(rows, indent=2))
+        return
+    if not rows:
+        print("no open routes (all dead or none recorded)")
+        return
+    for index, row in enumerate(rows, 1):
+        line = f"{index}. {row['id']} [{row['state']}]"
+        if row["cls"]:
+            line += f" <{row['cls']}>"
+        if row["title"]:
+            line += f" {row['title']}"
+        if row["note"]:
+            line += f" -- {row['note']}"
+        print(line)
 
 
 def cmd_hint_add(args) -> None:
@@ -962,6 +1044,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--state", dest="state_filter", choices=ROUTE_STATES)
     p.set_defaults(func=cmd_routes)
 
+    p = sub.add_parser("frontier", help="rank the next routes/hypotheses to test")
+    add_dir(p)
+    p.add_argument("--top", type=int, default=5)
+    p.set_defaults(func=cmd_frontier)
+
     p = sub.add_parser("packet", help="compact hand-off packet for a subagent")
     add_dir(p)
     p.add_argument("--max-bytes", type=int, default=4000)
@@ -1023,6 +1110,18 @@ def build_parser() -> argparse.ArgumentParser:
     p = g.add_parser("list")
     add_dir(p)
     p.set_defaults(func=cmd_fact_list)
+
+    g = add_group(sub, "secret")
+    p = g.add_parser("add")
+    add_dir(p)
+    p.add_argument("--value", required=True)
+    p.add_argument("--kind", default="other")
+    p.add_argument("--source", default="")
+    p.add_argument("--note", default="")
+    p.set_defaults(func=cmd_secret_add)
+    p = g.add_parser("list")
+    add_dir(p)
+    p.set_defaults(func=cmd_secret_list)
 
     g = add_group(sub, "hint")
     p = g.add_parser("add")

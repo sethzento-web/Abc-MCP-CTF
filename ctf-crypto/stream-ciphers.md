@@ -116,6 +116,8 @@ def lfsr_next(state, taps):
 
 </details>
 
+**One-shot helper:** `python3 scripts/ctf_quick.py lfsr-bm '<0/1 bitstring or ints>' --count N --json` runs Berlekamp-Massey over GF(2) and returns the connection polynomial `C`, the linear complexity `L`, and the next `N` predicted bits (MCP: `lfsr_bm(bits=..., count=...)`). For subset-sum/knapsack challenges, `subset-sum TARGET 'v1,v2,...'` (MCP: `subset_sum`) does a meet-in-the-middle search up to 40 values.
+
 ### Correlation Attack
 
 **Pattern:** Combined LFSR generator (multiple LFSRs combined through a nonlinear function). If the combining function has correlation bias toward one LFSR's output, attack that LFSR independently.

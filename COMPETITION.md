@@ -78,14 +78,18 @@ checked. Follow the active harness's tool names, permissions, and model choices.
   verifies against `flag.sha256`/`flags.sha256` and can record the verified
   candidate into a `ctf_state` dir (`state_dir`); `state_packet`,
   `state_snapshot`, `state_routes`, `state_route`, `state_evidence`,
-  `state_capture`, `state_candidate`, `state_verify` and `state_fact` expose
-  `ctf_state` over MCP.
+  `state_capture`, `state_candidate`, `state_verify`, `state_fact`,
+  `state_secret` (intermediate passwords/keys/tokens) and `state_frontier`
+  (ranked next routes) expose `ctf_state` over MCP.
 - First-look helpers: `python3 scripts/ctf_quick.py auto-decode '<blob>'`,
   `xor-crack`, `caesar-bruteforce`, `vigenere-crack`, `frequency`,
-  `hash-identify`, `cyclic` / `cyclic-find`, `jwt-decode` / `jwt-forge`, and
-  `flag-scan`. Every subcommand reports flag-shaped candidates; set
-  `CTF_FLAG_REGEX` to the event's flag format. Helpers narrow a lead; they do
-  not replace verification against the challenge checker.
+  `hash-identify`, `cyclic` / `cyclic-find`, `jwt-decode` / `jwt-forge`,
+  `flag-scan`, `flag-assemble` (split flag fragments), `lcg-truncated`
+  (truncated-LCG HNP + LLL), `lfsr-bm` (Berlekamp-Massey), `subset-sum`
+  (meet-in-the-middle) and `vm-solve` (z3 stack-VM checker solver). Every
+  subcommand reports flag-shaped candidates; set `CTF_FLAG_REGEX` to the event's
+  flag format. Helpers narrow a lead; they do not replace verification against
+  the challenge checker.
 - Before any network request, check the target with
   `python3 scripts/ctf_scope.py check <host>` using `CTF_SCOPE` (comma-separated
   hosts, `*.domain`, IPs, CIDRs). It reports out-of-scope hosts with exit 1 and
@@ -100,7 +104,7 @@ checked. Follow the active harness's tool names, permissions, and model choices.
   `get_program_info` / `decompile_function` / `get_xrefs_*` / `list_functions`;
   one binary at a time), `gdb` (pwndbg in Docker: `gdb_batch`, `pwndbg_triage`,
   `gdb_version`; paths under /tmp or $HOME), `playwright` (browser), and `ctftools`
-  (89 tools: `ctf_auto_decode`, `ctf_flag_scan`, JWT/cyclic XOR/Caesar/Vigenere/hash-id,
+  (96 tools: `ctf_auto_decode`, `ctf_flag_scan`, JWT/cyclic XOR/Caesar/Vigenere/hash-id,
   `rsa_solve`, `rsa_common_modulus`, `rsa_shared_prime`, `rsa_hastad`, `hash_crack`,
   `pcap_summary`/`pcap_http`/`pcap_dns`/`pcap_stream`, `volatility`, `zip_inspect`,
   `zip_crack`, `image_analyze`, `stego_lsb_scan`, `image_bitplanes`, `extract_strings`,
@@ -110,11 +114,13 @@ checked. Follow the active harness's tool names, permissions, and model choices.
   `sleuthkit_cmd`, `pngcheck_scan`, `qr_decode`, `searchsploit_search`, `whatweb_scan`,
   `wafw00f_scan`, `dig_lookup`, `ffuf_fuzz`, `tool_inventory`, `rop_gadgets`, `one_gadget`,
   `john_crack`, `whois_lookup`, `nuclei_scan`, `dalfox_scan`, `arjun_scan`, `libc_profile`,
-  `seccomp_dump`, `ecdsa_nonce_reuse`, `lcg_recover`, `verify_flag`, `scan_decoys`, `crypto_math`,
+  `seccomp_dump`, `ecdsa_nonce_reuse`, `lcg_recover`, `lcg_truncated`, `lfsr_bm`, `subset_sum`,
+  `vm_solve`, `verify_flag`, `scan_decoys`, `crypto_math`,
   `classic_cipher`, `web_payloads`, `shellcode_gen`, `triage_file`, `flag_preflight`, `flag_hunt`,
   `flag_hash_check`, `challenge_triage`, `state_packet`, `state_snapshot`, `state_routes`, `state_route`,
   `state_evidence`, `state_capture`, `state_candidate`, `state_verify`, `state_fact`,
-  `revshell_payload`, `dtmf_decode`, `esolang_decode`, `extract_endpoints`, `app_inspect`, `http_race`; prompt `ctftools:solve_challenge`).
+  `state_secret`, `state_frontier`,
+  `flag_assemble`, `revshell_payload`, `dtmf_decode`, `esolang_decode`, `extract_endpoints`, `app_inspect`, `http_race`; prompt `ctftools:solve_challenge`).
   Prefer one structured MCP call over a chain of shell dumps; fall back to CLI tools
   if a server is down (`opencode mcp list`).
 - Challenge images: when a challenge ships a `Dockerfile`/`docker-compose.yml`, run
@@ -163,7 +169,10 @@ plausible, run two lanes in parallel instead of one: dispatch two specialists
 with distinct first hypotheses, the same evidence card, a short budget and
 "return as soon as a flag is verified". Track lanes with
 `python3 scripts/ctf_state.py route --id R1 --state live|dead|blocked|untested --title ...`
-and kill a lane after three tests add no evidence. First verified flag wins.
+and kill a lane after three tests add no evidence. `python3 scripts/ctf_state.py frontier --top 3`
+ranks the next routes to run (untested > live > blocked, included in the packet);
+`python3 scripts/ctf_state.py secret add --value ... --kind password|key|blob --source <route>`
+records intermediate secrets so a later stage can reuse them. First verified flag wins.
 
 Stop conditions: a verified primitive or flag, a bounded computation still
 running, or a written case file that lets someone else continue. Never present

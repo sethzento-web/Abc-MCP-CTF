@@ -44,7 +44,7 @@ Stalled after three tests? Run the [Hard challenges](../COMPETITION.md#hard-chal
 
 After the exercise: run the [Learning loop](../COMPETITION.md#learning-loop) debrief and record the reusable cue.
 
-One-shot crypto helpers: `python3 scripts/ctf_quick.py xor-crack|caesar-bruteforce|vigenere-crack|frequency|hash-identify ...` (from the repository root).
+One-shot crypto helpers: `python3 scripts/ctf_quick.py xor-crack|caesar-bruteforce|vigenere-crack|frequency|hash-identify|lcg-truncated|lfsr-bm|subset-sum ...` (from the repository root). `lcg-truncated` solves high-bit-truncated LCG outputs with a built-in LLL HNP lattice, `lfsr-bm` runs Berlekamp-Massey over GF(2) and predicts bits, and `subset-sum` is a meet-in-the-middle subset-sum search (also MCP `lcg_truncated`, `lfsr_bm`, `subset_sum`).
 
 ## Fast Pattern Map
 

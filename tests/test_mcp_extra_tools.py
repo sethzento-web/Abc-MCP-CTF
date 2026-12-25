@@ -424,6 +424,62 @@ class TestStateTools(unittest.TestCase):
             self.assertEqual(pj["dead_routes"][0]["id"], "R1")
             self.assertEqual(pj["facts"][0]["text"], "server is nginx")
 
+    def test_state_secret_and_frontier(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp) / "solve"
+            M._ctf_state("init", "--dir", str(d), "--mode", "FAST", "--objective", "x")
+            self.assertEqual(
+                M._state_route(str(d), "R1", "untested", "try lsb", "", "stego").strip(),
+                "R1 [untested]")
+            self.assertEqual(
+                M._state_route(str(d), "R2", "live", "pcap", "", "forensics").strip(),
+                "R2 [live]")
+            self.assertEqual(
+                M._state_route(str(d), "R3", "dead", "dead end").strip(), "R3 [dead]")
+            self.assertEqual(
+                M._state_secret(str(d), "s3cr3t", "password", "R2", "from xmp").strip(), "S1")
+            frontier = json.loads(M._state_frontier(str(d), 3))
+            self.assertEqual([r["id"] for r in frontier], ["R1", "R2"])
+            self.assertIn("s3cr3t", M._state_packet(str(d)))
+            pj = json.loads(M._state_packet(str(d), as_json=True))
+            self.assertEqual(pj["secrets"][0]["value"], "s3cr3t")
+            self.assertEqual(pj["frontier"][0]["id"], "R1")
+
+
+class TestSolverTools(unittest.TestCase):
+    def test_lcg_truncated_lfsr_subset_vm(self):
+        m = 1 << 24
+        a, c = 1103515245 % m, 12345
+        x = 0x123456 % m
+        states = []
+        for _ in range(8):
+            states.append(x)
+            x = (a * x + c) % m
+        ys = [str(s >> 8) for s in states]
+        out = json.loads(M._lcg_truncated(ys, str(m), str(a), str(c), shift=8))
+        self.assertTrue(out["solved"], out)
+        self.assertEqual(out["states"], states)
+
+        bits = [1, 0, 1, 1]
+        while len(bits) < 24:
+            bits.append(bits[-1] ^ bits[-4])
+        bm = json.loads(M._lfsr_bm("".join(map(str, bits[:20])), 4))
+        self.assertEqual(bm["next_bits"], "".join(map(str, bits[20:24])))
+
+        ss = json.loads(M._subset_sum("9", "3, 34, 4, 12, 5, 2"))
+        self.assertTrue(ss["solved"])
+        self.assertEqual(ss["sum"], 9)
+
+        try:
+            import z3  # noqa: F401
+        except Exception:
+            return
+        ops = [["in"], ["in"], ["xor"], ["push", 42], ["eq"], ["jz", 6],
+               ["accept"], ["reject"]]
+        vm = json.loads(M._vm_solve(json.dumps(ops), 2))
+        self.assertTrue(vm["solved"], vm)
+        self.assertEqual(vm["bytes"][0] ^ vm["bytes"][1], 42)
+
 
 if __name__ == "__main__":
     unittest.main()
