@@ -51,6 +51,8 @@ checked. Follow the active harness's tool names, permissions, and model choices.
 - Before opening large reference files, locate the matching sections with
   `python3 scripts/lookup_knowledge.py '<symptoms>' --category ctf-<cat> --limit 5`
   from the repository root (returns file, heading anchor, line, and snippet);
+  `--scope all` (default) searches reference docs and `training/lessons`
+  (verified lessons are boosted; `--scope refs|lessons` narrows);
   then read only those sections. `scripts/token_audit.py` reports each
   skill's SKILL.md and reference sizes plus a rough token estimate.
 - For multi-stage work keep a durable challenge graph with
@@ -60,10 +62,24 @@ checked. Follow the active harness's tool names, permissions, and model choices.
   `evidence`, `capture`, `change` (`restore`), `changes`, `export`/`import`,
   and `report`. `solve/STATE.md` is the handoff summary; `solve/evidence.jsonl`
   is the append-only ledger. The earlier `observe`, `candidate`, `verify`, and
-  `route` commands remain for quick cases.
+  `route` commands remain for quick cases. `route --class <name>` labels an
+  attack class and `routes --state dead` lists disproven directions;
+  `packet` prints a compact subagent hand-off (constraints, dead routes, goals,
+  facts, findings, candidates, evidence) and `snapshot` writes
+  `solve/compact-state.md` for post-compaction rehydration.
 - `python3 scripts/bench_runner.py --challenges <DIR> --solver "<CMD>"` runs a
   solver over local challenge directories that carry `flag.sha256` oracles and
   reports a solve rate.
+- For a new challenge directory, the MCP tool `challenge_triage(path)` returns
+  files/kinds, archives, compose services, README flag hint, oracle files, a
+  quick `flag_hunt` preview and suggested categories; `flag_hunt(path)` is the
+  deep sweep (archives, base64/hex/url layers, optional git history) with a
+  `prefix` hint and a `next` step; `flag_hash_check(candidate, oracle=...)`
+  verifies against `flag.sha256`/`flags.sha256` and can record the verified
+  candidate into a `ctf_state` dir (`state_dir`); `state_packet`,
+  `state_snapshot`, `state_routes`, `state_route`, `state_evidence`,
+  `state_capture`, `state_candidate`, `state_verify` and `state_fact` expose
+  `ctf_state` over MCP.
 - First-look helpers: `python3 scripts/ctf_quick.py auto-decode '<blob>'`,
   `xor-crack`, `caesar-bruteforce`, `vigenere-crack`, `frequency`,
   `hash-identify`, `cyclic` / `cyclic-find`, `jwt-decode` / `jwt-forge`, and
@@ -84,7 +100,7 @@ checked. Follow the active harness's tool names, permissions, and model choices.
   `get_program_info` / `decompile_function` / `get_xrefs_*` / `list_functions`;
   one binary at a time), `gdb` (pwndbg in Docker: `gdb_batch`, `pwndbg_triage`,
   `gdb_version`; paths under /tmp or $HOME), `playwright` (browser), and `ctftools`
-  (79 tools: `ctf_auto_decode`, `ctf_flag_scan`, JWT/cyclic XOR/Caesar/Vigenere/hash-id,
+  (89 tools: `ctf_auto_decode`, `ctf_flag_scan`, JWT/cyclic XOR/Caesar/Vigenere/hash-id,
   `rsa_solve`, `rsa_common_modulus`, `rsa_shared_prime`, `rsa_hastad`, `hash_crack`,
   `pcap_summary`/`pcap_http`/`pcap_dns`/`pcap_stream`, `volatility`, `zip_inspect`,
   `zip_crack`, `image_analyze`, `stego_lsb_scan`, `image_bitplanes`, `extract_strings`,
@@ -96,7 +112,9 @@ checked. Follow the active harness's tool names, permissions, and model choices.
   `john_crack`, `whois_lookup`, `nuclei_scan`, `dalfox_scan`, `arjun_scan`, `libc_profile`,
   `seccomp_dump`, `ecdsa_nonce_reuse`, `lcg_recover`, `verify_flag`, `scan_decoys`, `crypto_math`,
   `classic_cipher`, `web_payloads`, `shellcode_gen`, `triage_file`, `flag_preflight`, `flag_hunt`,
-  `flag_hash_check`, `revshell_payload`, `dtmf_decode`, `esolang_decode`, `extract_endpoints`, `app_inspect`, `http_race`; prompt `ctftools:solve_challenge`).
+  `flag_hash_check`, `challenge_triage`, `state_packet`, `state_snapshot`, `state_routes`, `state_route`,
+  `state_evidence`, `state_capture`, `state_candidate`, `state_verify`, `state_fact`,
+  `revshell_payload`, `dtmf_decode`, `esolang_decode`, `extract_endpoints`, `app_inspect`, `http_race`; prompt `ctftools:solve_challenge`).
   Prefer one structured MCP call over a chain of shell dumps; fall back to CLI tools
   if a server is down (`opencode mcp list`).
 - Challenge images: when a challenge ships a `Dockerfile`/`docker-compose.yml`, run

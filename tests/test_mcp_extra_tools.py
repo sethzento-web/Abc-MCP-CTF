@@ -229,6 +229,24 @@ class TestFlagHunt(unittest.TestCase):
             flags = {c["flag"] for c in out["candidates"]}
             self.assertEqual(flags, {"CTF{custom_one}"})
 
+    def test_prefix_and_decoy_ranking(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "a.txt").write_text("result: DUCTF{prefix_hit_123}\n")
+            (d / "b.txt").write_text("other: DUCTF{second_candidate}\n")
+            (d / "c.txt").write_text("decoy DUCTF{decoy_one} not the flag\n")
+            (d / "e.txt").write_text("flag{test}\n")
+            out = json.loads(M._flag_hunt(str(d), prefix="DUCTF{"))
+            first = out["candidates"][0]
+            self.assertTrue(first["prefix_match"])
+            decoy = next(c for c in out["candidates"] if "decoy_one" in c["flag"])
+            self.assertTrue(decoy["context_decoy"])
+            self.assertLess(decoy["score"], first["score"])
+            test_rec = next(c for c in out["candidates"]
+                            if c["flag"] == "flag{test}")
+            self.assertTrue(test_rec["placeholder"])
+            self.assertIn("next", out)
+
     def test_git_history_finds_deleted_flag(self):
         if not shutil.which("git"):
             self.skipTest("git not available")
@@ -281,6 +299,68 @@ class TestFlagHashCheck(unittest.TestCase):
             # hex string passed as oracle argument
             out5 = json.loads(M._flag_hash_check(candidate, oracle=h))
             self.assertTrue(out5["match"])
+            # optional ctf_state recording
+            state_dir = Path(tmp) / "solve"
+            M._ctf_state("init", "--dir", str(state_dir))
+            out6 = json.loads(M._flag_hash_check(candidate, expected_sha256=h,
+                                                 state_dir=str(state_dir)))
+            self.assertTrue(out6["match"])
+            self.assertIn("state_recorded", out6)
+            st = json.loads((state_dir / "state.json").read_text())
+            self.assertTrue(st["candidates"][0]["verified"])
+            self.assertEqual(st["candidates"][0]["value"], candidate)
+
+
+class TestChallengeTriage(unittest.TestCase):
+    def test_bundle_summary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "README.md").write_text("Find the flag. Format: DUCTF{...}\n")
+            (d / "note.txt").write_text("candidate: DUCTF{triage_candidate}\n")
+            (d / "flag.sha256").write_text("0" * 64 + "\n")
+            (d / "docker-compose.yml").write_text(
+                "services:\n  web:\n    build: .\n  db:\n    image: redis\n")
+            out = json.loads(M._challenge_triage(str(d)))
+            self.assertEqual(out["file_count"], 4)
+            self.assertIn("flag.sha256", out["oracle_files"])
+            self.assertIn("docker-compose.yml", out["compose_or_docker"])
+            self.assertIn("web", out["services"])
+            self.assertIn("DUCTF{", out["flag_hint"])
+            self.assertTrue(out["flag_hunt_preview"].get("candidates"))
+            self.assertTrue(out["next"])
+            kinds = out["kinds"]
+            self.assertEqual(kinds.get("markdown"), 1)
+
+
+class TestStateTools(unittest.TestCase):
+    def test_state_mcp_wrappers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp) / "solve"
+            init = M._ctf_state("init", "--dir", str(d), "--mode", "FAST",
+                                "--objective", "hard web")
+            self.assertIn("initialized", init.lower())
+            self.assertIn("E1", M._state_evidence(str(d), kind="note",
+                                                 text="saw a hint"))
+            cap = M._state_capture(str(d), "echo CAP_MARKER")
+            self.assertTrue(cap.startswith("E2"))
+            self.assertEqual(
+                M._state_route(str(d), "R1", "dead", "SSRF", "blocked scheme",
+                               "ssrf").strip(),
+                "R1 [dead]")
+            routes = json.loads(M._state_routes(str(d), "dead"))
+            self.assertEqual(routes[0]["cls"], "ssrf")
+            cid = M._state_candidate(str(d), "flag{cand_1}").strip()
+            self.assertTrue(cid.startswith("C"))
+            self.assertIn("verified",
+                          M._state_verify(str(d), cid, "unit", "accepted"))
+            self.assertEqual(M._state_fact(str(d), "server is nginx").strip(), "F1")
+            self.assertIn("snapshot", M._state_snapshot(str(d)))
+            packet = M._state_packet(str(d))
+            self.assertIn("Dead routes", packet)
+            self.assertIn("ssrf", packet)
+            pj = json.loads(M._state_packet(str(d), as_json=True))
+            self.assertEqual(pj["dead_routes"][0]["id"], "R1")
+            self.assertEqual(pj["facts"][0]["text"], "server is nginx")
 
 
 if __name__ == "__main__":

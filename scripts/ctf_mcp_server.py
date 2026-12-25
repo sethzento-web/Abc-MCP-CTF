@@ -36,6 +36,7 @@ ROOT = Path(__file__).resolve().parent.parent
 QUICK = ROOT / "scripts" / "ctf_quick.py"
 LOOKUP = ROOT / "scripts" / "lookup_knowledge.py"
 SCOPE = ROOT / "scripts" / "ctf_scope.py"
+STATE = ROOT / "scripts" / "ctf_state.py"
 FLAG_RE = re.compile(os.environ.get("CTF_FLAG_REGEX", r"[A-Za-z0-9_\-]{2,32}\{[^{}\s]{1,256}\}"))
 
 
@@ -55,6 +56,20 @@ def _run(cmd: list[str], timeout: int = 120, env: dict | None = None) -> str:
 
 def _quick(*args: str) -> str:
     return _run([sys.executable, str(QUICK), *args])
+
+
+def _ctf_state(*args: str) -> str:
+    """Run scripts/ctf_state.py and return stdout (or the error text)."""
+    try:
+        p = subprocess.run([sys.executable, str(STATE), *[str(a) for a in args]],
+                           capture_output=True, text=True, timeout=120)
+    except subprocess.TimeoutExpired:
+        return "ctf_state timeout"
+    out = (p.stdout or "").strip()
+    err = (p.stderr or "").strip()
+    if p.returncode != 0:
+        return err or out or f"ctf_state exit {p.returncode}"
+    return out or "(ok)"
 
 
 # ---------------------------------------------------------------- RSA (pure python)
@@ -932,6 +947,9 @@ _FLAG_PLACEHOLDER_INNERS = {
     "...", "example", "placeholder", "redacted", "dummy", "fake", "fake_flag",
     "local_test_flag", "test_flag", "test flag", "not_the_flag", "your_flag",
     "your_flag_here", "flag_here", "insert_flag", "changeme", "todo", "fixme",
+    "test", "testflag", "test_flag_here", "fakeflag", "fake_flag_here",
+    "example_flag", "sample", "sample_flag", "dummy_flag", "the_flag",
+    "yourflag", "flag", "insert", "insert_here", "replace_me", "replaceme",
 }
 
 
@@ -1660,8 +1678,14 @@ def _flag_hunt_archive(store: dict, f: Path, data: bytes, pat: re.Pattern,
     return False
 
 
+_FLAG_HUNT_SKIP_DIRS = {"node_modules", "__pycache__", ".venv", "venv",
+                        "site-packages", ".mypy_cache", ".pytest_cache"}
+_FLAG_HUNT_DECOY_CTX = re.compile(r"decoy|fake|placeholder|not the flag|dummy|test flag", re.I)
+
+
 def _flag_hunt(path: str, regex: str = "", max_files: int = 2000,
-               deep: bool = True, git_history: bool = False) -> str:
+               deep: bool = True, git_history: bool = False,
+               prefix: str = "") -> str:
     root = Path(path).expanduser()
     if not root.exists():
         return f"not found: {path}"
@@ -1672,7 +1696,8 @@ def _flag_hunt(path: str, regex: str = "", max_files: int = 2000,
     else:
         files = []
         for dirpath, dirnames, filenames in os.walk(root):
-            dirnames[:] = sorted(d for d in dirnames if d != ".git")
+            dirnames[:] = sorted(d for d in dirnames
+                                 if d != ".git" and d not in _FLAG_HUNT_SKIP_DIRS)
             for fn in sorted(filenames):
                 files.append(Path(dirpath) / fn)
                 if len(files) >= max_files:
@@ -1734,6 +1759,10 @@ def _flag_hunt(path: str, regex: str = "", max_files: int = 2000,
         except Exception:
             pass
 
+    for rec in store.values():
+        rec["context_decoy"] = bool(_FLAG_HUNT_DECOY_CTX.search(rec["context"]))
+        rec["prefix_match"] = bool(prefix) and rec["flag"].startswith(prefix)
+
     def score(rec: dict) -> int:
         s = 55
         if not rec["placeholder"]:
@@ -1741,6 +1770,10 @@ def _flag_hunt(path: str, regex: str = "", max_files: int = 2000,
         s += min(rec["count"], 5) * 4
         if rec["decoded_from"]:
             s += 6
+        if rec["prefix_match"]:
+            s += 15
+        if rec["context_decoy"]:
+            s -= 25
         if re.search(r"flag|success|correct|accepted|congrat", rec["context"], re.I):
             s += 4
         return s
@@ -1748,14 +1781,18 @@ def _flag_hunt(path: str, regex: str = "", max_files: int = 2000,
     items = sorted(store.values(), key=lambda r: (-score(r), r["flag"]))
     cands = [{
         "flag": rec["flag"], "score": score(rec), "placeholder": rec["placeholder"],
+        "prefix_match": rec["prefix_match"], "context_decoy": rec["context_decoy"],
         "count": rec["count"], "where": rec["where"][:5], "context": rec["context"],
         **({"decoded_from": rec["decoded_from"]} if rec["decoded_from"] else {}),
     } for rec in items[:30]]
     return json.dumps({"root": str(root), "files_scanned": scanned,
-                       "total_candidates": len(items), "candidates": cands}, indent=1)[:4000]
+                       "total_candidates": len(items), "candidates": cands,
+                       "next": "verify a candidate with flag_hash_check(candidate, oracle=<flag.sha256>)"
+                       }, indent=1)[:4000]
 
 
-def _flag_hash_check(candidate: str, oracle: str = "", expected_sha256: str = "") -> str:
+def _flag_hash_check(candidate: str, oracle: str = "", expected_sha256: str = "",
+                     state_dir: str = "") -> str:
     c = candidate.strip()
     exp: set[str] = set()
     if expected_sha256:
@@ -1783,11 +1820,256 @@ def _flag_hash_check(candidate: str, oracle: str = "", expected_sha256: str = ""
         h = hashlib.sha256(s.encode("utf-8", "surrogatepass")).hexdigest()
         variants.append({"variant": name, "len": len(s), "sha256": h, "match": h in exp})
     matched = next((v for v in variants if v["match"]), None)
-    return json.dumps({"match": matched is not None,
-                       "matched_variant": matched["variant"] if matched else None,
-                       "candidate_len": len(c),
-                       "expected_hash_count": len(exp),
-                       "variants": variants[:4]}, indent=1)[:3000]
+    payload = {"match": matched is not None,
+               "matched_variant": matched["variant"] if matched else None,
+               "candidate_len": len(c),
+               "expected_hash_count": len(exp),
+               "variants": variants[:4]}
+    if matched and state_dir:
+        cand_id = _ctf_state("candidate", "--dir", state_dir, "--value", c,
+                             "--origin", "hash_oracle").strip()
+        if re.fullmatch(r"C\d+", cand_id):
+            ver = _ctf_state("verify", "--dir", state_dir, "--candidate", cand_id,
+                             "--method", "sha256_oracle",
+                             "--result", "matched:" + str(matched["variant"]))
+            payload["state_recorded"] = f"{cand_id} {ver}"[:160]
+        else:
+            payload["state_recorded"] = (cand_id or "not recorded")[:160]
+    return json.dumps(payload, indent=1)[:3000]
+
+
+def _challenge_triage(path: str, max_files: int = 400) -> str:
+    root = Path(path).expanduser()
+    if not root.exists():
+        return f"not found: {path}"
+    files = []
+    base = root.parent if root.is_file() else root
+    if root.is_file():
+        files = [root]
+    else:
+        for dirpath, dirnames, filenames in os.walk(root):
+            dirnames[:] = sorted(d for d in dirnames if d != ".git")
+            for fn in sorted(filenames):
+                files.append(Path(dirpath) / fn)
+                if len(files) >= max_files:
+                    break
+            if len(files) >= max_files:
+                break
+
+    def kind_of(data: bytes, name: str) -> str:
+        head = data[:16]
+        if head[:4] == b"PK\x03\x04":
+            return "zip"
+        if head[:2] == b"\x1f\x8b":
+            return "gzip"
+        if head[:3] == b"BZh":
+            return "bzip2"
+        if head[:6] == b"\xfd7zXZ\x00":
+            return "xz"
+        if head[:4] == b"\x7fELF":
+            return "elf"
+        if head[:2] == b"MZ":
+            return "pe"
+        if head[:4] == b"\x89PNG":
+            return "png"
+        if head[:2] == b"\xff\xd8":
+            return "jpeg"
+        if head[:4] == b"%PDF":
+            return "pdf"
+        if head[:4] in (b"\xd4\xc3\xb2\xa1", b"\x4d\x3c\xb2\xa1"):
+            return "pcap"
+        if head[:4] == b"\xca\xfe\xba\xbe":
+            return "java-class"
+        if head[:4] == b"SQLi":
+            return "sqlite"
+        if head[:2] == b"#!":
+            return "script"
+        low = name.lower()
+        for suf, kind in ((".py", "python"), (".sage", "sage"), (".c", "c"),
+                          (".cpp", "cpp"), (".rs", "rust"), (".go", "go"),
+                          (".js", "javascript"), (".ts", "typescript"),
+                          (".html", "html"), (".htm", "html"), (".php", "php"),
+                          (".jsp", "jsp"), (".json", "json"), (".yaml", "yaml"),
+                          (".yml", "yaml"), (".md", "markdown"), (".txt", "text"),
+                          (".csv", "csv"), (".wav", "wav"), (".mp3", "mp3"),
+                          (".mp4", "mp4"), (".png", "png"), (".jpg", "jpeg"),
+                          (".webp", "webp")):
+            if low.endswith(suf):
+                return kind
+        if data and all(9 <= b < 127 or b in (10, 13, 9) for b in data[:512]):
+            return "text"
+        return "binary"
+
+    file_rows = []
+    kinds: dict = {}
+    archives = []
+    for f in files:
+        try:
+            rel = str(f.relative_to(base)) if base.is_dir() else f.name
+            size = f.stat().st_size
+            with f.open("rb") as fh:
+                head = fh.read(4096)
+            k = kind_of(head, f.name)
+        except OSError:
+            continue
+        kinds[k] = kinds.get(k, 0) + 1
+        if k in ("zip", "gzip", "bzip2", "xz") or f.suffix.lower() in (
+                ".zip", ".tar", ".gz", ".tgz", ".7z"):
+            archives.append(rel)
+        file_rows.append({"path": rel, "size": size, "kind": k})
+    desc = ""
+    for name in ("README.md", "README.txt", "readme.md", "readme.txt",
+                 "DESCRIPTION.md", "challenge.md"):
+        cand = base / name
+        if cand.is_file():
+            try:
+                desc = cand.read_text(errors="replace")[:1200]
+            except OSError:
+                desc = ""
+            if desc:
+                break
+    flag_hint = ""
+    m = re.search(r"[A-Za-z0-9_][A-Za-z0-9_\-]{1,20}\{[^}\s]{0,60}\}", desc or "")
+    if m:
+        flag_hint = m.group(0)
+    compose = [n for n in ("docker-compose.yml", "docker-compose.yaml",
+                           "compose.yml", "Dockerfile") if (base / n).is_file()]
+    services = []
+    for n in ("docker-compose.yml", "docker-compose.yaml", "compose.yml"):
+        cp = base / n
+        if cp.is_file():
+            try:
+                txt = cp.read_text(errors="replace")
+                services = re.findall(r"^\s{2}([A-Za-z0-9_.\-]+):\s*$", txt, re.M)[:10]
+            except OSError:
+                pass
+            break
+    try:
+        hjson = json.loads(_flag_hunt(str(root), max_files=min(max_files, 300), deep=False))
+        hunt = {"candidates": hjson.get("candidates", [])[:5],
+                "total_candidates": hjson.get("total_candidates", 0)}
+    except Exception:
+        hunt = {}
+    cats = []
+    if kinds.get("pcap"):
+        cats.append("ctf-forensics")
+    if any(k in kinds for k in ("png", "jpeg", "wav", "mp3", "pdf")):
+        cats.append("ctf-forensics")
+    if "elf" in kinds or "pe" in kinds:
+        cats.append("ctf-reverse")
+    if any(k in kinds for k in ("html", "php", "jsp", "javascript", "typescript")):
+        cats.append("ctf-web")
+    blob = ((desc or "") + " " + " ".join(kinds)).lower()
+    if any(w in blob for w in ("rsa", "aes", "cipher", "prime", "lattice", "ecc", "modulus")):
+        cats.append("ctf-crypto")
+    if "zip" in kinds or "java-class" in kinds:
+        cats.append("ctf-reverse")
+    if any(w in blob for w in ("xss", "sql", "cookie", "http")):
+        cats.append("ctf-web")
+    cats = list(dict.fromkeys(cats))[:4]
+    oracle = [n for n in ("flag.sha256", "flags.sha256", "flag.txt", "flag")
+              if (base / n).is_file()]
+    next_steps = []
+    if oracle:
+        next_steps.append("hash oracle present: verify candidates with flag_hash_check(candidate, oracle=...)")
+    next_steps += ["call flag_hunt(path) for a full ranked candidate sweep",
+                   "read the description and record the flag format",
+                   "dispatch to the suggested specialist after a 3-minute triage"]
+    out = {
+        "root": str(root),
+        "file_count": len(file_rows),
+        "files": file_rows[:60],
+        "kinds": kinds,
+        "archives": archives[:10],
+        "compose_or_docker": compose,
+        "services": services,
+        "description_head": desc[:900],
+        "flag_hint": flag_hint,
+        "oracle_files": oracle,
+        "suggested_categories": cats,
+        "flag_hunt_preview": hunt,
+        "next": next_steps[:4],
+    }
+    return json.dumps(out, indent=1)[:5000]
+
+
+def _state_packet(directory: str, max_bytes: int = 4000, as_json: bool = False) -> str:
+    args = ["packet", "--dir", directory, "--max-bytes", str(max_bytes)]
+    if as_json:
+        args.append("--json")
+    return _ctf_state(*args)[:8000]
+
+
+def _state_snapshot(directory: str, out: str = "", max_bytes: int = 4000) -> str:
+    args = ["snapshot", "--dir", directory, "--max-bytes", str(max_bytes)]
+    if out:
+        args += ["--out", out]
+    return _ctf_state(*args)[:2000]
+
+
+def _state_routes(directory: str, state: str = "") -> str:
+    args = ["routes", "--dir", directory, "--json"]
+    if state:
+        args += ["--state", state]
+    return _ctf_state(*args)[:6000]
+
+
+def _state_route(directory: str, route_id: str, state: str = "", title: str = "",
+                 note: str = "", cls: str = "") -> str:
+    args = ["route", "--dir", directory, "--id", route_id]
+    if state:
+        args += ["--state", state]
+    if title:
+        args += ["--title", title]
+    if note:
+        args += ["--note", note]
+    if cls:
+        args += ["--class", cls]
+    return _ctf_state(*args)[:2000]
+
+
+def _state_evidence(directory: str, kind: str = "note", text: str = "",
+                    path: str = "", note: str = "") -> str:
+    if not text and not path:
+        return "provide text or path"
+    args = ["evidence", "add", "--dir", directory, "--kind", kind]
+    if text:
+        args += ["--text", text]
+    if path:
+        args += ["--path", path]
+    if note:
+        args += ["--note", note]
+    return _ctf_state(*args)[:2000]
+
+
+def _state_capture(directory: str, command: str, timeout: int = 120,
+                   finding: str = "") -> str:
+    args = ["capture", "--dir", directory, "--cmd", command,
+            "--timeout", str(timeout)]
+    if finding:
+        args += ["--finding", finding]
+    return _ctf_state(*args)[:4000]
+
+
+def _state_candidate(directory: str, value: str, origin: str = "static") -> str:
+    return _ctf_state("candidate", "--dir", directory, "--value", value,
+                      "--origin", origin)[:1000]
+
+
+def _state_verify(directory: str, candidate_id: str, method: str,
+                  result: str) -> str:
+    return _ctf_state("verify", "--dir", directory, "--candidate", candidate_id,
+                      "--method", method, "--result", result)[:1000]
+
+
+def _state_fact(directory: str, text: str, intent: str = "",
+                evidence: list | None = None) -> str:
+    args = ["fact", "add", "--dir", directory, "--text", text]
+    if intent:
+        args += ["--intent", intent]
+    for e in (evidence or []):
+        args += ["--evidence", str(e)]
+    return _ctf_state(*args)[:1000]
 
 
 def _revshell_payload(host: str, port: int, kind: str = "bash") -> str:
@@ -2575,15 +2857,65 @@ TOOLS = [
     ("flag_preflight", "Scan a directory for flag-shaped candidates (optional custom regex).",
      _s(directory={"type": "string"}, regex={"type": "string"}), ["directory"],
      lambda a: _flag_preflight(a["directory"], a.get("regex", ""))),
-    ("flag_hunt", "Deep recursive flag hunt: text, binaries, archives, base64/hex/url layers, optional git history; ranked candidates with locations.",
+    ("flag_hunt", "Deep recursive flag hunt: text, binaries, archives, base64/hex/url layers, optional git history; ranked candidates with locations and a prefix hint.",
      _s(path={"type": "string"}, regex={"type": "string"}, max_files={"type": "integer"},
-        deep={"type": "boolean"}, git_history={"type": "boolean"}), ["path"],
+        deep={"type": "boolean"}, git_history={"type": "boolean"}, prefix={"type": "string"}),
+     ["path"],
      lambda a: _flag_hunt(a["path"], a.get("regex", ""), int(a.get("max_files", 2000)),
-                          bool(a.get("deep", True)), bool(a.get("git_history", False)))),
-    ("flag_hash_check", "Compare a candidate's SHA-256 (raw/stripped variants) with hashes from an oracle file or hex string.",
-     _s(candidate={"type": "string"}, oracle={"type": "string"}, expected_sha256={"type": "string"}),
+                          bool(a.get("deep", True)), bool(a.get("git_history", False)),
+                          a.get("prefix", ""))),
+    ("flag_hash_check", "Compare a candidate's SHA-256 (raw/stripped variants) with hashes from an oracle file or hex string; optionally record the match into a ctf_state dir.",
+     _s(candidate={"type": "string"}, oracle={"type": "string"},
+        expected_sha256={"type": "string"}, state_dir={"type": "string"}),
      ["candidate"],
-     lambda a: _flag_hash_check(a["candidate"], a.get("oracle", ""), a.get("expected_sha256", ""))),
+     lambda a: _flag_hash_check(a["candidate"], a.get("oracle", ""),
+                                a.get("expected_sha256", ""), a.get("state_dir", ""))),
+    ("challenge_triage", "One-call bundle triage: files/kinds, archives, compose services, README flag hint, oracle files, quick flag preview and suggested categories.",
+     _s(path={"type": "string"}, max_files={"type": "integer"}), ["path"],
+     lambda a: _challenge_triage(a["path"], int(a.get("max_files", 400)))),
+    ("state_packet", "Compact state hand-off packet (constraints, dead routes, facts, goals, findings, candidates, evidence) for a subagent.",
+     _s(directory={"type": "string"}, max_bytes={"type": "integer"}, as_json={"type": "boolean"}),
+     ["directory"],
+     lambda a: _state_packet(a["directory"], int(a.get("max_bytes", 4000)),
+                             bool(a.get("as_json", False)))),
+    ("state_snapshot", "Write compact-state.md rehydration snapshot from ctf_state.",
+     _s(directory={"type": "string"}, out={"type": "string"}, max_bytes={"type": "integer"}),
+     ["directory"],
+     lambda a: _state_snapshot(a["directory"], a.get("out", ""), int(a.get("max_bytes", 4000)))),
+    ("state_routes", "List ctf_state hypothesis routes (dead = disproven); optional --state filter (JSON).",
+     _s(directory={"type": "string"}, state={"type": "string"}), ["directory"],
+     lambda a: _state_routes(a["directory"], a.get("state", ""))),
+    ("state_route", "Add/update a ctf_state route with optional state, attack class (--class), title and note.",
+     _s(directory={"type": "string"}, route_id={"type": "string"}, state={"type": "string"},
+        title={"type": "string"}, note={"type": "string"}, cls={"type": "string"}),
+     ["directory", "route_id"],
+     lambda a: _state_route(a["directory"], a["route_id"], a.get("state", ""),
+                            a.get("title", ""), a.get("note", ""), a.get("cls", ""))),
+    ("state_evidence", "Add a ctf_state evidence entry (text or file path).",
+     _s(directory={"type": "string"}, kind={"type": "string"}, text={"type": "string"},
+        path={"type": "string"}, note={"type": "string"}), ["directory"],
+     lambda a: _state_evidence(a["directory"], a.get("kind", "note"), a.get("text", ""),
+                               a.get("path", ""), a.get("note", ""))),
+    ("state_capture", "Run a command and save its output as ctf_state evidence (optional finding link).",
+     _s(directory={"type": "string"}, command={"type": "string"}, timeout={"type": "integer"},
+        finding={"type": "string"}), ["directory", "command"],
+     lambda a: _state_capture(a["directory"], a["command"], int(a.get("timeout", 120)),
+                              a.get("finding", ""))),
+    ("state_candidate", "Record an unverified candidate answer in ctf_state and return its id.",
+     _s(directory={"type": "string"}, value={"type": "string"}, origin={"type": "string"}),
+     ["directory", "value"],
+     lambda a: _state_candidate(a["directory"], a["value"], a.get("origin", "static"))),
+    ("state_verify", "Mark a ctf_state candidate verified with a method and result.",
+     _s(directory={"type": "string"}, candidate_id={"type": "string"},
+        method={"type": "string"}, result={"type": "string"}),
+     ["directory", "candidate_id", "method", "result"],
+     lambda a: _state_verify(a["directory"], a["candidate_id"], a["method"], a["result"])),
+    ("state_fact", "Add a ctf_state fact (optional intent and evidence ids).",
+     _s(directory={"type": "string"}, text={"type": "string"}, intent={"type": "string"},
+        evidence={"type": "array", "items": {"type": "string"}}),
+     ["directory", "text"],
+     lambda a: _state_fact(a["directory"], a["text"], a.get("intent", ""),
+                           a.get("evidence", []))),
     ("revshell_payload", "Generate a reverse-shell payload string (bash/nc/python3/php/perl/ruby/socat/powershell/node).",
      _s(host={"type": "string"}, port={"type": "integer"}, kind={"type": "string"}), ["host", "port"],
      lambda a: _revshell_payload(a["host"], int(a["port"]), a.get("kind", "bash"))),
