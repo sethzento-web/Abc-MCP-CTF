@@ -12,6 +12,7 @@ import bz2
 import concurrent.futures
 import gzip
 import hashlib
+import importlib.util
 import io
 import json
 import lzma
@@ -38,6 +39,19 @@ LOOKUP = ROOT / "scripts" / "lookup_knowledge.py"
 SCOPE = ROOT / "scripts" / "ctf_scope.py"
 STATE = ROOT / "scripts" / "ctf_state.py"
 FLAG_RE = re.compile(os.environ.get("CTF_FLAG_REGEX", r"[A-Za-z0-9_\-]{2,32}\{[^{}\s]{1,256}\}"))
+
+_QUICK_MOD = None
+
+
+def _quick_mod():
+    """Lazily load scripts/ctf_quick.py in-process (shared decoders/assembler)."""
+    global _QUICK_MOD
+    if _QUICK_MOD is None:
+        spec = importlib.util.spec_from_file_location("ctf_quick_mod", QUICK)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _QUICK_MOD = mod
+    return _QUICK_MOD
 
 
 def _run(cmd: list[str], timeout: int = 120, env: dict | None = None) -> str:
@@ -695,14 +709,81 @@ def _zsteg_scan(path: str) -> str:
     return _run(["zsteg", "-a", path], timeout=180)[:5000]
 
 
-def _steghide_cmd(action: str, path: str, passphrase: str = "", out: str = "") -> str:
+def _steghide_sweep(path: str, out: str = "", hint_text: str = "",
+                    passphrase: str = "") -> str:
+    """Try filename/context-derived passphrases against steghide; stop on success."""
+    if not shutil.which("steghide"):
+        return "steghide not installed (apt install steghide)"
+    src = Path(path).expanduser()
+    if not src.is_file():
+        return f"file not found: {path}"
+    out = out or str(src.with_name(src.name + ".extracted"))
+    cands: list[str] = []
+
+    def add(value: str) -> None:
+        value = (value or "").strip()
+        if value.startswith("-") or len(value) > 64 or value in cands:
+            return
+        if len(cands) < 80:
+            cands.append(value)
+
+    add(passphrase)
+    add("")
+    stem = src.stem
+    for value in (stem, stem.lower(), re.sub(r"[^A-Za-z0-9]", "", stem),
+                  stem.replace("_", " "), stem.replace("-", " "), src.name):
+        add(value)
+    hint = ""
+    if hint_text:
+        hp = Path(hint_text).expanduser()
+        try:
+            hint = hp.read_text(errors="replace")[:20000] if hp.is_file() else hint_text[:20000]
+        except OSError:
+            hint = hint_text[:20000]
+    if hint:
+        freq: dict[str, int] = {}
+        for word in re.findall(r"[A-Za-z0-9_\-]{3,32}", hint):
+            freq[word] = freq.get(word, 0) + 1
+        for word, _ in sorted(freq.items(), key=lambda kv: (-kv[1], kv[0]))[:40]:
+            add(word)
+            add(word.lower())
+    for word in ("flag", "password", "secret", "ctf", "challenge"):
+        add(word)
+    tried = 0
+    for cand in cands:
+        tried += 1
+        try:
+            cp = subprocess.run(
+                ["steghide", "extract", "-sf", str(src), "-xf", out, "-p", cand, "-f"],
+                capture_output=True, text=True, timeout=30)
+        except Exception:
+            continue
+        if cp.returncode == 0 and Path(out).is_file():
+            raw = Path(out).read_bytes()[:4_000_000]
+            q = _quick_mod()
+            txt = raw.decode("latin-1", "replace")
+            flags = sorted(set(q.find_flags(txt)))
+            return json.dumps({
+                "found": True, "passphrase": cand, "out": out,
+                "bytes": len(raw), "flags": flags[:20], "tried": tried,
+            }, indent=1)[:3000]
+    return json.dumps({
+        "found": False, "tried": tried, "candidates": cands[:20],
+        "note": "no passphrase worked; add hint_text/wordlist words or run steghide_cmd info",
+    }, indent=1)[:2000]
+
+
+def _steghide_cmd(action: str, path: str, passphrase: str = "", out: str = "",
+                  hint_text: str = "") -> str:
+    if action == "sweep":
+        return _steghide_sweep(path, out, hint_text, passphrase)
     if action == "info":
         cmd = ["steghide", "info", "-sf", path, "-p", passphrase]
     elif action == "extract":
         out = out or str(Path(path).with_name(Path(path).name + ".extracted"))
         cmd = ["steghide", "extract", "-sf", path, "-xf", out, "-p", passphrase]
     else:
-        return "action must be info or extract"
+        return "action must be info, extract, or sweep"
     return _run(cmd, timeout=120)[:4000]
 
 
@@ -961,6 +1042,9 @@ def _flag_is_placeholder(flag: str) -> bool:
     return inner in _FLAG_PLACEHOLDER_INNERS or inner.startswith("...") or inner.endswith("...")
 
 
+_NOTE_SUFFIXES = {".md", ".markdown", ".rst"}
+
+
 def _verify_flag(candidate: str, evidence_paths: list | None = None) -> str:
     c = candidate.strip()
     if not c:
@@ -972,29 +1056,48 @@ def _verify_flag(candidate: str, evidence_paths: list | None = None) -> str:
     if placeholder:
         reasons.append("placeholder/decoy body")
     hits = []
+    details = []
     clean_hits = 0
+    note_hits = 0
     decoy_words = ("decoy", "fake", "placeholder", "test flag", "dummy", "not the flag")
     positive = re.compile(r"\b(flag|result|decoded|decrypted|success|accepted|correct|found)\b", re.I)
     for p in (evidence_paths or []):
+        path = Path(p).expanduser()
         try:
-            b = Path(p).expanduser().read_bytes()
+            b = path.read_bytes()
         except OSError as exc:
             hits.append(f"{p}: read error {exc}")
+            details.append({"path": str(p), "found": False, "error": str(exc)})
             continue
+        sha = hashlib.sha256(b).hexdigest()
+        notes = path.suffix.lower() in _NOTE_SUFFIXES
+        detail = {"path": str(p), "kind": "notes" if notes else "artifact",
+                  "size": len(b), "sha256": sha, "found": False}
         needle = c.encode()
         idx = b.find(needle)
         if idx < 0:
             hits.append(f"{p}: not found")
+            details.append(detail)
             continue
         window = b[max(0, idx - 120): idx + len(needle) + 120].decode("utf-8", "replace")
         ctx = window.lower()
         decoy = any(w in ctx for w in decoy_words)
+        detail.update({"found": True, "offset": idx, "offset_hex": hex(idx),
+                       "decoy_context": decoy})
+        details.append(detail)
         hits.append(f"{p}@{idx:#x} decoy_context={decoy}")
         if decoy:
             continue
+        if notes:
+            note_hits += 1
+            score += 5
+            reasons.append(
+                f"candidate appears in agent notes {p} only (description-only; not artifact evidence)")
+            continue
         clean_hits += 1
         score += 25
-        reasons.append(f"found in {p} without decoy context")
+        reasons.append(
+            f"found in artifact {p} at {idx:#x} (sha256 {sha[:16]}) without decoy context")
         line_start = b.rfind(b"\n", 0, idx) + 1
         line_end = b.find(b"\n", idx)
         line = b[line_start: line_end if line_end >= 0 else len(b)].decode("utf-8", "replace").strip()
@@ -1016,6 +1119,7 @@ def _verify_flag(candidate: str, evidence_paths: list | None = None) -> str:
     return json.dumps({
         "candidate": c, "format_ok": fmt_ok, "placeholder": placeholder,
         "confidence": min(score, 100), "reasons": reasons, "evidence_hits": hits,
+        "evidence_details": details,
         "status": status, "verified": False,
         "note": "verified only by the official platform/checker",
     }, indent=1)[:3000]
@@ -1597,6 +1701,58 @@ def _flag_hunt_try_token(store: dict, token: str, kind: str, pat: re.Pattern, wh
         e = min(len(txt), m.end() + 48)
         _flag_hunt_add(store, m.group(0), where, " ".join(txt[s:e].split()),
                        decoded_from=kind)
+    _flag_hunt_decoded_blob(store, raw, pat, where)
+    if len(token) <= 4096 and len(store) < 400:
+        q = None
+        rows = []
+        try:
+            q = _quick_mod()
+            rows = q.auto_decode(token, max_depth=4)
+        except Exception:
+            rows = []
+        for row in rows[:12]:
+            for flag in (row.get("flags") or q.find_flags(row.get("output", ""))):
+                _flag_hunt_add(store, flag, where,
+                               " ".join((row.get("output") or "").split())[:160],
+                               decoded_from="+".join(row.get("chain", []))[:60])
+
+
+def _flag_hunt_decoded_blob(store: dict, raw: bytes, pat: re.Pattern, where: str) -> None:
+    """Rescan a decoded token when it is itself an archive (derived artifact)."""
+    if not raw or len(store) >= 400:
+        return
+    if raw[:4] == b"PK\x03\x04":
+        try:
+            with zipfile.ZipFile(io.BytesIO(raw)) as z:
+                for info in z.infolist()[:60]:
+                    _flag_hunt_scan_text(store, info.filename, pat, where + "!" + info.filename)
+                    if info.is_dir() or info.file_size > 1_000_000:
+                        continue
+                    try:
+                        payload = z.read(info)[:1_000_000]
+                    except Exception:
+                        continue
+                    _flag_hunt_bytes(store, payload, pat, where + "!" + info.filename,
+                                     len(payload) <= 200_000)
+            return
+        except Exception:
+            return
+    for magic, decomp, label in (
+        (b"\x1f\x8b", gzip.decompress, "gzip"),
+        (b"BZh", bz2.decompress, "bzip2"),
+        (b"\xfd7zXZ\x00", lzma.decompress, "xz"),
+    ):
+        if raw[:len(magic)] == magic:
+            try:
+                _flag_hunt_bytes(store, decomp(raw)[:2_000_000], pat,
+                                 where + f" ({label})", False)
+            except Exception:
+                pass
+            return
+
+
+_FLAG_HUNT_SNIP_MARKERS = ("\\x", "\\u", "\\U", "=3D", "=3d",
+                           "\u200b", "\u200c", "\u200d", "\ufeff", "\u2060")
 
 
 def _flag_hunt_bytes(store: dict, data: bytes, pat: re.Pattern, where: str,
@@ -1619,6 +1775,28 @@ def _flag_hunt_bytes(store: dict, data: bytes, pat: re.Pattern, where: str,
             u = text
         if u != text:
             _flag_hunt_scan_text(store, u, pat, where + " (url-decoded)")
+    # Escaped (JS/Unicode/C, quoted-printable) or zero-width flag encoding:
+    # decode a bounded window around each marker with the shared quick decoder.
+    snippets: list[str] = []
+    if any(m in text for m in _FLAG_HUNT_SNIP_MARKERS):
+        for marker in _FLAG_HUNT_SNIP_MARKERS:
+            idx = text.find(marker)
+            while idx != -1 and len(snippets) < 6:
+                snippets.append(text[max(0, idx - 200): idx + 4000])
+                idx = text.find(marker, idx + 1)
+            if len(snippets) >= 6:
+                break
+    for snippet in snippets:
+        try:
+            q = _quick_mod()
+            rows = q.auto_decode(snippet, max_depth=3)
+        except Exception:
+            rows = []
+        for row in rows[:12]:
+            for flag in (row.get("flags") or []):
+                _flag_hunt_add(store, flag, where,
+                               " ".join((row.get("output") or "").split())[:160],
+                               decoded_from="+".join(row.get("chain", []))[:60])
     budget = 120
     for rx, kind in ((_FLAG_HUNT_B64_RE, "base64"), (_FLAG_HUNT_HEX_RE, "hex")):
         for m in rx.finditer(text):
@@ -1643,7 +1821,8 @@ def _flag_hunt_archive(store: dict, f: Path, data: bytes, pat: re.Pattern,
                         payload = z.read(info)[:2_000_000]
                     except Exception:
                         continue
-                    _flag_hunt_bytes(store, payload, pat, where + "!" + nm, False)
+                    _flag_hunt_bytes(store, payload, pat, where + "!" + nm,
+                                     len(payload) <= 200_000)
             return True
         except Exception:
             pass
@@ -1657,7 +1836,9 @@ def _flag_hunt_archive(store: dict, f: Path, data: bytes, pat: re.Pattern,
                     fh = t.extractfile(mem)
                     if fh is None:
                         continue
-                    _flag_hunt_bytes(store, fh.read(2_000_000), pat, where + "!" + mem.name, False)
+                    payload = fh.read(2_000_000)
+                    _flag_hunt_bytes(store, payload, pat, where + "!" + mem.name,
+                                     len(payload) <= 200_000)
             return True
     except Exception:
         pass
@@ -1785,9 +1966,13 @@ def _flag_hunt(path: str, regex: str = "", max_files: int = 2000,
         "count": rec["count"], "where": rec["where"][:5], "context": rec["context"],
         **({"decoded_from": rec["decoded_from"]} if rec["decoded_from"] else {}),
     } for rec in items[:30]]
+    nxt = ("verify a candidate with flag_hash_check(candidate, oracle=<flag.sha256>)"
+           if items else
+           "no complete flag: run flag_assemble on the same path for split fragments, "
+           "and check for escaped/zero-width or nested-archive encodings")
     return json.dumps({"root": str(root), "files_scanned": scanned,
                        "total_candidates": len(items), "candidates": cands,
-                       "next": "verify a candidate with flag_hash_check(candidate, oracle=<flag.sha256>)"
+                       "next": nxt
                        }, indent=1)[:4000]
 
 
@@ -1836,6 +2021,16 @@ def _flag_hash_check(candidate: str, oracle: str = "", expected_sha256: str = ""
         else:
             payload["state_recorded"] = (cand_id or "not recorded")[:160]
     return json.dumps(payload, indent=1)[:3000]
+
+
+def _flag_assemble(path: str, prefix: str = "") -> str:
+    q = _quick_mod()
+    sources = q.load_text_sources(path)
+    rows = q.assemble_flag_fragments(sources, prefix)
+    return json.dumps({"input": path, "sources": len(sources),
+                       "candidates": rows[:20],
+                       "next": "verify with verify_flag/flag_hash_check before reporting"},
+                      indent=1)[:4000]
 
 
 def _challenge_triage(path: str, max_files: int = 400) -> str:
@@ -2769,10 +2964,11 @@ TOOLS = [
      lambda a: _binwalk_scan(a["path"], bool(a.get("extract", False)))),
     ("zsteg_scan", "Run zsteg -a on an image (PNG/BMP LSB stego).",
      _s(path={"type": "string"}), ["path"], lambda a: _zsteg_scan(a["path"])),
-    ("steghide_cmd", "Run steghide info or extract on a file with a passphrase.",
+    ("steghide_cmd", "Run steghide info or extract on a file with a passphrase; action=sweep tries filename/context-derived passphrases and scans the payload for flags.",
      _s(action={"type": "string"}, path={"type": "string"}, passphrase={"type": "string"},
-        out={"type": "string"}), ["action", "path"],
-     lambda a: _steghide_cmd(a["action"], a["path"], a.get("passphrase", ""), a.get("out", ""))),
+        out={"type": "string"}, hint_text={"type": "string"}), ["action", "path"],
+     lambda a: _steghide_cmd(a["action"], a["path"], a.get("passphrase", ""), a.get("out", ""),
+                             a.get("hint_text", ""))),
     ("foremost_carve", "Carve files from an image with foremost into a directory.",
      _s(path={"type": "string"}, outdir={"type": "string"}), ["path"],
      lambda a: _foremost_carve(a["path"], a.get("outdir", ""))),
@@ -2857,13 +3053,16 @@ TOOLS = [
     ("flag_preflight", "Scan a directory for flag-shaped candidates (optional custom regex).",
      _s(directory={"type": "string"}, regex={"type": "string"}), ["directory"],
      lambda a: _flag_preflight(a["directory"], a.get("regex", ""))),
-    ("flag_hunt", "Deep recursive flag hunt: text, binaries, archives, base64/hex/url layers, optional git history; ranked candidates with locations and a prefix hint.",
+    ("flag_hunt", "Deep recursive flag hunt: text, binaries, archives, base64/hex/url layers, escapes/zero-width and nested-encoded archives, optional git history; ranked candidates with locations and a prefix hint.",
      _s(path={"type": "string"}, regex={"type": "string"}, max_files={"type": "integer"},
         deep={"type": "boolean"}, git_history={"type": "boolean"}, prefix={"type": "string"}),
      ["path"],
      lambda a: _flag_hunt(a["path"], a.get("regex", ""), int(a.get("max_files", 2000)),
                           bool(a.get("deep", True)), bool(a.get("git_history", False)),
                           a.get("prefix", ""))),
+    ("flag_assemble", "Join split flag fragments across text/files: comment prefix plus JS/base64/hex/escape-encoded suffix, or multi-file halves; returns candidates with provenance.",
+     _s(path={"type": "string"}, prefix={"type": "string"}), ["path"],
+     lambda a: _flag_assemble(a["path"], a.get("prefix", ""))),
     ("flag_hash_check", "Compare a candidate's SHA-256 (raw/stripped variants) with hashes from an oracle file or hex string; optionally record the match into a ctf_state dir.",
      _s(candidate={"type": "string"}, oracle={"type": "string"},
         expected_sha256={"type": "string"}, state_dir={"type": "string"}),

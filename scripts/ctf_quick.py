@@ -13,6 +13,16 @@ Subcommands:
     jwt-decode TOKEN      decode a JWT header and payload (no verification)
     jwt-forge             build a token from a JSON payload (HS256/384/512 or none)
     flag-scan DATA|FILE   print distinct flag-shaped candidates
+    flag-assemble SRC     join split flag fragments (comment prefix, JS/b64/hex/escape suffix)
+
+`flag-assemble` takes text, a file, or a directory. It collects unterminated
+prefix fragments (`flag{part1`) and closing fragments (`part2}`), decoding
+base64/hex/escape tokens while searching, and joins opener->closer pairs into
+candidate flags with the location and decoding provenance of both halves.
+
+`auto-decode` also peels JS/Unicode/C escapes (`\\uXXXX`, `\\xNN`), quoted-
+printable, and zero-width-character bitstreams in addition to the classic
+encodings.
 
 Use `--json` for machine-readable output. The flag regex defaults to
 `[A-Za-z0-9_\\-]{2,32}\\{[^{}\\s]{1,256}\\}` and can be overridden with
@@ -32,6 +42,7 @@ import itertools
 import json
 import math
 import os
+import quopri
 import re
 import sys
 import urllib.parse
@@ -209,6 +220,62 @@ def _strict_gzip(s: str) -> bytes:
     return gzip.decompress(s.encode("latin-1"))
 
 
+_ESC_RE = re.compile(
+    r"\\u[0-9a-fA-F]{4}|\\U[0-9a-fA-F]{8}|\\u\{[0-9a-fA-F]{1,6}\}|\\x[0-9a-fA-F]{2}"
+)
+
+_ZW_BITS = {"\u200b": "0", "\u200c": "1", "\u2060": "0", "\ufeff": "1"}
+
+
+def _strict_escapes(s: str) -> bytes:
+    """Decode JS/Unicode/C escapes: \\uXXXX, \\u{XXXX}, \\UXXXXXXXX, \\xNN."""
+    if not _ESC_RE.search(s):
+        raise ValueError
+    out = []
+    pos = 0
+    for m in _ESC_RE.finditer(s):
+        out.append(s[pos:m.start()])
+        tok = m.group(0)
+        cp = int(tok[3:-1] if tok.startswith("\\u{") else tok[2:], 16)
+        if cp > 0x10FFFF:
+            raise ValueError
+        out.append(chr(cp))
+        pos = m.end()
+    out.append(s[pos:])
+    text = "".join(out)
+    if any(0xD800 <= ord(c) <= 0xDFFF for c in text):
+        text = text.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
+    text = text.replace("\\n", "\n").replace("\\r", "\r").replace("\\t", "\t")
+    try:
+        return text.encode("latin-1")
+    except UnicodeEncodeError:
+        return text.encode("utf-8")
+
+
+def _zero_width_bytes(s: str, invert: bool = False) -> bytes:
+    bits = "".join(_ZW_BITS[ch] for ch in s if ch in _ZW_BITS)
+    if invert:
+        bits = bits.translate(str.maketrans("01", "10"))
+    if len(bits) < 8:
+        raise ValueError
+    bits = bits[: len(bits) // 8 * 8]
+    return bytes(int(bits[i:i + 8], 2) for i in range(0, len(bits), 8))
+
+
+def _strict_zero_width(s: str) -> bytes:
+    return _zero_width_bytes(s)
+
+
+def _strict_zero_width_inv(s: str) -> bytes:
+    return _zero_width_bytes(s, invert=True)
+
+
+def _strict_qp(s: str) -> bytes:
+    if not re.search(r"=[0-9A-Fa-f]{2}", s):
+        raise ValueError
+    return quopri.decodestring(s.encode("latin-1"))
+
+
 DECODERS = {
     "base64": _strict_b64,
     "base32": _strict_b32,
@@ -224,6 +291,10 @@ DECODERS = {
     "morse": _strict_morse,
     "zlib": _strict_zlib,
     "gzip": _strict_gzip,
+    "escapes": _strict_escapes,
+    "quoted_printable": _strict_qp,
+    "zero_width": _strict_zero_width,
+    "zero_width_inv": _strict_zero_width_inv,
 }
 
 
@@ -658,6 +729,157 @@ def jwt_forge(payload: dict, alg: str = "HS256", secret: str = "",
 
 # --------------------------------------------------------------------------- CLI
 
+# --------------------------------------------------------------------------- split flag assembly
+
+_FRAG_OPEN_RE = re.compile(r"(?<![A-Za-z0-9_\-])([A-Za-z0-9_\-]{2,32})\{([^{}\s]{0,200})")
+_FRAG_CLOSE_RE = re.compile(r"([^{}\s]{1,200})\}")
+_FRAG_B64_RE = re.compile(r"(?<![A-Za-z0-9+/_\-])[A-Za-z0-9+/_\-]{8,2000}={0,2}(?![A-Za-z0-9+/_\-=])")
+_FRAG_HEX_RE = re.compile(r"(?<![0-9a-fA-F])[0-9a-fA-F]{8,2000}(?![0-9a-fA-F])")
+
+
+def _fragment_sources(text: str):
+    """Yield (text, decoded_from, anchor_offset) views: the raw text, escape-
+    decoded text, and decoded base64/hex tokens that contain a brace fragment.
+    anchor_offset is the token's start in the original text (0 for whole-text
+    views) so fragment positions stay comparable during pairing."""
+    yield text, "", 0
+    if _ESC_RE.search(text):
+        try:
+            dec = _strict_escapes(text).decode("latin-1")
+            if dec != text:
+                yield dec, "escapes", 0
+        except Exception:
+            pass
+    budget = 0
+    for rx, kind in ((_FRAG_B64_RE, "base64"), (_FRAG_HEX_RE, "hex")):
+        for m in rx.finditer(text):
+            if budget >= 80:
+                break
+            tok = m.group(0)
+            if len(tok) > 2000:
+                continue
+            budget += 1
+            try:
+                raw = _strict_b64(tok) if kind == "base64" else bytes.fromhex(tok)
+            except Exception:
+                continue
+            if not raw or len(raw) > 20000:
+                continue
+            txt = raw.decode("latin-1")
+            if "{" in txt or "}" in txt:
+                yield txt, kind, m.start()
+
+
+def _collect_fragments(text: str, where: str, order: int):
+    opens, closes = [], []
+    for src, decoded_from, anchor in _fragment_sources(text):
+        for m in _FRAG_OPEN_RE.finditer(src):
+            if m.end() < len(src) and src[m.end()] == "}":
+                continue  # complete flag, handled by find_flags/flag-scan
+            opens.append({"prefix": m.group(1), "body": m.group(2),
+                          "where": where, "order": order,
+                          "offset": anchor + m.start(),
+                          "decoded_from": decoded_from})
+        for m in _FRAG_CLOSE_RE.finditer(src):
+            seg = src[max(0, m.start() - 80):m.start()]
+            if re.search(r"[A-Za-z0-9_\-]{2,32}\{$", seg):
+                continue  # closing brace of a complete flag
+            closes.append({"body": m.group(1), "where": where, "order": order,
+                           "offset": anchor + m.start(),
+                           "decoded_from": decoded_from})
+    return opens, closes
+
+
+def assemble_flag_fragments(sources, prefer_prefix: str = "") -> list[dict]:
+    """Join split flag fragments from (where, text) sources or a single string.
+
+    Handles the common patterns: an unterminated prefix in an HTML/JS comment
+    joined to a suffix in a nearby line or constant, a suffix hidden in a
+    base64/hex token, escapes, or a second file. Returns candidate flags with
+    each half's location and decoding provenance.
+    """
+    if isinstance(sources, str):
+        sources = [("input", sources)]
+    pat = flag_regex()
+    opens, closes = [], []
+    for order, item in enumerate(sources):
+        where, text = item if isinstance(item, tuple) else ("input", item)
+        o, c = _collect_fragments(text, where, order)
+        opens.extend(o)
+        closes.extend(c)
+    if not opens or not closes:
+        return []
+
+    def pos(it: dict) -> tuple[int, int]:
+        return (it["order"], it["offset"])
+
+    opens.sort(key=pos)
+    closes.sort(key=pos)
+    rows: dict[str, dict] = {}
+    for op in opens[:80]:
+        considered = 0
+        for cl in closes:
+            if pos(cl) <= pos(op):
+                continue
+            same = cl["order"] == op["order"]
+            if not same and considered >= 8:
+                break
+            considered += 1
+            cand = f"{op['prefix']}{{{op['body']}{cl['body']}}}"
+            if len(cand) > 300 or not pat.fullmatch(cand):
+                continue
+            score = 1
+            if looks_like_flag([cand]):
+                score += 3
+            if prefer_prefix and cand.startswith(prefer_prefix):
+                score += 2
+            if same:
+                score += 2
+                dist = cl["offset"] - op["offset"]
+                if dist <= 1000:
+                    score += 1
+                if dist <= 200:
+                    score += 1
+            prev = rows.get(cand)
+            if prev is not None and prev["score"] >= score:
+                continue
+            rows[cand] = {
+                "candidate": cand, "score": score, "prefix": op["prefix"],
+                "parts": [
+                    {"body": op["body"], "where": op["where"], "offset": op["offset"],
+                     "decoded_from": op["decoded_from"] or "raw"},
+                    {"body": cl["body"], "where": cl["where"], "offset": cl["offset"],
+                     "decoded_from": cl["decoded_from"] or "raw"},
+                ],
+            }
+    return sorted(rows.values(), key=lambda r: (-r["score"], r["candidate"]))
+
+
+def load_text_sources(arg: str, max_files: int = 200) -> list[tuple[str, str]]:
+    """Resolve a CLI argument into (where, text) sources: directory, file, or literal."""
+    try:
+        p = Path(arg).expanduser()
+        if p.is_dir():
+            out: list[tuple[str, str]] = []
+            for f in sorted(p.rglob("*")):
+                if len(out) >= max_files:
+                    break
+                if not f.is_file():
+                    continue
+                try:
+                    if f.stat().st_size > 2_000_000:
+                        continue
+                    out.append((str(f.relative_to(p)), f.read_text(errors="replace")))
+                except OSError:
+                    continue
+            return out
+        if p.is_file():
+            return [(p.name, p.read_text(errors="replace"))]
+    except OSError:
+        pass
+    return [("input", arg)]
+
+
 def _print(rows, as_json: bool) -> None:
     """Print a dict/list result as JSON or a compact text rendering."""
     if as_json:
@@ -734,6 +956,11 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("flag-scan")
     p.add_argument("data", help="text or path to a file")
     p.add_argument("--json", action="store_true")
+
+    p = sub.add_parser("flag-assemble")
+    p.add_argument("data", help="text, path to a file, or directory")
+    p.add_argument("--prefix", default="", help="preferred flag prefix (e.g. flag{)")
+    p.add_argument("--json", action="store_true")
     return parser
 
 
@@ -785,6 +1012,19 @@ def main(argv=None) -> int:
                 print(json.dumps({"flags": flags}, indent=2))
             else:
                 print("\n".join(flags) if flags else "no flag-shaped matches")
+        elif args.command == "flag-assemble":
+            rows = assemble_flag_fragments(load_text_sources(args.data), args.prefix)
+            if args.json:
+                print(json.dumps(rows, indent=2))
+            else:
+                for row in rows:
+                    parts = " + ".join(
+                        f"{p['body']!r}@{p['where']}:{p['offset']}"
+                        + (f"[{p['decoded_from']}]" if p["decoded_from"] != "raw" else "")
+                        for p in row["parts"])
+                    print(f"{row['candidate']}  (score {row['score']}; {parts})")
+                if not rows:
+                    print("no assembled flag fragments")
     except (ValueError, OSError, json.JSONDecodeError) as exc:
         print(f"ctf_quick: {exc}", file=sys.stderr)
         return 1

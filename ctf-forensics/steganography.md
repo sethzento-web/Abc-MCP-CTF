@@ -44,6 +44,8 @@ stegseek image.jpg rockyou.txt  # Faster than stegcracker
 # Common weak passphrases: "simple", "password", "123456"
 ```
 
+**Passphrase from filename/context:** when no wordlist fits, derive candidates from the filename, challenge text, and caption words. MCP `steghide_cmd(action="sweep", path="image.jpg", hint_text="<challenge text or a file>")` tries the explicit passphrase, empty, filename stem variants, hint words, and common defaults; it stops on success and scans the extracted payload for flag candidates.
+
 ---
 
 ## Binary Border Steganography

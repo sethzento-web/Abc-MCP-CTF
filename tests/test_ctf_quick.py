@@ -4,6 +4,7 @@ import base64
 import json
 import subprocess
 import sys
+import tempfile
 import unittest
 import zlib
 from pathlib import Path
@@ -128,6 +129,54 @@ class TestFlagScan(unittest.TestCase):
     def test_default_flag_scan(self):
         result = run("flag-scan", "noise flag{quick_scan_ok} more", "--json")
         self.assertEqual(json.loads(result.stdout)["flags"], ["flag{quick_scan_ok}"])
+
+
+class TestEscapedFlagDecoders(unittest.TestCase):
+    def test_decodes_js_unicode_and_hex_escapes(self):
+        for blob, expected in (
+            (r"\u0066\u006c\u0061\u0067{unicode_escape_ok}", "flag{unicode_escape_ok}"),
+            (r"\x66\x6c\x61\x67{hex_escape_ok}", "flag{hex_escape_ok}"),
+        ):
+            result = run("auto-decode", blob, "--json")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            rows = json.loads(result.stdout)
+            self.assertTrue(any(expected in row["flags"] for row in rows), rows)
+
+    def test_decodes_zero_width_bitstream(self):
+        bits = "".join(f"{b:08b}" for b in b"flag{zero_width_ok}")
+        cover = "note" + "".join("\u200b" if c == "0" else "\u200c" for c in bits) + "end"
+        result = run("auto-decode", cover, "--json")
+        rows = json.loads(result.stdout)
+        self.assertTrue(any("flag{zero_width_ok}" in row["flags"] for row in rows), rows)
+
+
+class TestFlagAssemble(unittest.TestCase):
+    def test_assembles_comment_plus_base64_suffix(self):
+        suffix = base64.b64encode(b"part_two}").decode()
+        with tempfile.TemporaryDirectory() as tmp:
+            page = Path(tmp) / "page.html"
+            page.write_text('// <!-- flag{part_one_\nconst hidden = "' + suffix + '";\n')
+            result = run("flag-assemble", str(page), "--json")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            rows = json.loads(result.stdout)
+            self.assertEqual(rows[0]["candidate"], "flag{part_one_part_two}")
+            self.assertEqual(rows[0]["parts"][1]["decoded_from"], "base64")
+
+    def test_assembles_plain_hex_and_directory(self):
+        result = run("flag-assemble", "flag{alpha_ omega}", "--json")
+        self.assertEqual(json.loads(result.stdout)[0]["candidate"], "flag{alpha_omega}")
+        result = run("flag-assemble", "flag{start_" + " " + b"hex_half}".hex(), "--json")
+        self.assertEqual(json.loads(result.stdout)[0]["candidate"], "flag{start_hex_half}")
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "a.txt").write_text("note: flag{first_half_")
+            (d / "b.txt").write_text("second_half}")
+            rows = json.loads(run("flag-assemble", str(d), "--json").stdout)
+            self.assertEqual(rows[0]["candidate"], "flag{first_half_second_half}")
+
+    def test_complete_flags_are_not_split(self):
+        result = run("flag-assemble", "flag{complete_only} end", "--json")
+        self.assertEqual(json.loads(result.stdout), [])
 
 
 def caesar(text: str, shift: int) -> str:

@@ -209,6 +209,7 @@ zsteg image.png              # PNG/BMP analysis
 stegsolve                    # Visual analysis
 ```
 
+- **Steghide passphrase sweep:** if the passphrase is not obvious, `steghide_cmd(action="sweep", path="image.jpg", hint_text="<challenge text or file>")` derives candidates from the filename, hint words and common defaults, stops on success, and scans the payload for flags. See [steganography.md](steganography.md#quick-tools).
 - **Binary border stego:** Black/white pixels in 1px image border encode bits clockwise
 - **FFT frequency domain:** Image data hidden in 2D FFT magnitude spectrum; try `np.fft.fft2` visualization
 - **DTMF audio:** Phone tones encoding data; decode with `multimon-ng -a DTMF`

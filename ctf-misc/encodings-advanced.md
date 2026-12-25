@@ -559,3 +559,31 @@ print(pt)
 **Key insight:** Binary-grid text files are often "render me" puzzles — one pixel per bit, scale by 4-8x so `zbarimg`/`pyzbar` can find the finder patterns. If the decoded bytes are printable-ish but nonsense (e.g. `9YQ8S_VY^`), try short repeating-key XOR with the word `flag`, the CTF name, or `ctf{` — XORing the first 5 bytes of ciphertext with `pctf{` recovers the key immediately.
 
 **References:** Pragyan CTF 2019 — EXORcism, writeup 13835
+
+---
+
+## Escaped and split flag recovery (flag-finding helpers)
+
+Flags in source-like text are often not contiguous and not plain: escapes, zero-width characters, or halves across a comment and a constant. Run the deterministic helpers before hand-decoding.
+
+**Escaped / zero-width encodings.** `scripts/ctf_quick.py auto-decode` (MCP `ctf_auto_decode`; `flag_hunt` deep mode) also peels:
+
+- JS/Unicode/C escapes: `\u0066\u006c\u0061\u0067{...}` and `\x66\x6c\x61\x67{...}`
+- quoted-printable: `=66=6C=61=67{...}`
+- zero-width bitstreams: U+200B/U+2060 = 0, U+200C/U+FEFF = 1 (both polarities tried)
+
+```bash
+python3 scripts/ctf_quick.py auto-decode '\x66\x6c\x61\x67{example}'
+python3 scripts/ctf_quick.py auto-decode '<text containing zero-width chars>'
+```
+
+**Split fragments.** When no complete flag exists, an unterminated prefix fragment (`flag{part1`) may need joining to a suffix fragment (`part2}`) appearing in a later line, a JS constant, a base64/hex token, an escape sequence, or another file:
+
+```bash
+python3 scripts/ctf_quick.py flag-assemble page.html             # text, file, or directory
+python3 scripts/ctf_quick.py flag-assemble ./web/ --json --prefix 'flag{'
+```
+
+Output candidates are ranked with each half's location and decoding provenance (`raw`, `base64`, `hex`, `escapes`). MCP: `flag_assemble(path=..., prefix=...)`. `flag_hunt(..., deep=True)` also follows base64/hex chains up to 4 layers, escaped/zero-width windows, and archives nested inside decoded tokens.
+
+**Workflow:** run `flag_hunt` first; if it reports no complete flag, run `flag_assemble` on the same path; verify any candidate with `verify_flag` / `flag_hash_check` — an assembled flag stays a candidate until the checker accepts it.

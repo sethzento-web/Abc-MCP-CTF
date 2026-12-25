@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import plistlib
@@ -187,6 +188,26 @@ class TestVerifyFlagScoring(unittest.TestCase):
             self.assertNotEqual(dec["status"], "strong_candidate")
             self.assertLess(dec["confidence"], result["confidence"])
 
+    def test_evidence_details_hash_and_notes_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            art = Path(tmp) / "artifact.bin"
+            art.write_bytes(b"\x00\x01flag{provenance_candidate}\x02")
+            out = json.loads(M._verify_flag("flag{provenance_candidate}", [str(art)]))
+            detail = out["evidence_details"][0]
+            self.assertEqual(detail["kind"], "artifact")
+            self.assertTrue(detail["found"])
+            self.assertEqual(detail["sha256"], hashlib.sha256(art.read_bytes()).hexdigest())
+            self.assertEqual(detail["size"], art.stat().st_size)
+            self.assertEqual(detail["offset"], art.read_bytes().find(b"flag{provenance_candidate}"))
+            self.assertEqual(out["status"], "strong_candidate")
+
+            notes = Path(tmp) / "report.md"
+            notes.write_text("I decoded flag{provenance_candidate} from the blob\n")
+            out_notes = json.loads(M._verify_flag("flag{provenance_candidate}", [str(notes)]))
+            self.assertEqual(out_notes["evidence_details"][0]["kind"], "notes")
+            self.assertNotEqual(out_notes["status"], "strong_candidate")
+            self.assertTrue(any("description-only" in r for r in out_notes["reasons"]))
+
 
 class TestFlagHunt(unittest.TestCase):
     def _build_tree(self, tmp: Path) -> None:
@@ -268,6 +289,47 @@ class TestFlagHunt(unittest.TestCase):
             hist = json.loads(M._flag_hunt(str(repo), git_history=True))
             self.assertIn("flag{deleted_git_blob}",
                           {c["flag"] for c in hist["candidates"]})
+
+    def test_hunts_escapes_multilayer_and_decoded_archives(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "esc.txt").write_text(r"\u0066\u006c\u0061\u0067{escape_candidate_111}")
+            inner = base64.b64encode(b"flag{nested_b64_candidate_222}").decode()
+            (d / "nested.txt").write_text("blob: " + base64.b64encode(inner.encode()).decode() + " end")
+            zbuf = io.BytesIO()
+            with zipfile.ZipFile(zbuf, "w") as z:
+                z.writestr("hidden.txt", "flag{nested_zip_candidate_333}")
+            (d / "zipb64.txt").write_text("packed: " + base64.b64encode(zbuf.getvalue()).decode())
+            with zipfile.ZipFile(d / "deep.zip", "w") as z:
+                z.writestr("inner.txt", base64.b64encode(b"flag{zip_deep_candidate_444}").decode())
+            out = json.loads(M._flag_hunt(str(d)))
+            flags = {c["flag"] for c in out["candidates"]}
+            self.assertIn("flag{escape_candidate_111}", flags)
+            self.assertIn("flag{nested_b64_candidate_222}", flags)
+            self.assertIn("flag{nested_zip_candidate_333}", flags)
+            self.assertIn("flag{zip_deep_candidate_444}", flags)
+
+
+class TestFlagAssembleTool(unittest.TestCase):
+    def test_assemble_wrapper_finds_split_flag(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            page = Path(tmp) / "page.html"
+            page.write_text('<!-- flag{alpha_\n<script>const x="'
+                            + base64.b64encode(b"omega}").decode() + '";</script>\n')
+            out = json.loads(M._flag_assemble(str(page)))
+            cands = {c["candidate"] for c in out["candidates"]}
+            self.assertIn("flag{alpha_omega}", cands)
+
+    def test_steghide_sweep_graceful(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            junk = Path(tmp) / "x.jpg"
+            junk.write_bytes(b"not an image")
+            out = M._steghide_cmd("sweep", str(junk), hint_text="password hint")
+            if shutil.which("steghide"):
+                parsed = json.loads(out)
+                self.assertFalse(parsed["found"])
+            else:
+                self.assertIn("not installed", out)
 
 
 class TestFlagHashCheck(unittest.TestCase):

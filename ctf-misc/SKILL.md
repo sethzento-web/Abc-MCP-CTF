@@ -45,13 +45,15 @@ Stalled after three tests? Run the [Hard challenges](../COMPETITION.md#hard-chal
 
 After the exercise: run the [Learning loop](../COMPETITION.md#learning-loop) debrief and record the reusable cue.
 
-One-shot decode helper: `python3 scripts/ctf_quick.py auto-decode '<blob>'` (layered encodings + flag candidates).
+One-shot decode helper: `python3 scripts/ctf_quick.py auto-decode '<blob>'` (layered encodings + flag candidates; also peels JS/Unicode/C escapes, quoted-printable, and zero-width bitstreams).
+Split-flag helper: `python3 scripts/ctf_quick.py flag-assemble <path>` joins an unterminated prefix (`flag{part1`) with a suffix (`part2}`) from a later line, a base64/hex/escape token, or another file. `flag_hunt` deep mode follows multi-layer decodes and decoded archives; see [encodings-advanced.md](encodings-advanced.md#escaped-and-split-flag-recovery-flag-finding-helpers).
 
 ## Fast Pattern Map
 
 | Symptom / clue | Try first | Reference |
 |---|---|---|
 | Several nested encodings | decode layer by layer (`scripts/ctf_quick.py auto-decode`); preserve bytes | [encodings.md](encodings.md), [encodings-advanced.md](encodings-advanced.md) |
+| Flag split across comment/JS/base64 or escaped text | join fragments (`scripts/ctf_quick.py flag-assemble <path>`); auto-decode escapes/zero-width | [encodings-advanced.md](encodings-advanced.md#escaped-and-split-flag-recovery-flag-finding-helpers) |
 | Weird alphabet / custom encoding | identify the alphabet; check UTF-16, pixel, RTF, Verilog | [encodings-advanced.md](encodings-advanced.md) |
 | Restricted Python eval/exec | enumerate allowed globals/builtins; class chains, f-strings | [pyjails.md](pyjails.md) |
 | Restricted bash / shell | builtins, HISTFILE, `bash -v`, ctypes | [bashjails.md](bashjails.md) |
