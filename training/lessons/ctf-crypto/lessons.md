@@ -145,6 +145,7 @@
 - Evidence / verification status: verified; observed_output: A local primitive test showed the patched verifier accepted the forged Blum and RDDH proofs; the relay run took 34 s with 23 primes (product 258 bits) and the server accepted the CRT-recovered 32-byte share and printed its flag. No outside help used.
 - Generalizable rule and prerequisites: When a threshold-ECDSA (MPC-CMP) server omits the gcd(w,N)=1 check in its Paillier-Blum proof, pick N=S*Q with many small primes in S to forge the proof, then send C=Enc(N/p) with an RDDH proof whose challenge is ground to e=0 mod p to leak the key share mod p from the MtA response; CRT over enough primes recovers the share. Read the diff and validate the forged proofs against the real verifier first.
 - Confirmed helpful uses:
+  - 2026-12-25 | DUCTF 2025 good game well played: MPC-CMP co-signer with the Paillier-Blum gcd check removed, recovering the server ECDSA share | observed_output: Applied the lesson's malicious N=S*Q modulus, forged Blum and large-factors proofs, and per-prime RDDH challenge grind to leak the server share mod 23 primes; CRT recovered the 256-bit share, the server accepted it, and the printed 65-character flag's SHA-256 matched flag.sha256 in about 6 s
 
 ## ctf-crypto-2026-12-25-known-key-cmac-forgery-forges-an-rsa-public-modulus - Known-key CMAC forgery forges an RSA public modulus
 - Date: 2026-12-25
