@@ -97,6 +97,7 @@
 - Evidence / verification status: verified; observed_output: Ghidra decompilation exposed Check1..Check4 and Decrypt; Python reimplementation of the DLL's RC4 produced wide expression strings int(KEY[0:4]) and ord(PASSWORD[9]) from embedded blobs; constraint solving yielded a 12-character password; RC4-decrypting the base64 payload produced a readable flag-format plaintext whose SHA-256 matched the workspace oracle.
 - Generalizable rule and prerequisites: When a Python script loads an embedded PE DLL and passes ctypes callbacks that evaluate strings built by the DLL, decompile the check exports, recover the format strings and RC4-obfuscated wide blobs keyed by global state, and reproduce the checks/decryption in Python instead of trying to load the PE on Linux. Prerequisites: exported check functions and a callback that evaluates expressions; verify the recovered candidate against the challenge oracle.
 - Confirmed helpful uses:
+  - 2026-12-25 | DUCTF 2025 bilingual: Python wrapper around an embedded Windows PE DLL with Check1-4 and a native Decrypt, statically reversed on Linux | observed_output: Following the lesson, statically reconstructed Check1-4 (ctypes callback-evaluated expression strings, RC4 blobs keyed from .data state) and recovered check-passing passwords; the RC4-decrypted FLAG blob gave a 61-char DUCTF flag whose SHA-256 matched flag.sha256
 
 ## ctf-reverse-2026-12-24-mingw-pe-trap-functions-hide-byte-shifts-before-aes-cbc - MinGW PE trap functions hide byte shifts before AES-CBC
 - Date: 2026-12-24
