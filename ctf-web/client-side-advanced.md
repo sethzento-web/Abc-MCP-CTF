@@ -23,6 +23,7 @@ Unicode bypass, CSS-only exfiltration, behavioral JS frameworks, timing oracles,
 - [CSP Bypass via Attacker-Controlled Mime Type for Same-Origin Scripts (Midnight Sun CTF Finals 2018)](#csp-bypass-via-attacker-controlled-mime-type-for-same-origin-scripts-midnight-sun-ctf-finals-2018)
 - [React Component State Extraction via __reactInternalInstance$ (RCTF 2018)](#react-component-state-extraction-via-__reactinternalinstance-rctf-2018)
 - [CloudFlare Cache Poisoning via .js Username + Stored Self-XSS (CONFidence 2019 Teaser)](#cloudflare-cache-poisoning-via-js-username--stored-self-xss-confidence-2019-teaser)
+- [JS Safe sentinel split patch and splice-index replay](#js-safe-sentinel-split-patch-and-splice-index-replay)
 
 ---
 
@@ -822,3 +823,14 @@ s.get(f'http://target/profile/{user}')
 - Generalizable rule and prerequisites: When a download helper fetches a caller-controlled URL into a Blob using the response Content-Type and opens the object URL in a new tab, pass a data:text/html URL (base64-encoded to avoid filters) to obtain same-origin script execution in the blob tab. In that script use absolute URLs because relative fetches fail to resolve in a blob document, and read fetch(...).url after a same-origin redirect to capture token query parameters hidden from redirect:manual. Prerequisites: no URL scheme allowlist, HTML MIME type preserved, blob tab allowed, and the privileged session cookie sent to same-origin fetches.
 
 [Verified evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-12-24-blob-xss-via-data-url-in-download-api-leaks-redirect-url-tok---blob-xss-via-data-url-in-download_api-leaks-redirect-url-token).
+
+## JS Safe sentinel split patch and splice-index replay
+
+- Date: 2026-12-28
+- Challenge type: Web: browser JS safe with a DevTools conditional-breakpoint checker, an obfuscated ROT13 and ROT47 pool, and a 49-index splice permutation password
+- Symptom / obstacle: The checker validates the typed flag array by repeatedly comparing characters chosen via Array.splice from a decoded pool; the expected order is an unknown permutation, and ordinary logging is noisy or disturbs checks and step guards.
+- What failed and why: Logging every comparison or guessing from the pool multiset alone is noisy or infeasible; letting split return normal string arrays left the comparisons data-dependent and missed ordering information.
+- What worked: Patched window.flag.split and the String.prototype.split path used on the pool so each returns an array of references to one shared sentinel object: every equality check then succeeds by identity while preserving the checker's side effects, and wrapped the Array.prototype.splice accessor to record the index chosen each iteration (49 indices). Replaying those indices against the decoded ROT13 plus ROT47 pool produced the exact 54-character flag.
+- Generalizable rule and prerequisites: When a JS safe selects expected characters by splice from a pool, patch the split results to references to one shared sentinel object so comparisons pass by identity while preserving side effects, and wrap Array.prototype.splice to record the chosen indices; replay them through the decoded pool to recover the exact password, then verify its hash.
+
+[Verified evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-12-28-js-safe-sentinel-split-patch-and-splice-index-replay---js-safe-sentinel-split-patch-and-splice-index-replay).

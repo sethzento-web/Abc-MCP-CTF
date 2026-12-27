@@ -21,6 +21,7 @@
 - [CairoSVG XXE via Oversized width= (BSidesSF 2019)](#cairosvg-xxe-via-oversized-width-bsidessf-2019)
 - [Bazaar (.bzr) Repository Reconstruction via bzr check Loop (STEM CTF 2019)](#bazaar-bzr-repository-reconstruction-via-bzr-check-loop-stem-ctf-2019)
 - [Duplicate query param HPP passes membership auth](#duplicate-query-param-hpp-passes-membership-auth)
+- [PDO emulated-prepare NUL backtick break and COALESCE alias](#pdo-emulated-prepare-nul-backtick-break-and-coalesce-alias)
 
 See also: [server-side-advanced.md](server-side-advanced.md) for Part 1 (ExifTool DjVu, Go rune/byte, ZIP symlink, path traversal bypasses, Nginx alias, Unicode homoglyph, Ruby Regexp.escape, /dev/fd, Flask/Werkzeug debug, XXE DTD filter bypass, %2f bypass). See also: [server-side-advanced-2.md](server-side-advanced-2.md) for Part 2. See also: [server-side-advanced-3.md](server-side-advanced-3.md) for Part 3.
 
@@ -542,3 +543,14 @@ for R in $(bzr log --line | awk '{print $1}'); do bzr diff -r$((R-1))..$R; done
 - Generalizable rule and prerequisites: When an Express endpoint reads an id from a query parameter and duplicate keys become an array, test HTTP parameter pollution with the session's own id plus the target id: an any-element membership auth check can pass while the independent lookup returns the target. Prerequisites: duplicate query keys parse as an array, auth tests membership, and the data lookup resolves from the same list; test both orders to distinguish any-element auth from first/last parsing.
 
 [Verified evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-12-25-duplicate-query-param-hpp-passes-membership-auth---duplicate-query-param-hpp-passes-membership-auth).
+
+## PDO emulated-prepare NUL backtick break and COALESCE alias
+
+- Date: 2026-12-28
+- Challenge type: Web: PHP 8.4 app using PDO MySQL emulated prepares behind a signed JSON API and nginx rewrite routing; nginx traversal leaks config, NUL-in-backtick SQLi leaks a glob flag path
+- Symptom / obstacle: Injection must work through bound placeholders in PDO emulated prepares where the driver parses SQL text client-side, and the identifier is wrapped in backticks; nginx decodes the URI an extra time.
+- What failed and why: Simple quote or comment injection fails because bound values are escaped and the identifier is backtick-quoted; single URL encoding is only decoded once by the router, so it does not reach the SQL parser as a NUL.
+- What worked: Source audit showed PDO emulated prepares and the driver's mysql_sql_parser: ANYNOEOF is 001-377, so a raw NUL prematurely ends a backtick identifier, letting a following fake question-mark placeholder get bound while a trailing comment character hides the real placeholder. PDO's own closing quote then opens a string that swallows the NUL until a raw quote in another URL field closes it; using COALESCE(NULL,0x<hex>,'<junk>') AS '''' returns the chosen value under a quote-named derived column so the mutated identifier resolves. Double URL encoding turns %2500 into the NUL after nginx's extra URI decode; with the leaked HMAC secret this returned imagedir glob:///flag-* and the randomized flag filename.
+- Generalizable rule and prerequisites: When a PHP app uses PDO MySQL emulated prepares, study the driver's SQL parser: a raw NUL can terminate a backtick identifier early so a following bind placeholder is substituted while a trailing comment hides the real one; PDO's closing quote can be closed by a raw quote from another parameter, and COALESCE(NULL,0x<hex>,'<junk>') AS '''' can alias a chosen value under a quoted derived column name.
+
+[Verified evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-12-28-pdo-emulated-prepare-nul-backtick-break-and-coalesce-alias---pdo-emulated-prepare-nul-backtick-break-and-coalesce-alias).
