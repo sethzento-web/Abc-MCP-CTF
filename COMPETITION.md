@@ -128,6 +128,13 @@ checked. Follow the active harness's tool names, permissions, and model choices.
   `flag_assemble`, `revshell_payload`, `dtmf_decode`, `esolang_decode`, `extract_endpoints`, `app_inspect`, `http_race`; prompt `ctftools:solve_challenge`).
   Prefer one structured MCP call over a chain of shell dumps; fall back to CLI tools
   if a server is down (`opencode mcp list`).
+- MCP activity viewer: each MCP server is wrapped with
+  `python3 scripts/mcp_proxy.py --name <server> -- <command>`, which forwards
+  stdio unchanged and appends JSONL events (tool, redacted args/preview, duration,
+  ok, result size) to `~/.local/share/opencode/mcp-activity/events.jsonl`.
+  `python3 scripts/mcp_watch.py` serves a local dashboard at
+  http://127.0.0.1:8787 (polling JSON at `/api/activity`). Flags in previews are
+  redacted to `<FLAG>`; disable or remove the wrapper prefix to opt out.
 - Challenge images: when a challenge ships a `Dockerfile`/`docker-compose.yml`, run
   it instead of emulating host versions: `python3 scripts/ctf_docker.py up <dir>`
   (builds and starts the compose services, then shows ports), `ps`, `logs [svc]`,

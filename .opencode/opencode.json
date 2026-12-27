@@ -51,12 +51,22 @@
       "radare2": {
         "type": "local",
         "command": [
+          "python3",
+          "{env:HOME}/.config/opencode/ctf-skills/scripts/mcp_proxy.py",
+          "--name",
+          "radare2",
+          "--",
           "r2mcp"
         ]
       },
       "playwright": {
         "type": "local",
         "command": [
+          "python3",
+          "{env:HOME}/.config/opencode/ctf-skills/scripts/mcp_proxy.py",
+          "--name",
+          "playwright",
+          "--",
           "npx",
           "-y",
           "@playwright/mcp@latest",
@@ -67,6 +77,11 @@
       "ghidra": {
         "type": "local",
         "command": [
+          "python3",
+          "{env:HOME}/.config/opencode/ctf-skills/scripts/mcp_proxy.py",
+          "--name",
+          "ghidra",
+          "--",
           "{env:HOME}/.ctf-tools/ghidra-mcp-venv/bin/ghidra-mcp",
           "--headless",
           "--extension-jar",
@@ -87,12 +102,22 @@
         "type": "local",
         "command": [
           "python3",
+          "{env:HOME}/.config/opencode/ctf-skills/scripts/mcp_proxy.py",
+          "--name",
+          "ctftools",
+          "--",
+          "python3",
           "{env:HOME}/.config/opencode/ctf-skills/scripts/ctf_mcp_server.py"
         ]
       },
       "gdb": {
         "type": "local",
         "command": [
+          "python3",
+          "{env:HOME}/.config/opencode/ctf-skills/scripts/mcp_proxy.py",
+          "--name",
+          "gdb",
+          "--",
           "python3",
           "{env:HOME}/.config/opencode/ctf-skills/scripts/gdb_mcp_server.py"
         ]
