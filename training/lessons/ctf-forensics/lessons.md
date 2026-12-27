@@ -87,6 +87,8 @@
 ## ctf-forensics-2026-12-05-rendered-pdf-glyphs-beat-text-extraction-when-fonts-remap - Rendered PDF glyphs beat text extraction when fonts remap
 - Evidence / verification status: verified; observed_output: Four renderers agreed on the visible word; pdftotext and the content stream gave a different word at the same position; the rendered word was the one required for the vault passphrase that completed scrypt and decrypted the vault on the first attempt (flag not stored).
 - Promoted to: [PDF glyph counterexample](../../../ctf-forensics/steganography.md#rendered-pdf-glyphs-vs-text-extraction)
+- Confirmed helpful uses:
+  - 2026-12-27 | read the circled passphrase word from a triage board PDF | observed_output: crops from pdftoppm, pdftocairo, mutool draw, and gs all rendered the same word inside the red ellipse while pdftotext gave a different decoy word at those coordinates, and the rendered word completed the vault passphrase that passed AES-GCM authentication
 
 ## ctf-forensics-2026-12-05-firefox-metamask-srp-from-createnewvaultandrestore-structure - Firefox MetaMask SRP from createNewVaultAndRestore structured clone
 - Evidence / verification status: verified; accepted_submission: The quiz service accepted the extension name, first-visit epoch, extension UUID, account name, SRP, miner binary path, Monero address and image text, then returned its flag.
