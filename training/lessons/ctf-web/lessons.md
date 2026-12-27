@@ -194,6 +194,8 @@
 ## ctf-web-2026-12-24-blob-xss-via-data-url-in-download-api-leaks-redirect-url-tok - Blob XSS via data URL in download_api leaks redirect URL token
 - Evidence / verification status: verified; observed_output: The report was accepted by /report; the external callback received the admin download token and then the admin export JSON from the admin browser; a direct /api/userdata request with that token returned HTTP 200 with the admin export containing the flag (redacted). A local Chromium replica reproduced the data-URL fetch, same-origin blob script execution, and token read from response.url.
 - Promoted to: [Blob XSS via data URL in download_api leaks redirect URL token](../../../ctf-web/client-side-advanced.md#blob-xss-via-data-url-in-download_api-leaks-redirect-url-token)
+- Confirmed helpful uses:
+  - 2026-12-27 | Data-export service: blob XSS through a reported /download link to the admin export | observed_output: A local Chromium replica ran the data-URL blob script with a member session; the reported /download?download_api=data:text/html URL executed in the admin bot (HeadlessChrome 151), and the tunnel callback received the admin X-Download-Token and the admin export JSON; replaying the token against /api/userdata returned HTTP 200 with the export containing the flag.
 
 ## ctf-web-2026-12-25-attacker-selected-serializer-triggers-a-readobject-gadget-in - Attacker-selected serializer triggers a readObject gadget in patched CoreNLP
 - Date: 2026-12-25
