@@ -20,6 +20,7 @@
 - [AMQP/TLS Interception via sslsplit + arpspoof (TAMUctf 2019)](#amqptls-interception-via-sslsplit--arpspoof-tamuctf-2019)
 - [CairoSVG XXE via Oversized width= (BSidesSF 2019)](#cairosvg-xxe-via-oversized-width-bsidessf-2019)
 - [Bazaar (.bzr) Repository Reconstruction via bzr check Loop (STEM CTF 2019)](#bazaar-bzr-repository-reconstruction-via-bzr-check-loop-stem-ctf-2019)
+- [Duplicate query param HPP passes membership auth](#duplicate-query-param-hpp-passes-membership-auth)
 
 See also: [server-side-advanced.md](server-side-advanced.md) for Part 1 (ExifTool DjVu, Go rune/byte, ZIP symlink, path traversal bypasses, Nginx alias, Unicode homoglyph, Ruby Regexp.escape, /dev/fd, Flask/Werkzeug debug, XXE DTD filter bypass, %2f bypass). See also: [server-side-advanced-2.md](server-side-advanced-2.md) for Part 2. See also: [server-side-advanced-3.md](server-side-advanced-3.md) for Part 3.
 
@@ -530,3 +531,14 @@ for R in $(bzr log --line | awk '{print $1}'); do bzr diff -r$((R-1))..$R; done
 - Generalizable rule and prerequisites: nginx `rewrite ... $request_uri last` can be abused with an absolute-form empty-path target (GET http://host?/static/../file) so the rewritten URI begins /index.php?; unanchored static location regexes then allow .. traversal and source disclosure. With a leaked HMAC key, chain a double-encoding nginx decode into PDO emulated-prepare NUL-in-identifier + comment injection to alter bound values or return glob:// paths, then read the named file.
 
 [Verified evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-12-24-nginx-request-uri-rewrite-traversal-and-pdo-nul-identifier-i---nginx-request_uri-rewrite-traversal-and-pdo-nul-identifier-injection).
+
+## Duplicate query param HPP passes membership auth
+
+- Date: 2026-12-25
+- Challenge type: Express web app with a per-user card and note API
+- Symptom / obstacle: Direct requests for another staff member's card returned 403. The hidden `GET /api/users` query-parameter handler looked identical to the `/api/users/:id` route when called without an id (401 anonymous, 403 with a session), so the query API was easy to miss. Single `user_id` values also returned 403 unless they matched the session user.
+- What failed and why: Path-id tampering failed: query/body/header overrides, method override, signup mass assignment, email-shape collisions, SQL/NoSQL injection payloads, and the path-id coercion mismatch all failed. The numeric mismatch (auth via JS Number, lookup via SQLite-like numeric affinity) only yielded null for hex/octal/binary and Unicode-whitespace forms; local checks showed no Number-valid string can make strict numeric affinity match a different positive id. The `/api/users?user_id=` route needed a paced route scan and was initially mistaken for the empty-id path route.
+- What worked: `GET /api/users?user_id=<SELF_ID>&user_id=<TARGET_ID>` returned HTTP 200 with the target card and its note. Express parses duplicate query keys into an array; the auth check accepted the array because it contained the session id, while the lookup resolved the other id (lowest matching record). Reversing the parameter order returned the same target, and the result reproduced with a second independent session. The query key was `user_id`.
+- Generalizable rule and prerequisites: When an Express endpoint reads an id from a query parameter and duplicate keys become an array, test HTTP parameter pollution with the session's own id plus the target id: an any-element membership auth check can pass while the independent lookup returns the target. Prerequisites: duplicate query keys parse as an array, auth tests membership, and the data lookup resolves from the same list; test both orders to distinguish any-element auth from first/last parsing.
+
+[Verified evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-12-25-duplicate-query-param-hpp-passes-membership-auth---duplicate-query-param-hpp-passes-membership-auth).

@@ -11,6 +11,7 @@
 - [JWT Balance Replay (MetaShop Pattern)](#jwt-balance-replay-metashop-pattern)
 - [JWE Token Forgery with Exposed Public Key (UTCTF 2026)](#jwe-token-forgery-with-exposed-public-key-utctf-2026)
 - [AES Cookie Length-Field Truncation + CRC32 Swap (DefCamp 2018)](#aes-cookie-length-field-truncation--crc32-swap-defcamp-2018)
+- [Go uint16 session length overflow forges admin claims](#go-uint16-session-length-overflow-forges-admin-claims)
 
 For general auth bypass, access control, and session attacks, see [auth-and-access.md](auth-and-access.md). For OAuth/OIDC, SAML, CI/CD credential theft, and infrastructure auth attacks, see [auth-infra.md](auth-infra.md).
 
@@ -222,3 +223,14 @@ print(sess.get("http://target/admin").text)
 **Key insight:** CRC32 is a checksum, not a message authentication code — it is linear, so flipping any bit in the ciphertext and recomputing the CRC yields a still-"valid" cookie. Combined with a length field that tells the parser how many bytes to decode, the attacker can truncate (or extend) the plaintext at any point. Audit cookies that decrypt to a length-prefixed payload and watch for the signature algorithm: if it is `crc32`, `adler32`, `md5`, or anything that is not an HMAC/AEAD, assume forgery.
 
 **References:** DefCamp CTF Qualification 2018 — Get Admin, writeup 11430
+
+## Go uint16 session length overflow forges admin claims
+
+- Date: 2026-12-27
+- Challenge type: Web: Go Gin app signing user-chosen emails with a custom gzip plus HMAC-SHA256 session token whose email length prefix is a uint16
+- Symptom / obstacle: The admin password is random per start and only login issues tokens with IsAdmin=false, yet the flag sits in the admin's email behind GET /emails which needs an admin claim in a signed token.
+- What failed and why: Editing the token breaks the HMAC, and the random admin password cannot be guessed. A naive overlong email was rejected or just produced an invalid token until the exact serialized layout and the validator's unlimited email length were accounted for.
+- What worked: SessionSerializer writes len(email) as a little-endian uint16 while the validator's isEmail is regex-only with no length cap, and decoding reads Email, then 8-byte Expiry, then IsAdmin and ignores trailing bytes. Registering with a 65552-byte email structured as the admin email (16 bytes) followed by eight bytes for a far-future expiry, a t for IsAdmin true, and filler passes validation and is signed. The serialized length wraps to 16, so /emails decodes Email as the admin address, a huge Expiry and IsAdmin true, and returns the admin email containing the FLAG env value.
+- Generalizable rule and prerequisites: When a custom token serializer writes a string length as a narrow integer (e.g. uint16) while the request validator accepts unbounded strings, try an overflowing-length string so the signed token decodes as a chosen short prefix followed by attacker-controlled bytes for the next fields (expiry, role, flags); check whether trailing bytes are ignored.
+
+[Verified evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-12-27-go-uint16-session-length-overflow-forges-admin-claims---go-uint16-session-length-overflow-forges-admin-claims).

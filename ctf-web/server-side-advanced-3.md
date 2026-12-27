@@ -10,6 +10,7 @@ CVE-era and 2018-era advanced server-side techniques (CSAW, 35C3, ASIS, PlaidCTF
 - [`gopher://` No-Host URL Scheme Bypass (35C3 2018)](#gopher-no-host-url-scheme-bypass-35c3-2018)
 - [SSRF Credential Leak via Attacker-Specified Outbound URL (ASIS Finals 2018)](#ssrf-credential-leak-via-attacker-specified-outbound-url-asis-finals-2018)
 - [Reverse-Proxy X-Forwarded-For Rewriting and Duplicate Headers (DUCTF 2025 sodium)](#reverse-proxy-x-forwarded-for-rewriting-and-duplicate-headers-ductf-2025-sodium)
+- [Pound dead-backend timer needs dynamic backends and client retries](#pound-dead-backend-timer-needs-dynamic-backends-and-client-retries)
 
 ---
 
@@ -134,3 +135,14 @@ Authorization: Basic YmlnYnJvdGhlcjo0UWozcmM0WmhOUUt2N1J6
 **Key insight:** real Pound 4.15 appends the client address to a supplied `X-Forwarded-For` (one spoofed `127.0.0.1` becomes `127.0.0.1, <client>` and fails an exact-match allowlist). Send a decoy first `X-Forwarded-For` header plus a second `X-Forwarded-For: 127.0.0.1`: Pound edits only the first header, and a dict comprehension over the duplicate headers in h11 keeps the last value (`127.0.0.1`). Then add the leaked `auth-key` header. A single-header mock proxy hides this behaviour - test against the real proxy.
 
 **Leak leave-behind:** avoid sending `Connection: close` on requests the service logs; h11 logs its state braces (`{CLIENT: MUST_CLOSE, ...}`) into the debug log, which breaks a later second-order `str.format(config=config)` leak with `KeyError`.
+
+## Pound dead-backend timer needs dynamic backends and client retries
+
+- Date: 2026-12-25
+- Challenge type: Web: real Pound 4.15 reverse proxy in front of a Flask app and a single-threaded h11 RPC whose backend was briefly down; exploit tolerates proxy errors
+- Symptom / obstacle: The exploit chain worked only intermittently: after an early connection failure the proxy returned 502/503/504 for every request even once the backend had restarted, and the challenge hint mentioned patience.
+- What failed and why: Treating proxy 503 responses as final failed; also a locally built Pound configured without dynamic backends never resurrected the marked-dead backend because backend reference counting was a no-op.
+- What worked: Real Pound 4.15 marks a backend dead on connect failure and returns 503 until its periodic Alive probe (30 s default) succeeds and logs a resurrected message; that path needs ENABLE_DYNAMIC_BACKENDS (the handout Dockerfile installs libadns for it). The exploit retried 502/503/504 and connection errors with 5 s sleeps for up to about 95 s, kept the client socket timeout above the RPC's own 10 s accept timeout, and avoided client connection headers that poison the logged template.
+- Generalizable rule and prerequisites: When a reverse proxy keeps returning 502/503/504 after a backend restart, check whether it marked the backend dead and only resurrects on a periodic Alive probe (Pound defaults to 30 s and needs dynamic backends compiled in); retry with sleeps longer than that interval instead of failing, and keep client timeouts above single-threaded backend accept timeouts.
+
+[Verified evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-12-25-pound-dead-backend-timer-needs-dynamic-backends-and-client-r---pound-dead-backend-timer-needs-dynamic-backends-and-client-retries).

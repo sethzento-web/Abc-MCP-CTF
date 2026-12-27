@@ -29,6 +29,7 @@
 - [EXIF ImageDescription Shell Injection via exiftool (OTW Advent 2018)](#exif-imagedescription-shell-injection-via-exiftool-otw-advent-2018)
 - [.phar Extension Bypass for PHP Upload Blacklists (35C3 2018)](#phar-extension-bypass-for-php-upload-blacklists-35c3-2018)
 - [vsftpd 2.3.4 Smiley-Face Backdoor (P.W.N. CTF 2018)](#vsftpd-234-smiley-face-backdoor-pwn-ctf-2018)
+- [Huffman-coded JPEG entropy polyglot survives an upload re-encode](#huffman-coded-jpeg-entropy-polyglot-survives-an-upload-re-encode)
 
 For injection attacks (SQLi, SSTI, SSRF, XXE, command injection, PHP type juggling, PHP file inclusion), see [server-side.md](server-side.md). For deserialization attacks (Java, Pickle) and race conditions, see [server-side-deser.md](server-side-deser.md). For CVE-specific exploits, path traversal bypasses, Flask/Werkzeug debug, and other advanced techniques, see [server-side-advanced.md](server-side-advanced.md).
 
@@ -834,3 +835,14 @@ nc target 6200
 - Generalizable rule and prerequisites: When a save or score import service evaluates official-client validation logic, recover the binary format from the client and test any client-supplied logic field as a code sink; check the Lua globals for os, io, and debug before assuming a sandbox.
 
 [Verified evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-12-20-client-supplied-lua-save-logic-executed-server-side---client-supplied-lua-save-logic-executed-server-side).
+
+## Huffman-coded JPEG entropy polyglot survives an upload re-encode
+
+- Date: 2026-12-25
+- Challenge type: Web image CDN: uploads are re-encoded server-side to JPEG and served from an asset route whose Content-Type can be overridden by a hidden query parameter
+- Symptom / obstacle: Uploads were normalized by the server (image library open, convert to RGB, resize, re-encode as JPEG), so metadata and appended HTML were stripped and the classic trailer-after-EOI JPEG+HTML polyglot could not survive; the asset route still accepted a type query parameter that served the stored JPEG bytes as text/html, so the payload had to live inside the re-encoded JPEG itself.
+- What failed and why: Appending HTML after EOI, EXIF or comment metadata, and filename tricks did not survive the re-encode; only the pixel data of the saved JPEG is influenced by the uploaded image.
+- What worked: Rebuilt the exact JPEG the pipeline produces (same dimensions, quality and sampling), parsed its quantization and Huffman tables, and ran a bit-exact DP over state (bit position, component, coefficient index) to select Huffman symbols whose code bits spell the HTML payload while amplitude bits consume the rest. Rejected any symbol path whose blocks leave IDCT gamut 0..255; searched semantics-preserving payload encodings (shorter JS, attribute quoting, HTML numeric entities such as &#106;) because each bit-string variant has different gamut luck. The uploaded asset's served bytes equaled the local design and requesting it with the type query parameter executed the svg onload handler in Chromium.
+- Generalizable rule and prerequisites: When an upload pipeline re-encodes images it destroys metadata and trailing-data polyglots; instead embed the payload in the JPEG entropy-coded scan data by fitting Huffman-coded symbols to the desired bits while keeping the IDCT inside gamut, and search HTML-encoded variants of the same JS to find a feasible bit pattern. Prerequisites: know the exact encoder parameters so a local replica matches the served bytes, and a response path that parses the bytes as HTML.
+
+[Verified evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-12-25-huffman-coded-jpeg-entropy-polyglot-survives-an-upload-re-en---huffman-coded-jpeg-entropy-polyglot-survives-an-upload-re-encode).
