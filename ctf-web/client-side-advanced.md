@@ -25,6 +25,7 @@ Unicode bypass, CSS-only exfiltration, behavioral JS frameworks, timing oracles,
 - [CloudFlare Cache Poisoning via .js Username + Stored Self-XSS (CONFidence 2019 Teaser)](#cloudflare-cache-poisoning-via-js-username--stored-self-xss-confidence-2019-teaser)
 - [JS Safe sentinel split patch and splice-index replay](#js-safe-sentinel-split-patch-and-splice-index-replay)
 - [Postviewer SCF preview salt leak and Firefox Math.random prediction](#postviewer-scf-preview-salt-leak-and-firefox-mathrandom-prediction)
+- [Chrome Postviewer salt leak and V8 Math.random final race](#chrome-postviewer-salt-leak-and-v8-mathrandom-final-race)
 
 ---
 
@@ -846,3 +847,14 @@ s.get(f'http://target/profile/{user}')
 - Generalizable rule and prerequisites: For a browser vault that previews files through hash-derived iframe origins with per-render random salts: leak a salt through the shim-to-blob double-load race while congesting the event loop, recover Firefox Math.random state from its base36 53-bit outputs to predict future salts, and plant a cycling cached file whose id equals a predicted 50-character salt with replaceState to the target preview URL, so the later same-salt render posts the flag body to that same-origin document. Run the attacker page on a different site than the target and stop cycling before navigating to a different salt.
 
 [Verified evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-12-25-postviewer-scf-preview-salt-leak-and-firefox-math-random-pre---postviewer-scf-preview-salt-leak-and-firefox-mathrandom-prediction).
+
+## Chrome Postviewer salt leak and V8 Math.random final race
+
+- Date: 2026-12-28
+- Challenge type: Web: Google CTF 2025 Postviewer v5² (main Chrome variant), a Node/Express file vault with hash-derived safe-content-frame iframe origins, per-render salts from Math.random, and a Puppeteer admin bot holding the 110-character flag file
+- Symptom / obstacle: The flag file lives in the bot's origin IndexedDB and is previewed through an iframe whose hostname is a hash of the product, a fresh per-render random salt, and the page origin. The app posts the file body to that iframe under the same-origin policy, but the attacker cannot name the random salt origin or read the cross-origin frame directly; Chrome differs from the Firefox variant.
+- What failed and why: Guessing the random salt or reading the cross-origin frame fails. A naive cycling blob document misses onmessage and can cancel later navigations, and triggering the flag hash while the Bootstrap modal hide handler runs clears the hash synchronously. The synchronously posted 20MB file also needs pacing so the shim's MessagePort reply is delayed until the leak blob loads.
+- What worked: Planted a cycling cached blob document at a known SCF origin and shared a cached=false 20MB HTML file while pacing synchronous slow-loop messages; multiple stale document.open load events force repeated 20MB posts to the shim, delaying its MessagePort reply until the leak blob document loads at the random salt origin and its load fires safeFrameLoaded again, leaking {body, salt}. Inverted five base36 Math.random chunks with GF(2) Gaussian elimination over unknown chunk boundaries anchored to absolute call index 5*attempt to recover V8's 128-bit xorshift128 state and predict a future 50-character salt. Planted a cached file whose id equals that salt, serialized filler renders, and triggered #file-<flagId> during a fresh Bootstrap modal show transition so hide.bs.modal does not clear the hash; the cycling document reinstalled window.onmessage each cycle and exfiltrated the 110-byte body with a keepalive fetch.
+- Generalizable rule and prerequisites: For hash-origin safe-content-frame vault challenges, leak a random salt by congesting the shim reply with a huge cached=false body and stale document.open load events so the blob document receives the postMessage; recover V8 xorshift128 Math.random state via GF(2) over base36 outputs with unknown boundaries, predict a 50-character salt, plant a cached file with that id, and trigger the flag render during a modal transition while a cycling document reinstalls onmessage and exfiltrates with keepalive fetch.
+
+[Verified evidence](../training/lessons/ctf-web/lessons.md#ctf-web-2026-12-28-chrome-postviewer-salt-leak-and-v8-math-random-final-race---chrome-postviewer-salt-leak-and-v8-mathrandom-final-race).
