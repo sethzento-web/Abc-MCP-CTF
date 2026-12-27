@@ -45,6 +45,8 @@
 ## ctf-web-2026-11-25-devtools-conditional-breakpoint-source-injection - DevTools conditional breakpoint source injection
 - Evidence / verification status: verified; observed_output: In Chromium 142 via Playwright/CDP, after anti(debug) the patched page's global leak held 49 characters whose SHA-256 matched the challenge metadata flag exactly, and window.success was true; a second run that used string accumulation instead of console.log reproduced the same match.
 - Promoted to: [DevTools conditional breakpoint source injection](../../../ctf-web/client-side-advanced.md#devtools-conditional-breakpoint-source-injection)
+- Confirmed helpful uses:
+  - 2026-12-28 | DevTools breakpoint-condition injection via a checker source interpolation for js-safe-6 | observed_output: In headless Chromium 156 via CDP Runtime.evaluate('anti(debug)', includeCommandLineAPI=true), the injected condition executed the checker and window.success became true, recording 49 expected characters; the reconstructed 54-character flag's SHA-256 matched flag.sha256
 
 ## ctf-web-2026-11-25-unicode-filler-and-asi-change-javascript-assignment-targets - Unicode filler and ASI change JavaScript assignment targets
 - Evidence / verification status: verified; observed_output: The decoded 49-character pool was a permutation of the recovered password and passed the unlock character-class check; applying only ROT47 produced a non-matching multiset.
