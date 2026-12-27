@@ -67,6 +67,59 @@ def _knowledge_brief(query: str = "", path: str = "", category: str = "all",
         return json.dumps({"error": f"knowledge_brief failed: {exc}"})
 
 
+def _dispatch_packet(category: str, objective: str, path: str = "", query: str = "",
+                     state_dir: str = "", limit: int = 6) -> str:
+    """Render a subagent dispatch packet with an auto knowledge brief."""
+    if not isinstance(objective, str) or not objective.strip():
+        return "objective is required"
+    try:
+        mod = _brief_mod()
+        brief = mod.build_brief((query or objective).strip(), path or None,
+                                category or "all", max(1, int(limit)))
+    except Exception as exc:
+        return f"knowledge brief failed: {exc}"
+    lines = [f"Objective: {objective.strip()}"]
+    if path:
+        lines.append(f"Artifacts: {path}")
+    lines.append("")
+    lines.append("Knowledge brief (auto):")
+    feats = brief.get("features", {})
+    if feats.get("categories"):
+        lines.append("  suggested categories: " + ", ".join(feats["categories"]))
+    lessons = brief.get("lessons", [])[:max(1, int(limit))]
+    if lessons:
+        lines.append("  Lessons (verified first; open only the matching sections):")
+        for hit in lessons:
+            tag = "verified" if hit.get("verified") else "unverified"
+            lines.append(
+                f"  - [{tag}] {hit.get('lesson_id')} ({hit.get('category')}) -> "
+                f"{hit.get('file')}#{hit.get('anchor')} line {hit.get('line')}")
+    if brief.get("rules"):
+        lines.append("  Matching Learned rules:")
+        for rule in brief["rules"][:4]:
+            lines.append(f"  - [{rule.get('category')}] {str(rule.get('rule', ''))[:240]}")
+    if brief.get("references"):
+        lines.append("  Reference sections:")
+        for hit in brief["references"][:4]:
+            lines.append(
+                f"  - {hit.get('heading')} ({hit.get('category')}) -> "
+                f"{hit.get('file')}#{hit.get('anchor')}")
+    if state_dir:
+        state_packet = _state_packet(state_dir, 1200)
+        if state_packet and not state_packet.startswith("not found"):
+            lines.append("")
+            lines.append("State packet:")
+            lines.append(state_packet[:1400])
+    lines.extend([
+        "",
+        "Scope/rules: work only inside the workspace; do not read upstream repos or"
+        " writeups; do not web-search for the challenge or its solution; verify"
+        " candidates against the oracle; do not modify the learning repo.",
+        "Return: STATUS / FLAG / EVIDENCE / ARTIFACTS / NEXT / LESSONS",
+    ])
+    return "\n".join(lines)[:7000]
+
+
 def _quick_mod():
     """Lazily load scripts/ctf_quick.py in-process (shared decoders/assembler)."""
     global _QUICK_MOD
@@ -3033,6 +3086,14 @@ TOOLS = [
         limit={"type": "integer"}), [],
      lambda a: _knowledge_brief(a.get("query", ""), a.get("path", ""),
                                 a.get("category", "all"), int(a.get("limit", 6)))),
+    ("dispatch_packet", "Build a ready subagent dispatch packet: objective, auto knowledge brief (lessons/rules/references), optional ctf_state packet, and scope/return contract.",
+     _s(category={"type": "string"}, objective={"type": "string"},
+        path={"type": "string"}, query={"type": "string"},
+        state_dir={"type": "string"}, limit={"type": "integer"}),
+     ["category", "objective"],
+     lambda a: _dispatch_packet(a["category"], a["objective"], a.get("path", ""),
+                                a.get("query", ""), a.get("state_dir", ""),
+                                int(a.get("limit", 6)))),
     ("scope_check", "Check hosts against CTF_SCOPE with the scope helper.",
      _s(hosts={"type": "string"}, scope={"type": "string"}), ["hosts"],
      lambda a: _scope_check(a["hosts"], a.get("scope", ""))),

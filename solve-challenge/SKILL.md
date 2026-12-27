@@ -24,7 +24,8 @@ At triage, run the automatic knowledge briefing first: `knowledge_brief` MCP
 tool or `python3 scripts/knowledge_brief.py --query '<description>' --path <challenge>`
 (extracts artifact/category hints and returns ranked lessons, promoted
 reference sections, and Learned rules — carry the top lesson ids into the
-dispatch packet). Use `python3 scripts/lookup_knowledge.py '<symptom>' --category <skill> --limit 5`
+dispatch packet; the `dispatch_packet` MCP tool renders this packet for you,
+optionally embedding a `ctf_state` packet). Use `python3 scripts/lookup_knowledge.py '<symptom>' --category <skill> --limit 5`
 for follow-up symptoms (verified lessons included by default;
 add `--scope lessons` or `--scope refs` to narrow), and `python3 scripts/ctf_state.py`
 (`init`, `observe`, `candidate`, `verify`, `route`, `routes`, `packet`,

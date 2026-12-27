@@ -523,3 +523,27 @@ class TestKnowledgeBriefTool(unittest.TestCase):
             out = json.loads(M._challenge_triage(str(d)))
             self.assertIn("knowledge_brief", out)
             self.assertIn("lessons", out["knowledge_brief"])
+
+
+class TestDispatchPacketTool(unittest.TestCase):
+    def test_dispatch_packet_with_brief_and_state(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp) / "solve"
+            M._ctf_state("init", "--dir", str(state), "--mode", "FAST",
+                         "--objective", "audio test")
+            pkt = M._dispatch_packet("ctf-misc", "Solve audio tone challenge", "",
+                                     "audio wav tone frequency bursts", str(state), 3)
+            self.assertIn("Objective: Solve audio tone challenge", pkt)
+            self.assertIn("Knowledge brief (auto)", pkt)
+            self.assertIn("fixed-grid-pure-tone-bursts", pkt)
+            self.assertIn("State packet:", pkt)
+            self.assertIn("Return: STATUS", pkt)
+
+    def test_dispatch_packet_requires_objective(self):
+        self.assertIn("objective is required", M._dispatch_packet("ctf-web", ""))
+
+    def test_dispatch_packet_no_state(self):
+        pkt = M._dispatch_packet("ctf-web", "Solve web xss challenge", "", "xss csrf", "", 2)
+        self.assertIn("Objective: Solve web xss challenge", pkt)
+        self.assertNotIn("State packet:", pkt)
+        self.assertNotIn("objective is required", pkt)
