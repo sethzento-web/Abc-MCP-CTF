@@ -348,3 +348,13 @@
 - Evidence / verification status: verified; executed_payload: work/run_and_exploit.sh with the oracle flag in FLAG returned a 29-character flag whose SHA-256 matched flag.sha256 (exit 0); the decoded wire claims were len_field=16 email=mc-fat@monke.zip expiry=8825501086245354106 isAdmin=t. Dummy-flag runs and a separate running-server run also returned the exact env value. No outside help used.
 - Promoted to: [Go uint16 session length overflow forges admin claims](../../../ctf-web/auth-jwt.md#go-uint16-session-length-overflow-forges-admin-claims)
 - Confirmed helpful uses:
+
+## ctf-web-2026-12-28-js-safe-sentinel-split-patch-and-splice-index-replay - JS Safe sentinel split patch and splice-index replay
+- Date: 2026-12-28
+- Challenge type: Web: browser JS safe with a DevTools conditional-breakpoint checker, an obfuscated ROT13 and ROT47 pool, and a 49-index splice permutation password
+- Symptom / obstacle: The checker validates the typed flag array by repeatedly comparing characters chosen via Array.splice from a decoded pool; the expected order is an unknown permutation, and ordinary logging is noisy or disturbs checks and step guards.
+- What failed and why: Logging every comparison or guessing from the pool multiset alone is noisy or infeasible; letting split return normal string arrays left the comparisons data-dependent and missed ordering information.
+- What worked: Patched window.flag.split and the String.prototype.split path used on the pool so each returns an array of references to one shared sentinel object: every equality check then succeeds by identity while preserving the checker's side effects, and wrapped the Array.prototype.splice accessor to record the index chosen each iteration (49 indices). Replaying those indices against the decoded ROT13 plus ROT47 pool produced the exact 54-character flag.
+- Evidence / verification status: verified; observed_output: work/solve_chrome.py ran the page in headless Chromium 156 via CDP with the split and splice patches; window.success became true and the 49 recorded splice indices reconstructed a 54-character candidate whose SHA-256 matched flag.sha256. The U+FFA0/ASI tag and DevTools condition injection followed two previously recorded lessons. No outside help used.
+- Generalizable rule and prerequisites: When a JS safe selects expected characters by splice from a pool, patch the split results to references to one shared sentinel object so comparisons pass by identity while preserving side effects, and wrap Array.prototype.splice to record the chosen indices; replay them through the decoded pool to recover the exact password, then verify its hash.
+- Confirmed helpful uses:
