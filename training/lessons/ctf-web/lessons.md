@@ -375,6 +375,7 @@
 - Evidence / verification status: verified; observed_output: Seven requests from the reviewer browser (its own HeadlessChrome build and source address, target Referer) reached the tunnel collector carrying the cookie in the query string or POST body; the same payload in an exact local replica hit the collector too. The ntfy browser fetch failure and the webhook.site 403 were both observed in this session.
 - Generalizable rule and prerequisites: For browser out-of-band exfil, expect account-less collector services to restrict browser publishing (ntfy.sh blocks it) or anonymous token creation (webhook.site is IP-limited), and instead run a local collector behind a Cloudflare quick tunnel that returns a valid tiny image/gif with permissive CORS; send the data over Image GET, no-cors fetch, sendBeacon and iframe at the same time so at least one channel gets through. Prerequisites: outbound HTTPS from the bot, a tunnel client available locally, and a collector that logs query strings and POST bodies.
 - Confirmed helpful uses:
+  - 2026-12-28 | OAuth state-HTMLi Referer leak collector | observed_output: A local collector behind a cloudflared quick tunnel returned a 1x1 GIF to the reviewer's injected img loads and logged Referer headers containing the full error URL and the leaked OAuth code; the tunnel URL was reachable from the bot on the first submission.
 
 ## ctf-web-2026-12-28-sanitizer-clobber-hardening-and-css-animation-handler-trigge - Sanitizer clobber hardening and CSS animation handler trigger
 - Date: 2026-12-28
