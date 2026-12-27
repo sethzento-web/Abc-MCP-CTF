@@ -99,6 +99,7 @@
 - Evidence / verification status: verified; observed_output: WAV frame count divided exactly into 1727 bursts of 600 samples at 75 ms period; FFT of each burst yielded 26 quantized frequencies mapping to A–Z; decoded text contained the flag phrase; its normalized candidate SHA-256 matched the workspace flag.sha256 oracle.
 - Generalizable rule and prerequisites: For an audio puzzle, check whether total samples divide evenly into fixed-period bursts; if so, measure the dominant frequency per window and look for a quantized alphabet (the header symbols can confirm the mapping). Ignore inter-burst filter ringing and unrelated background text; verify the decoded flag's normalized casing/separator form against the checker or hash oracle. Prerequisites: deterministic tone bursts and a segmentable periodic grid.
 - Confirmed helpful uses:
+  - 2026-12-27 | DUCTF 2025 beepbeep: stereo WAV of 1727 fixed-grid pure-tone bursts encoding a monologue that contains the flag | observed_output: Per-burst FFT on the 600-sample (75 ms period) grid yielded 26 pure tones at 1000-3500 Hz mapped to A-Z; decoding all bursts recovered the monologue and the 35-character candidate inside it, whose SHA-256 matched the corrected flag.sha256. The initial 96-character oracle was wrong because the challenge manifest stored the flag as a dict (content plus case_insensitive data) and had been stringified
 
 ## ctf-misc-2026-12-25-game-recording-submitted-to-remote-server-puts-flag-outside - Game recording submitted to remote server puts flag outside the handout
 - Date: 2026-12-25
