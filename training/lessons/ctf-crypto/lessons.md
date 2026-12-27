@@ -226,3 +226,13 @@
 - Evidence / verification status: verified; observed_output: test_primitives.py showed the patched libcosigner verifiers accepted the forged Blum, Ring-Pedersen, large-factors and RDDH proofs; exploit.py against the local challenge recovered and submitted the 256-bit share and the printed 65-character flag had SHA-256 equal to flag.sha256 (6.3 s, oracle_match=True). Earlier TCP/socat dummy runs succeeded in about 9 s. No outside help used.
 - Generalizable rule and prerequisites: To speed up forged Fiat-Shamir proofs whose challenge is ground to a congruence, choose trivial commitment parameters (for example Ring-Pedersen n=2^1023+1, s=t=1, constant commitments) and degenerate witnesses that remove exponentiations from the verification equation, and grind with batched Jacobian group additions plus batch inversion; cache the expensive modulus setup.
 - Confirmed helpful uses:
+
+## ctf-crypto-2026-12-27-dot-padded-hint-string-decodes-as-a-5x13-column-transpositio - Dot-padded hint string decodes as a 5x13 column transposition
+- Date: 2026-12-27
+- Challenge type: Riddle hint on a Flask page: dot-separated letter string hiding the entry parameter
+- Symptom / obstacle: The page ended with a 65-glyph line mixing uppercase letters, a question mark, and middle dots that looked like word separators; splitting on the dots produced gibberish.
+- What failed and why: Reading the 65 glyphs as 5 rows of 13 (the wrong orientation) produced gibberish, and the dot-separated chunks had lengths 6,1,1,6,6,3,0,0,... with no readable words.
+- What worked: Because 65 = 5 x 13, laid the 65 glyphs in 13 rows of 5 and read down each column: dot cells became word spaces and the text read TO GET TO KING MINOS YOU MUST FIRST MAKE USE OF THE ?KEY, meaning the key query parameter; ?key={{7*7}} then returned 49 (Flask SSTI). No outside references were used.
+- Evidence / verification status: verified; observed_output: The column-wise read of the 5x13 layout produced the readable sentence containing the ?KEY phrase, and the ?key={{7*7}} request returned 49 while a plain key value was echoed literally.
+- Generalizable rule and prerequisites: When a hint string of letters plus padding or separator glyphs has a length that factors into a small rectangle (here 65 = 5x13), lay it out in rows and read down the columns (or along the rows) as a columnar transposition; padding glyphs become word spaces, and a literal ?KEY phrase can mean the request query parameter. Prerequisites: the length factors into plausible dimensions and one orientation yields readable text.
+- Confirmed helpful uses:
