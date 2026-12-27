@@ -120,3 +120,70 @@ def test_dashboard_serves_page_and_activity(tmp_path):
         httpd.shutdown()
         httpd.server_close()
         thread.join(timeout=5)
+
+
+def _make_agent_db(path: Path) -> None:
+    import sqlite3
+    import time as _time
+    now = int(_time.time() * 1000)
+    conn = sqlite3.connect(path)
+    conn.execute("""create table session_v2(
+        id text, parent_id text, title text, agent text, model text, directory text,
+        time_created integer, time_updated integer, time_busy integer, time_idle integer,
+        tokens_input integer, tokens_output integer, tokens_reasoning integer, cost real,
+        time_archived integer)""")
+    conn.execute("create table session_message(id text, session_id text, type text, time_created integer, data text)")
+    conn.execute("create table session_part(message_id text, session_id text, ord integer, type text, time_created integer, time_updated integer, data text)")
+    model = json.dumps({"id": "m1", "providerID": "p", "variant": "max"})
+    conn.executemany("insert into session_v2 values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [
+        ("s1", None, "Root task", "ctf-leader", model, "/x", now - 1000, now, 0, 0, 1000, 200, 0, 0.0, None),
+        ("s2", "s1", "Solve web", "ctf-web", model, "/x", now - 900, now - 100, 0, 0, 500, 100, 0, 0.0, None),
+        ("s3", None, "Old task", "ctf-pwn", model, "/x", now - 9 * 86400000, now - 9 * 86400000, 0, 0, 1, 1, 0, 0.0, None),
+    ])
+    conn.executemany("insert into session_message values (?,?,?,?,?)", [
+        ("m1", "s1", "user", now, "{}"), ("m2", "s1", "assistant", now, "{}"),
+        ("m3", "s2", "assistant", now, "{}"),
+    ])
+    conn.executemany("insert into session_part values (?,?,?,?,?,?,?)", [
+        ("m2", "s1", 1, "tool", now, now,
+         json.dumps({"name": "shell", "state": {"status": "completed",
+                                                  "input": {"command": "echo DUCTF{secret}"}}})),
+        ("m3", "s2", 1, "tool", now, now - 100,
+         json.dumps({"name": "http_request", "state": {"status": "running",
+                                                        "input": {"url": "http://example.test/"}}})),
+        ("m3", "s2", 2, "text", now, now, "{}"),
+    ])
+    conn.commit()
+    conn.close()
+
+
+def test_agent_data_and_http(tmp_path):
+    db = tmp_path / "opencode.db"
+    _make_agent_db(db)
+    data = mcp_watch.load_agent_data(db, days=7, limit=100)
+    assert "error" not in data
+    assert [s["id"] for s in data["sessions"]] == ["s1", "s2"]
+    assert data["stats"]["roots"] == 1 and data["stats"]["subagents"] == 1
+    assert data["stats"]["messages"] == 3 and data["stats"]["tool_calls"] == 2
+    child = next(s for s in data["sessions"] if s["id"] == "s2")
+    assert child["parent_id"] == "s1" and child["agent"] == "ctf-web" and child["model"] == "m1#max"
+    tools = data["recent_tools"]
+    assert {t["tool"] for t in tools} == {"shell", "http_request"}
+    shell = next(t for t in tools if t["tool"] == "shell")
+    assert shell["status"] == "completed" and "<FLAG>" in shell["preview"]
+    assert "secret" not in json.dumps(data)
+
+    httpd = mcp_watch.make_server("127.0.0.1", 0, tmp_path / "log.jsonl", db)
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    base = f"http://127.0.0.1:{httpd.server_address[1]}"
+    try:
+        page = urllib.request.urlopen(base + "/agents", timeout=10).read().decode()
+        assert "Agents &amp; Subagents" in page
+        payload = json.loads(urllib.request.urlopen(base + "/api/agents?days=7", timeout=10).read())
+        assert payload["stats"]["sessions"] == 2
+        assert any(s["id"] == "s2" for s in payload["sessions"])
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        thread.join(timeout=5)

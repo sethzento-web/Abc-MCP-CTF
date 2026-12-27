@@ -135,6 +135,10 @@ checked. Follow the active harness's tool names, permissions, and model choices.
   `python3 scripts/mcp_watch.py` serves a local dashboard at
   http://127.0.0.1:8787 (polling JSON at `/api/activity`). Flags in previews are
   redacted to `<FLAG>`; disable or remove the wrapper prefix to opt out.
+  The `/agents` page (JSON `/api/agents`) reads OpenCode's SQLite store
+  read-only (`opencode.db`, override `--db`) and shows the leader/subagent
+  session tree (agent, model, messages, tool calls, tokens, live status) plus
+  recent tool calls.
 - Challenge images: when a challenge ships a `Dockerfile`/`docker-compose.yml`, run
   it instead of emulating host versions: `python3 scripts/ctf_docker.py up <dir>`
   (builds and starts the compose services, then shows ports), `ps`, `logs [svc]`,
