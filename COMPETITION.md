@@ -55,6 +55,13 @@ checked. Follow the active harness's tool names, permissions, and model choices.
   (verified lessons are boosted; `--scope refs|lessons` narrows);
   then read only those sections. `scripts/token_audit.py` reports each
   skill's SKILL.md and reference sizes plus a rough token estimate.
+- At triage run the automatic knowledge briefing:
+  `python3 scripts/knowledge_brief.py --query '<description>' --path <challenge>`
+  (MCP: `knowledge_brief`). It extracts artifact/category hints and returns
+  ranked lessons (verified first), promoted reference sections (so promotion
+  stubs stay visible), and matching Learned rules; carry the top lesson ids
+  into the dispatch packet. `challenge_triage(path)` embeds a compact
+  `knowledge_brief` preview (`suggested_categories`, top lessons, top rules).
 - For multi-stage work keep a durable challenge graph with
   `python3 scripts/ctf_state.py init --dir solve --mode FAST|EXPERT`, then
   `goal`, `intent` (add/start/done/release = claims), `fact`, `hint`,
@@ -109,12 +116,12 @@ checked. Follow the active harness's tool names, permissions, and model choices.
   `get_program_info` / `decompile_function` / `get_xrefs_*` / `list_functions`;
   one binary at a time), `gdb` (pwndbg in Docker: `gdb_batch`, `pwndbg_triage`,
   `gdb_version`; paths under /tmp or $HOME), `playwright` (browser), and `ctftools`
-  (96 tools: `ctf_auto_decode`, `ctf_flag_scan`, JWT/cyclic XOR/Caesar/Vigenere/hash-id,
+  (97 tools: `ctf_auto_decode`, `ctf_flag_scan`, JWT/cyclic XOR/Caesar/Vigenere/hash-id,
   `rsa_solve`, `rsa_common_modulus`, `rsa_shared_prime`, `rsa_hastad`, `hash_crack`,
   `pcap_summary`/`pcap_http`/`pcap_dns`/`pcap_stream`, `volatility`, `zip_inspect`,
   `zip_crack`, `image_analyze`, `stego_lsb_scan`, `image_bitplanes`, `extract_strings`,
   `hexdump`, `http_request`/`web_recon`/`nmap_scan`/`sqlmap_scan` (scope-gated),
-  `dns_lookup`, `lookup_knowledge`, `scope_check`, `binary_info`, `toolchain_status`,
+  `dns_lookup`, `lookup_knowledge`, `knowledge_brief`, `scope_check`, `binary_info`, `toolchain_status`,
   `run_tool`, `run_python`, `binwalk_scan`, `zsteg_scan`, `steghide_cmd`, `foremost_carve`,
   `sleuthkit_cmd`, `pngcheck_scan`, `qr_decode`, `searchsploit_search`, `whatweb_scan`,
   `wafw00f_scan`, `dig_lookup`, `ffuf_fuzz`, `tool_inventory`, `rop_gadgets`, `one_gadget`,

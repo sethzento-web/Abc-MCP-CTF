@@ -20,8 +20,12 @@ For a user-assigned practice exercise, consult the [practice reference](../train
 Before touching a live target, follow the [engagement policy](../training/ENGAGEMENT.md)
 for scope confirmation and event rules.
 
-Use `python3 scripts/lookup_knowledge.py '<symptom>' --category <skill> --limit 5`
-to load only matching reference sections (verified lessons included by default;
+At triage, run the automatic knowledge briefing first: `knowledge_brief` MCP
+tool or `python3 scripts/knowledge_brief.py --query '<description>' --path <challenge>`
+(extracts artifact/category hints and returns ranked lessons, promoted
+reference sections, and Learned rules — carry the top lesson ids into the
+dispatch packet). Use `python3 scripts/lookup_knowledge.py '<symptom>' --category <skill> --limit 5`
+for follow-up symptoms (verified lessons included by default;
 add `--scope lessons` or `--scope refs` to narrow), and `python3 scripts/ctf_state.py`
 (`init`, `observe`, `candidate`, `verify`, `route`, `routes`, `packet`,
 `snapshot`, `status`) to keep `solve/STATE.md` for multi-stage work
@@ -33,8 +37,10 @@ add `--scope lessons` or `--scope refs` to narrow), and `python3 scripts/ctf_sta
    and limits.
 2. Fingerprint files with `file *`, `strings -a | head`, `xxd | head`, and
    `binwalk -e`; connect once to any remote service.
-3. Pick a primary category from the file type and keywords; load only that
-   skill and its matching reference files.
+3. Run `knowledge_brief` on the description and challenge path; capture its
+   suggested categories and top lesson ids. Pick a primary category from the
+   file type and keywords; load only that skill and its matching reference
+   files.
 4. Follow the [shared workflow](../COMPETITION.md#solver) and bound each
    experiment before running it.
 

@@ -504,3 +504,22 @@ class TestSolverTools(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestKnowledgeBriefTool(unittest.TestCase):
+    def test_knowledge_brief_tool(self):
+        out = json.loads(M._knowledge_brief("audio wav tone frequency bursts", "", "", 3))
+        self.assertIn("brief", out)
+        self.assertIn("text", out)
+        self.assertIn("# Knowledge brief", out["text"])
+        ids = [h.get("lesson_id", "") for h in out["brief"]["lessons"]]
+        self.assertTrue(any("fixed-grid-pure-tone" in i for i in ids), ids)
+
+    def test_challenge_triage_includes_brief(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "clip.wav").write_bytes(b"RIFF....WAVE")
+            (d / "README.md").write_text("audio tone frequency bursts")
+            out = json.loads(M._challenge_triage(str(d)))
+            self.assertIn("knowledge_brief", out)
+            self.assertIn("lessons", out["knowledge_brief"])

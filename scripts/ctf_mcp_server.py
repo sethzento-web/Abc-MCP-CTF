@@ -36,11 +36,35 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 QUICK = ROOT / "scripts" / "ctf_quick.py"
 LOOKUP = ROOT / "scripts" / "lookup_knowledge.py"
+BRIEF = ROOT / "scripts" / "knowledge_brief.py"
 SCOPE = ROOT / "scripts" / "ctf_scope.py"
 STATE = ROOT / "scripts" / "ctf_state.py"
 FLAG_RE = re.compile(os.environ.get("CTF_FLAG_REGEX", r"[A-Za-z0-9_\-]{2,32}\{[^{}\s]{1,256}\}"))
 
 _QUICK_MOD = None
+_BRIEF_MOD = None
+
+
+def _brief_mod():
+    """Lazily load scripts/knowledge_brief.py in-process."""
+    global _BRIEF_MOD
+    if _BRIEF_MOD is None:
+        spec = importlib.util.spec_from_file_location("knowledge_brief_mod", BRIEF)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _BRIEF_MOD = mod
+    return _BRIEF_MOD
+
+
+def _knowledge_brief(query: str = "", path: str = "", category: str = "all",
+                     limit: int = 6) -> str:
+    try:
+        mod = _brief_mod()
+        brief = mod.build_brief(query, path or None, category or "all", max(1, int(limit)))
+        payload = {"brief": brief, "text": mod.format_brief(brief)}
+        return json.dumps(payload, ensure_ascii=False)[:9000]
+    except Exception as exc:  # pragma: no cover - defensive tool boundary
+        return json.dumps({"error": f"knowledge_brief failed: {exc}"})
 
 
 def _quick_mod():
@@ -2213,6 +2237,22 @@ def _challenge_triage(path: str, max_files: int = 400) -> str:
     next_steps += ["call flag_hunt(path) for a full ranked candidate sweep",
                    "read the description and record the flag format",
                    "dispatch to the suggested specialist after a 3-minute triage"]
+    brief_mini: dict = {}
+    try:
+        bmod = _brief_mod()
+        bb = bmod.build_brief((desc or "")[:900], str(root), "all", 3)
+        brief_mini = {
+            "suggested_categories": bb.get("features", {}).get("categories", []),
+            "lessons": [
+                {"id": h.get("lesson_id"), "verified": bool(h.get("verified")),
+                 "category": h.get("category"), "file": h.get("file"),
+                 "line": h.get("line")}
+                for h in bb.get("lessons", [])[:3]
+            ],
+            "rules": [r.get("rule", "")[:180] for r in bb.get("rules", [])[:2]],
+        }
+    except Exception:
+        brief_mini = {}
     out = {
         "root": str(root),
         "file_count": len(file_rows),
@@ -2225,6 +2265,7 @@ def _challenge_triage(path: str, max_files: int = 400) -> str:
         "flag_hint": flag_hint,
         "oracle_files": oracle,
         "suggested_categories": cats,
+        "knowledge_brief": brief_mini,
         "flag_hunt_preview": hunt,
         "next": next_steps[:4],
     }
@@ -2987,6 +3028,11 @@ TOOLS = [
     ("lookup_knowledge", "Search the CTF skill reference files for a symptom/technique.",
      _s(query={"type": "string"}, category={"type": "string"}, limit={"type": "integer"}), ["query"],
      lambda a: _lookup(a["query"], a.get("category", "all"), int(a.get("limit", 5)))),
+    ("knowledge_brief", "Auto knowledge briefing: extract features from the description/artifacts and return ranked lessons, promoted reference sections, and Learned rules.",
+     _s(query={"type": "string"}, path={"type": "string"}, category={"type": "string"},
+        limit={"type": "integer"}), [],
+     lambda a: _knowledge_brief(a.get("query", ""), a.get("path", ""),
+                                a.get("category", "all"), int(a.get("limit", 6)))),
     ("scope_check", "Check hosts against CTF_SCOPE with the scope helper.",
      _s(hosts={"type": "string"}, scope={"type": "string"}), ["hosts"],
      lambda a: _scope_check(a["hosts"], a.get("scope", ""))),
