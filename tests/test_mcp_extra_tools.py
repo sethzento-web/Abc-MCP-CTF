@@ -372,6 +372,27 @@ class TestFlagHashCheck(unittest.TestCase):
             self.assertTrue(st["candidates"][0]["verified"])
             self.assertEqual(st["candidates"][0]["value"], candidate)
 
+    def test_hash_match_case_insensitive_meta(self):
+        candidate = "flag{MixedCaseValue}"
+        h = hashlib.sha256(candidate.encode()).hexdigest()
+        folded_h = hashlib.sha256(candidate.casefold().encode()).hexdigest()
+        with tempfile.TemporaryDirectory() as tmp:
+            oracle = Path(tmp) / "flag.sha256"
+            oracle.write_text(h + "\n")
+            meta = Path(tmp) / "flag.meta.json"
+            meta.write_text(json.dumps({
+                "length": len(candidate),
+                "sha256": h,
+                "case_insensitive": True,
+                "sha256_folded": folded_h,
+            }))
+            out = json.loads(M._flag_hash_check("FLAG{mixedcasevalue}", oracle=str(oracle)))
+            self.assertTrue(out["match"])
+            self.assertEqual(out["matched_variant"], "raw_casefold")
+            self.assertTrue(out["case_insensitive"])
+            out2 = json.loads(M._flag_hash_check("FLAG{other}", oracle=str(oracle)))
+            self.assertFalse(out2["match"])
+
 
 class TestChallengeTriage(unittest.TestCase):
     def test_bundle_summary(self):

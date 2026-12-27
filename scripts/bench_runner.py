@@ -45,6 +45,17 @@ def run_case(challenge: Path, solver: str, timeout: float,
             "solved": False,
         }
     oracle = oracle_path.read_text(encoding="utf-8").strip().lower()
+    folded_oracle = ""
+    meta_path = challenge / "flag.meta.json"
+    if meta_path.is_file():
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8", errors="replace"))
+        except (OSError, ValueError):
+            meta = {}
+        if isinstance(meta, dict) and meta.get("case_insensitive"):
+            folded = str(meta.get("sha256_folded", "")).strip().lower()
+            if re.fullmatch(r"[0-9a-f]{64}", folded):
+                folded_oracle = folded
     env = os.environ.copy()
     env["CTF_CHALLENGE_DIR"] = str(challenge.resolve())
     start = time.monotonic()
@@ -71,7 +82,11 @@ def run_case(challenge: Path, solver: str, timeout: float,
         output = stdout
     duration = round(time.monotonic() - start, 2)
     candidates = flag_regex.findall(output)
-    solved = any(sha256(candidate) == oracle for candidate in candidates)
+    solved = any(
+        sha256(candidate) == oracle
+        or (folded_oracle and sha256(candidate.casefold()) == folded_oracle)
+        for candidate in candidates
+    )
     return {
         "id": challenge.name,
         "skipped": False,

@@ -2007,6 +2007,7 @@ def _flag_hash_check(candidate: str, oracle: str = "", expected_sha256: str = ""
                      state_dir: str = "") -> str:
     c = candidate.strip()
     exp: set[str] = set()
+    folded_exp: set[str] = set()
     if expected_sha256:
         exp.update(h.lower() for h in _HASH64_RE.findall(expected_sha256))
     if oracle:
@@ -2014,6 +2015,16 @@ def _flag_hash_check(candidate: str, oracle: str = "", expected_sha256: str = ""
         try:
             if p.is_file():
                 exp.update(h.lower() for h in _HASH64_RE.findall(p.read_text(errors="replace")))
+                meta_path = p.with_name("flag.meta.json")
+                if meta_path.is_file():
+                    try:
+                        meta = json.loads(meta_path.read_text(errors="replace"))
+                    except (OSError, ValueError):
+                        meta = {}
+                    if isinstance(meta, dict) and meta.get("case_insensitive"):
+                        folded = str(meta.get("sha256_folded", "")).strip().lower()
+                        if re.fullmatch(r"[0-9a-f]{64}", folded):
+                            folded_exp.add(folded)
             else:
                 found = [h.lower() for h in _HASH64_RE.findall(str(oracle))]
                 if not found:
@@ -2031,12 +2042,17 @@ def _flag_hash_check(candidate: str, oracle: str = "", expected_sha256: str = ""
         seen.add(s)
         h = hashlib.sha256(s.encode("utf-8", "surrogatepass")).hexdigest()
         variants.append({"variant": name, "len": len(s), "sha256": h, "match": h in exp})
+        if folded_exp:
+            hf = hashlib.sha256(s.casefold().encode("utf-8", "surrogatepass")).hexdigest()
+            variants.append({"variant": name + "_casefold", "len": len(s),
+                             "sha256": hf, "match": hf in folded_exp})
     matched = next((v for v in variants if v["match"]), None)
     payload = {"match": matched is not None,
                "matched_variant": matched["variant"] if matched else None,
                "candidate_len": len(c),
                "expected_hash_count": len(exp),
-               "variants": variants[:4]}
+               "case_insensitive": bool(folded_exp),
+               "variants": variants[:8]}
     if matched and state_dir:
         cand_id = _ctf_state("candidate", "--dir", state_dir, "--value", c,
                              "--origin", "hash_oracle").strip()

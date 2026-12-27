@@ -61,3 +61,38 @@ def test_bench_runner_fail_under(tmp_path):
         text=True,
     )
     assert result.returncode == 1
+
+
+def test_bench_runner_honors_case_insensitive_meta(tmp_path):
+    challenges = tmp_path / "challenges"
+    directory = challenges / "ci"
+    directory.mkdir(parents=True)
+    flag = "flag{CaseSensitive}"
+    folded = flag.casefold()
+    (directory / "flag.sha256").write_text(sha256(flag) + "\n")
+    (directory / "flag.meta.json").write_text(json.dumps({
+        "length": len(flag),
+        "sha256": sha256(flag),
+        "case_insensitive": True,
+        "sha256_folded": sha256(folded),
+    }))
+    solver = "python3 -c \"print('FLAG{CASESENSITIVE}')\""
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--challenges", str(challenges),
+         "--solver", solver, "--json"],
+        capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["solved"] == 1
+
+    # Without the sidecar the case-sensitive oracle rejects the variant.
+    plain = tmp_path / "plain" / "ci"
+    plain.mkdir(parents=True)
+    (plain / "flag.sha256").write_text(sha256(flag) + "\n")
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--challenges", str(tmp_path / "plain"),
+         "--solver", solver, "--json"],
+        capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["solved"] == 0
