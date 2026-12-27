@@ -51,6 +51,8 @@
 ## ctf-web-2026-11-25-unicode-filler-and-asi-change-javascript-assignment-targets - Unicode filler and ASI change JavaScript assignment targets
 - Evidence / verification status: verified; observed_output: The decoded 49-character pool was a permutation of the recovered password and passed the unlock character-class check; applying only ROT47 produced a non-matching multiset.
 - Promoted to: [Unicode filler and ASI variant](../../../ctf-web/client-side.md#jsfuck-decoding)
+- Confirmed helpful uses:
+  - 2026-12-28 | U+FFA0 identifier plus ASI defined the global ROT13 tag and the untagged pool used ROT47 for js-safe-6 | observed_output: Decoding the U+FFA0-tagged ROT13 literal then outer ROT47 yielded the 49-character pool; replaying the recorded splice indices through it produced the exact 54-character raw flag whose SHA-256 matched flag.sha256
 
 ## ctf-web-2026-11-25-python-object-graph-copy-pollutes-flask-secret-key - Python object graph copy pollutes Flask SECRET_KEY
 - Evidence / verification status: verified; observed_output: In the challenge's Flask app, the POST changed app.config['SECRET_KEY'] to the chosen value (checked in-process), and a cookie forged with that value received HTTP 200 from /play instead of the unauthenticated redirect.
