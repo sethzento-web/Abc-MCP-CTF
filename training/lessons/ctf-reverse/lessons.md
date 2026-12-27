@@ -129,6 +129,7 @@
 - Evidence / verification status: verified; observed_output: Demangled Swift symbols exposed specialized closures naming the inlined password checker; objdump at the closure recovered string literals, hash constants, and linear constraints; the reconstructed candidate passed all constraint checks and its SHA-256 matched flag.sha256.
 - Generalizable rule and prerequisites: For a Swift crackme, demangle all symbols including specialized closures (they retain parent function names and reveal inlined validators), then read small-string immediates as little-endian bytes with the length in the upper bits of the second word. Reconstruct the flag wrapper exactly (suffix/punctuation may be unusual) and verify the candidate against the checker or hash oracle. Prerequisites: Swift runtime symbols present and the binary can be disassembled statically.
 - Confirmed helpful uses:
+  - 2026-12-28 | DUCTF 2025 SwiftPasswordManager ClickMe: disabled Flag button action closure decode | observed_output: Calling the bundled libswiftCore swift_demangle over the unstripped binary exposed the ContentView.body button closures; objdump recovered the Flag small-string immediate, the .disabled(true) call, and the action closure decoding 72 bytes, and the reconstructed flag candidate's SHA-256 matched flag.sha256
 
 ## ctf-reverse-2026-12-25-game-stat-block-permutation-keys-an-aes-flag-behind-a-reacha - Game stat-block permutation keys an AES flag behind a reachable-score predicate
 - Date: 2026-12-25
