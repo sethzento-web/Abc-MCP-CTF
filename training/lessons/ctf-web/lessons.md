@@ -379,6 +379,7 @@
 - Generalizable rule and prerequisites: For browser out-of-band exfil, expect account-less collector services to restrict browser publishing (ntfy.sh blocks it) or anonymous token creation (webhook.site is IP-limited), and instead run a local collector behind a Cloudflare quick tunnel that returns a valid tiny image/gif with permissive CORS; send the data over Image GET, no-cors fetch, sendBeacon and iframe at the same time so at least one channel gets through. Prerequisites: outbound HTTPS from the bot, a tunnel client available locally, and a collector that logs query strings and POST bodies.
 - Confirmed helpful uses:
   - 2026-12-28 | OAuth state-HTMLi Referer leak collector | observed_output: A local collector behind a cloudflared quick tunnel returned a 1x1 GIF to the reviewer's injected img loads and logged Referer headers containing the full error URL and the leaked OAuth code; the tunnel URL was reachable from the bot on the first submission.
+  - 2026-12-28 | Malformed-SVG admin-bot cookie exfil (DryClean) | observed_output: The admin bot loaded the uploaded malformed SVG and hit a cloudflared quick-tunnel collector over three channels (image GET, sendBeacon POST, keepalive fetch) within the same second; the query and POST body carried the FLAG cookie, and a synchronous same-origin upload drop also stored the cookie in the app rack.
 
 ## ctf-web-2026-12-28-sanitizer-clobber-hardening-and-css-animation-handler-trigge - Sanitizer clobber hardening and CSS animation handler trigger
 - Date: 2026-12-28
