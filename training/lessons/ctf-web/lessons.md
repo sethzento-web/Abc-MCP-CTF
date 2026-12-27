@@ -59,6 +59,7 @@
 - Promoted to: [Writable-object-graph copy variant](../../../ctf-web/server-side.md#python-strformat-attribute-traversal-plaidctf-2017)
 - Confirmed helpful uses:
   - 2026-12-23 | DUCTF 2025 web sodium (hard): second-order str.format injection leaking the RPC FLAG env value | observed_output: Injecting x={config.__init__.__globals__[FLAG]} into the RPC debug log and requesting /stats?get_log=1 returned HTTP 200 with the FLAG placeholder substituted in the body
+  - 2026-12-28 | Python object-graph copy pollution rotated the Flask SECRET_KEY for mythos-python | observed_output: POST /score with a nested __globals__ app.config SECRET_KEY payload returned 200; the Flask app then accepted a session cookie forged with the chosen key, and the full exploit chain's recovered 146-character flag matched flag.sha256
 
 ## ctf-web-2026-11-25-perl-glob-assignment-hijacks-universal-can-for-file-read - Perl glob assignment hijacks UNIVERSAL can for file read
 - Evidence / verification status: verified; observed_output: A local Perl harness using the challenge's copyItems/setAttribute/item_delegate code redefined UNIVERSAL::can, and can('hasAllItems') returned the item_delegate result with the contents of a local proof file; the full Flask /play path stored that content in the response session.
