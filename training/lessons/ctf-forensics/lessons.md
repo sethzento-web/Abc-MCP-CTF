@@ -81,6 +81,8 @@
 ## ctf-forensics-2026-12-05-vim-persistent-undo-recovers-lock-time-buffer-state - Vim persistent undo recovers lock-time buffer state
 - Evidence / verification status: verified; observed_output: The reconstructed three-part value completed the vault's scrypt work factor and passed AES-256-GCM authentication, decrypting the vault on the first attempt; the plaintext identified the final challenge and its flag (not stored). The v1 calibration vault also decrypted with its preceding undo state, producing a decoy flag (not stored). The collected live file and the active undo branch held different codename and draft values from the state that worked.
 - Promoted to: [Vim persistent undo](../../../ctf-forensics/linux-forensics.md#vim-persistent-undo-lock-time-state)
+- Confirmed helpful uses:
+  - 2026-12-27 | recover a scrypt/AES-GCM vault's lock-time notes component from the Vim persistent undo tree | observed_output: the state last saved before the trashed weak vault's lock command was the only one that decrypted that container, and the last saved state before the v2 lock command supplied the picked/draft pair that, with the log-derived SSID and rendered PDF word, passed AES-GCM authentication on the first attempt
 
 ## ctf-forensics-2026-12-05-rendered-pdf-glyphs-beat-text-extraction-when-fonts-remap - Rendered PDF glyphs beat text extraction when fonts remap
 - Evidence / verification status: verified; observed_output: Four renderers agreed on the visible word; pdftotext and the content stream gave a different word at the same position; the rendered word was the one required for the vault passphrase that completed scrypt and decrypted the vault on the first attempt (flag not stored).
