@@ -70,6 +70,11 @@ checked. Follow the active harness's tool names, permissions, and model choices.
 - `python3 scripts/bench_runner.py --challenges <DIR> --solver "<CMD>"` runs a
   solver over local challenge directories that carry `flag.sha256` oracles and
   reports a solve rate.
+- `python3 scripts/flag_manifest.py <manifest-or-challenge-dir> [--write-oracle OUT_DIR] [--check CANDIDATE]`
+  extracts flag metadata from Google CTF `metadata.yaml` (`flag:` string) and
+  DUCTF `challenge.yaml` (`flags:` strings or `{type, content, data: case_insensitive}`
+  dicts), never printing the flag content; `--write-oracle` writes `flag.sha256`
+  plus `flag.meta.json`, and `--check` honors the manifest's case-insensitive rule.
 - For a new challenge directory, the MCP tool `challenge_triage(path)` returns
   files/kinds, archives, compose services, README flag hint, oracle files, a
   quick `flag_hunt` preview and suggested categories; `flag_hunt(path)` is the
