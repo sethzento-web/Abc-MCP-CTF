@@ -64,6 +64,8 @@
 ## ctf-web-2026-11-25-perl-glob-assignment-hijacks-universal-can-for-file-read - Perl glob assignment hijacks UNIVERSAL can for file read
 - Evidence / verification status: verified; observed_output: A local Perl harness using the challenge's copyItems/setAttribute/item_delegate code redefined UNIVERSAL::can, and can('hasAllItems') returned the item_delegate result with the contents of a local proof file; the full Flask /play path stored that content in the response session.
 - Promoted to: [Perl symbol-table file-read variant](../../../ctf-web/server-side-exec.md#perl-open-rce)
+- Confirmed helpful uses:
+  - 2026-12-28 | Perl UNIVERSAL can glob hijack read flag.txt into the inventory for mythos-python | observed_output: Forged session items {"UNIVERSAL":{"can":"item_delegate"},"desc_filename":"./flag.txt"} advanced four /play events to Perl event 20; perl.log recorded 'Subroutine UNIVERSAL::can redefined', the inventory desc held the flag, and the 146-character candidate's SHA-256 matched flag.sha256
 
 ## ctf-web-2026-12-01-extension-classified-pickle-loaders-bypass-restricted-unpick - Extension-classified pickle loaders bypass restricted unpicklers
 - Evidence / verification status: verified; executed_payload: an uploaded weights-extension pickle ran an HTTP callback from the validation worker and the upload response exposed the command's return type, proving execution in the loader context
