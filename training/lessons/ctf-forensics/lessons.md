@@ -75,6 +75,8 @@
 ## ctf-forensics-2026-12-05-xlsm-veryhidden-worksheet-recovery - XLSM veryHidden worksheet recovery
 - Evidence / verification status: verified; observed_output: xl/workbook.xml marked the target sheet state=veryHidden, and the matching worksheet XML contained the off-ledger SPV entity, jurisdiction, authorization reference, status, and allocation value.
 - Promoted to: [XLSM veryHidden sheet](../../../ctf-forensics/office-document-forensics.md#xlsm-veryhidden-worksheet-recovery)
+- Confirmed helpful uses:
+  - 2026-12-27 | read a veryHidden XLSM sheet directly as the reconciliation oracle for a decrypted ledger | observed_output: workbook.xml marked the schedule sheet state=veryHidden; reading its worksheet XML gave the transaction ref, company, and amount that matched exactly one of three decrypted schedule entries and selected the real flag (value not stored).
 
 ## ctf-forensics-2026-12-05-vim-persistent-undo-recovers-lock-time-buffer-state - Vim persistent undo recovers lock-time buffer state
 - Evidence / verification status: verified; observed_output: The reconstructed three-part value completed the vault's scrypt work factor and passed AES-256-GCM authentication, decrypting the vault on the first attempt; the plaintext identified the final challenge and its flag (not stored). The v1 calibration vault also decrypted with its preceding undo state, producing a decoy flag (not stored). The collected live file and the active undo branch held different codename and draft values from the state that worked.
