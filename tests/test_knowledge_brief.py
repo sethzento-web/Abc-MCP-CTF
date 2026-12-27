@@ -57,3 +57,33 @@ def test_cli_json_and_text_modes():
                           capture_output=True, text=True, timeout=60)
     assert text.returncode == 0, text.stderr
     assert "# Knowledge brief" in text.stdout
+
+
+def test_synonyms_and_observables_extraction():
+    feats = KB.extract_features("admin bot opens a link; cache-control max-age is private")
+    joined = " ".join(feats["observables"])
+    assert "bot" in joined and "cache" in joined
+    feats2 = KB.extract_features("an xss in the jwt token")
+    assert "script" in feats2["synonyms"]
+    assert "jws" in feats2["synonyms"]
+    assert "ctf-web" in feats2["categories"]
+
+
+def test_search_many_matches_single_and_uses_cache():
+    lookup = KB._load_lookup()
+    single = lookup.search(KB.ROOT, "audio tone bursts", limit=5)
+    many = lookup.search_many(KB.ROOT, ["audio tone bursts", "audio tone bursts"], limit=5)
+    assert many[0] == single
+    assert many[1] == single
+    assert len(lookup._CORPUS_CACHE) >= 1
+
+
+def test_social_brief_quality_and_observable_text():
+    query = ("A social app where the admin's API key is the treasure. "
+             "You only have an account of your own, but the admin bot will "
+             "open the link you report.")
+    brief = KB.build_brief(query, limit=8)
+    ids = [h.get("lesson_id", "") for h in brief["lessons"]]
+    assert any("cached-profile-leak" in i for i in ids), ids
+    text = KB.format_brief(brief)
+    assert "observable hints:" in text

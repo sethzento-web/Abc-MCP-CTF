@@ -156,6 +156,54 @@ CATEGORY_KEYWORDS = {
     ],
 }
 
+SYNONYMS = {
+    "wav": ["audio", "tone", "frequency", "burst"],
+    "audio": ["wav", "tone", "frequency"],
+    "pcap": ["network", "traffic", "pcapng", "stream"],
+    "pcapng": ["pcap", "network", "traffic"],
+    "apk": ["android", "dex", "mobile"],
+    "android": ["apk", "dex"],
+    "jwt": ["token", "jws", "json web token"],
+    "xss": ["script", "stored", "reflected", "dom"],
+    "csrf": ["cross-site", "login", "request"],
+    "ssrf": ["server-side", "url", "fetch"],
+    "sql": ["sqli", "injection", "database"],
+    "rsa": ["modulus", "prime", "factor", "public key"],
+    "aes": ["cipher", "encrypt", "gcm", "cbc"],
+    "cipher": ["encrypt", "crypto", "aes"],
+    "stego": ["steganography", "lsb", "hidden"],
+    "forensic": ["forensics", "image", "disk", "memory"],
+    "pwn": ["overflow", "rop", "heap", "shellcode"],
+    "jail": ["sandbox", "escape", "python", "bash"],
+    "bot": ["admin", "reviewer", "report", "crawler"],
+    "admin": ["bot", "privileged", "auth"],
+    "cache": ["cache-control", "max-age", "cached"],
+    "dns": ["domain", "record", "subdomain"],
+    "zip": ["archive", "extract", "7z"],
+    "image": ["stego", "png", "lsb"],
+    "kernel": ["exploit", "module", "bpf"],
+    "llm": ["prompt", "model", "token", "agent"],
+    "prompt": ["injection", "llm", "jailbreak"],
+    "mcp": ["tool", "agent", "json-rpc"],
+    "office": ["xlsx", "docx", "macro", "vba"],
+    "macro": ["vba", "xlsm", "office"],
+    "lnk": ["shortcut", "windows"],
+    "memory": ["dump", "forensic", "process"],
+}
+
+OBSERVABLE_PATTERNS = [
+    (r"cache[- ]control|max-age", "cache control max-age cached profile"),
+    (r"admin bot|reviewer|report (?:a )?link|report.*url", "admin bot xss csrf report link"),
+    (r"localstorage", "browser localstorage xss"),
+    (r"file://|local file", "file scheme ssrf"),
+    (r"\bseccomp\b", "seccomp sandbox exploit"),
+    (r"json web token|\bjwt\b", "jwt token signature"),
+    (r"answer(?:ing)? machine|audio|beep", "audio tone frequency bursts"),
+    (r"packet capture|\bpcap|\bnetwork traffic", "pcap network traffic stream"),
+    (r"veryhidden|xlsm|vba macro", "xlsm vba macro veryhidden"),
+    (r"memory dump|crash dump|\.dmp\b", "memory dump volatility"),
+]
+
 STOPWORDS = {
     "the", "and", "for", "with", "this", "that", "from", "your", "you", "have",
     "has", "was", "were", "are", "can", "will", "not", "but", "its", "it's",
@@ -238,10 +286,22 @@ def extract_features(query: str, path: str | Path | None = None) -> dict:
         hint = EXT_HINTS.get(ext)
         if hint and hint not in hint_queries:
             hint_queries.append(hint)
+    synonym_terms: list[str] = []
+    for kw in keywords:
+        for term in SYNONYMS.get(kw, []):
+            if term not in synonym_terms and term not in keywords:
+                synonym_terms.append(term)
+    text_low = text.lower()
+    observables: list[str] = []
+    for pattern, hint in OBSERVABLE_PATTERNS:
+        if re.search(pattern, text_low) and hint not in observables:
+            observables.append(hint)
     return {
         "extensions": ordered_exts[:15],
         "categories": cats,
         "keywords": keywords,
+        "synonyms": synonym_terms[:12],
+        "observables": observables[:6],
         "hints": hint_queries,
     }
 
@@ -292,14 +352,18 @@ def build_brief(query: str = "", path: str | Path | None = None,
         queries.append(query.strip())
         if features["keywords"]:
             queries.append(" ".join(features["keywords"][:10]))
+        if features.get("synonyms"):
+            queries.append(" ".join(features["synonyms"][:10]))
     queries.extend(features["hints"])
+    queries.extend(features.get("observables", []))
     if not queries:
         queries = [" ".join(features["keywords"][:10])] if features["keywords"] else []
+    queries = list(dict.fromkeys(q for q in queries if q.strip()))[:8]
 
     merged: dict = {}
-    for q in queries[:6]:
-        for hit in lookup.search(ROOT, q, category=category, limit=max(limit * 2, 6),
-                                 scope="all"):
+    for hits in lookup.search_many(ROOT, queries, category=category,
+                                   limit=max(limit * 2, 6), scope="all"):
+        for hit in hits:
             _merge_hits(merged, [hit])
     hits = sorted(merged.values(), key=lambda h: (-h.get("score", 0), h.get("file", ""),
                                                   h.get("line", 0)))
@@ -325,6 +389,8 @@ def format_brief(brief: dict) -> str:
         lines.append("suggested categories: " + ", ".join(feats["categories"]))
     if feats.get("extensions"):
         lines.append("artifact hints: " + ", ".join(feats["extensions"][:10]))
+    if feats.get("observables"):
+        lines.append("observable hints: " + "; ".join(feats["observables"][:4]))
     lines.append("")
     lines.append("## Lessons (verified first)")
     if brief.get("lessons"):

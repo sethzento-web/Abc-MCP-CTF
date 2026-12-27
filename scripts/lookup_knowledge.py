@@ -68,9 +68,10 @@ def iter_sections(path: Path):
 
 
 def score_section(heading: str, body: str, terms: list[str], query: str,
-                  weights: dict[str, float]):
-    head = heading.lower()
-    text = body.lower()
+                  weights: dict[str, float], head_low: str | None = None,
+                  body_low: str | None = None):
+    head = heading.lower() if head_low is None else head_low
+    text = body.lower() if body_low is None else body_low
     score = 0.0
     snippet = ""
     for term in terms:
@@ -97,12 +98,49 @@ def score_section(heading: str, body: str, terms: list[str], query: str,
     return score, snippet
 
 
-def search(root: Path, query: str, category: str = "all", limit: int = 5,
-           scope: str = "all") -> list[dict]:
-    terms = query_terms(query)
-    if not terms:
-        return []
-    corpus = []
+_CORPUS_CACHE: dict = {}
+
+
+def _corpus_stamp(root: Path, category: str, scope: str) -> tuple[int, int]:
+    count = 0
+    newest = 0
+    if scope in ("all", "refs"):
+        for directory in root.glob("ctf-*"):
+            if not (directory / "SKILL.md").is_file():
+                continue
+            if category and category != "all" and directory.name != category:
+                continue
+            for path in directory.rglob("*.md"):
+                try:
+                    st = path.stat()
+                except OSError:
+                    continue
+                count += 1
+                newest = max(newest, st.st_mtime_ns)
+    if scope in ("all", "lessons"):
+        for directory in (root / "training" / "lessons").glob("ctf-*"):
+            path = directory / "lessons.md"
+            if not path.is_file():
+                continue
+            if category and category != "all" and directory.name != category:
+                continue
+            try:
+                st = path.stat()
+            except OSError:
+                continue
+            count += 1
+            newest = max(newest, st.st_mtime_ns)
+    return count, newest
+
+
+def build_corpus(root: Path, category: str = "all", scope: str = "all") -> list:
+    """Build (and cache per process) the searchable section corpus."""
+    key = (str(root), category or "all", scope)
+    stamp = _corpus_stamp(root, category or "all", scope)
+    cached = _CORPUS_CACHE.get(key)
+    if cached is not None and cached[0] == stamp:
+        return cached[1]
+    corpus: list = []
     if scope in ("all", "refs"):
         directories = sorted(
             p for p in root.glob("ctf-*") if (p / "SKILL.md").is_file()
@@ -113,8 +151,10 @@ def search(root: Path, query: str, category: str = "all", limit: int = 5,
             for path in sorted(directory.rglob("*.md")):
                 if not path.is_file():
                     continue
+                rel = path.relative_to(root).as_posix()
                 for heading, line_no, body in iter_sections(path):
-                    corpus.append((directory.name, path, heading, line_no, body, "ref"))
+                    corpus.append((directory.name, rel, heading, line_no, body, "ref",
+                                   heading.lower(), body.lower()))
     if scope in ("all", "lessons"):
         lesson_dirs = sorted(
             p for p in (root / "training" / "lessons").glob("ctf-*")
@@ -124,18 +164,32 @@ def search(root: Path, query: str, category: str = "all", limit: int = 5,
             lesson_dirs = [p for p in lesson_dirs if p.name == category]
         for directory in lesson_dirs:
             path = directory / "lessons.md"
+            rel = path.relative_to(root).as_posix()
             for heading, line_no, body in iter_sections(path):
-                corpus.append((directory.name, path, heading, line_no, body, "lesson"))
+                corpus.append((directory.name, rel, heading, line_no, body, "lesson",
+                               heading.lower(), body.lower()))
+    _CORPUS_CACHE[key] = (stamp, corpus)
+    return corpus
+
+
+def _search_corpus(corpus: list, root: Path, query: str, limit: int) -> list[dict]:
+    terms = query_terms(query)
+    if not terms:
+        return []
     weights = {}
     for term in terms:
         df = sum(
-            1 for _, _, heading, _, body, _ in corpus
-            if term in heading.lower() or term in body.lower()
+            1 for _, _, _, _, _, _, heading_low, body_low in corpus
+            if term in heading_low or term in body_low
         )
         weights[term] = 1.0 + math.log((1 + len(corpus)) / (1 + df))
     hits: list[dict] = []
-    for dirname, path, heading, line_no, body, source in corpus:
-        score, snippet = score_section(heading, body, terms, query, weights)
+    for (dirname, rel, heading, line_no, body, source,
+         heading_low, body_low) in corpus:
+        score, snippet = score_section(
+            heading, body, terms, query, weights,
+            head_low=heading_low, body_low=body_low,
+        )
         if score <= 0:
             continue
         verified = bool(re.search(r"verification status:\s*verified", body))
@@ -145,7 +199,7 @@ def search(root: Path, query: str, category: str = "all", limit: int = 5,
             "score": round(score, 1),
             "category": dirname,
             "source": source,
-            "file": path.relative_to(root).as_posix(),
+            "file": rel,
             "line": line_no,
             "heading": heading,
             "anchor": slug(heading),
@@ -157,6 +211,19 @@ def search(root: Path, query: str, category: str = "all", limit: int = 5,
         hits.append(hit)
     hits.sort(key=lambda h: (-h["score"], h["file"], h["line"]))
     return hits[:limit]
+
+
+def search_many(root: Path, queries: list[str], category: str = "all",
+                limit: int = 5, scope: str = "all") -> list[list[dict]]:
+    """Run several queries against one shared corpus build."""
+    corpus = build_corpus(root, category, scope)
+    return [_search_corpus(corpus, root, query, limit) for query in queries]
+
+
+def search(root: Path, query: str, category: str = "all", limit: int = 5,
+           scope: str = "all") -> list[dict]:
+    results = search_many(root, [query], category, limit, scope)
+    return results[0] if results else []
 
 
 def main(argv=None) -> int:
