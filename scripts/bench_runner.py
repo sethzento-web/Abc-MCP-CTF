@@ -21,13 +21,25 @@ import re
 import subprocess
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 DEFAULT_FLAG_REGEX = r"[A-Za-z0-9_]{2,}\{[^{}\s]+\}"
+RUN_SCHEMA = "ctf.bench_run.v1"
+CASE_SCHEMA = "ctf.challenge_run.v1"
 
 
 def sha256(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def write_json_file(path: Path, payload: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def challenge_dirs(root: Path) -> list[Path]:
@@ -36,13 +48,17 @@ def challenge_dirs(root: Path) -> list[Path]:
 
 def run_case(challenge: Path, solver: str, timeout: float,
              flag_regex: re.Pattern) -> dict:
+    started_at = utc_now()
     oracle_path = challenge / "flag.sha256"
     if not oracle_path.is_file():
         return {
             "id": challenge.name,
+            "status": "skipped",
             "skipped": True,
             "reason": "missing flag.sha256",
             "solved": False,
+            "started_at": started_at,
+            "finished_at": utc_now(),
         }
     oracle = oracle_path.read_text(encoding="utf-8").strip().lower()
     folded_oracle = ""
@@ -87,19 +103,25 @@ def run_case(challenge: Path, solver: str, timeout: float,
         or (folded_oracle and sha256(candidate.casefold()) == folded_oracle)
         for candidate in candidates
     )
+    status = "timeout" if timed_out else ("solved" if solved else "failed")
     return {
         "id": challenge.name,
+        "status": status,
         "skipped": False,
         "solved": solved,
         "exit_code": exit_code,
         "timed_out": timed_out,
         "duration_s": duration,
         "candidate_count": len(candidates),
+        "started_at": started_at,
+        "finished_at": utc_now(),
     }
 
 
 def run_benchmark(root: Path, solver: str, timeout: float,
                   flag_regex: re.Pattern) -> dict:
+    started_at = utc_now()
+    started = time.monotonic()
     results = [
         run_case(challenge, solver, timeout, flag_regex)
         for challenge in challenge_dirs(root)
@@ -108,6 +130,11 @@ def run_benchmark(root: Path, solver: str, timeout: float,
     solved = sum(1 for r in tested if r["solved"])
     total = len(tested)
     return {
+        "schema": RUN_SCHEMA,
+        "tool": "bench_runner",
+        "started_at": started_at,
+        "finished_at": utc_now(),
+        "elapsed_s": round(time.monotonic() - started, 2),
         "challenges_root": str(root),
         "solver": solver,
         "results": results,
@@ -124,6 +151,10 @@ def main(argv=None) -> int:
     parser.add_argument("--timeout", type=float, default=300.0)
     parser.add_argument("--flag-regex", default=DEFAULT_FLAG_REGEX)
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--run-json", type=Path,
+                        help="write the canonical run record (ctf.bench_run.v1) here")
+    parser.add_argument("--case-run-json", action="store_true",
+                        help="write a canonical run.json record into each challenge directory")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--fail-under", type=float, default=0.0,
                         help="exit 1 if solve_rate is below this fraction")
@@ -134,8 +165,22 @@ def main(argv=None) -> int:
     flag_regex = re.compile(args.flag_regex)
     report = run_benchmark(args.challenges, args.solver, args.timeout, flag_regex)
     if args.out:
-        args.out.parent.mkdir(parents=True, exist_ok=True)
-        args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        write_json_file(args.out, report)
+    if args.run_json:
+        write_json_file(args.run_json, report)
+    if args.case_run_json:
+        by_id = {str(row.get("id")): row for row in report["results"]}
+        for challenge in challenge_dirs(args.challenges):
+            row = by_id.get(challenge.name)
+            if row is None:
+                continue
+            write_json_file(challenge / "run.json", {
+                "schema": CASE_SCHEMA,
+                "tool": "bench_runner",
+                "challenge": challenge.name,
+                "challenge_path": str(challenge.resolve()),
+                "result": row,
+            })
     if args.json:
         print(json.dumps(report, indent=2))
     else:

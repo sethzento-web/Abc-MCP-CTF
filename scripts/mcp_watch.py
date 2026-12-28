@@ -14,6 +14,7 @@ import argparse
 import json
 import sqlite3
 import time
+from collections import defaultdict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -45,6 +46,9 @@ header{display:flex;flex-wrap:wrap;align-items:baseline;gap:14px;margin-bottom:1
 header .sub{color:var(--muted);font-size:.85rem}
 header nav a{color:var(--accent);text-decoration:none;margin-right:12px;font-size:.9rem}
 header nav a.active{color:var(--text);font-weight:600;text-decoration:underline}
+.alerts{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.alert{border:1px solid var(--warn);border-radius:6px;padding:7px 10px;background:rgba(210,153,34,.08);font-size:.84rem;color:#f0d58c}
+.alert.critical{border-color:var(--err);background:rgba(248,81,73,.10);color:#ffdcd7}
 .cards{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
 .card{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:10px 14px;min-width:170px}
 .card .name{font-weight:600;margin-bottom:4px;display:flex;align-items:center;gap:8px}
@@ -79,6 +83,7 @@ footer{color:var(--muted);font-size:.78rem;margin-top:12px}
   <span class="sub">log: <code id="logpath"></code></span>
   <span id="status">connecting…</span>
 </header>
+<div class="alerts" id="alerts"></div>
 <div class="cards" id="cards"></div>
 <div class="toolbar">
   <input id="q" placeholder="filter text (tool, args, preview, server)…" autocomplete="off">
@@ -107,6 +112,11 @@ function render(data){
   const evs=data.events||[];
   lastEvents=evs;
   $('#logpath').textContent=data.log||'';
+  const alerts=data.alerts||[];
+  $('#alerts').innerHTML=alerts.slice(0,8).map(a=>{
+    const sev=(a.severity||'warning');
+    return `<div class="alert ${esc(sev)}"><b>${esc(sev.toUpperCase())}</b> ${esc(a.message||'')}</div>`;
+  }).join('')+(alerts.length>8?`<div class="alert">+${alerts.length-8} more alert(s)</div>`:'');
   const stats=data.stats||{};
   $('#cards').innerHTML=Object.entries(stats).map(([name,s])=>{
     const live=(Date.now()/1000 - (s.last||0)) < 60;
@@ -328,6 +338,126 @@ def summarize(events: list[dict]) -> dict:
     return stats
 
 
+def detect_alerts(events: list[dict], *, repeat_threshold: int = 6,
+                  repeat_window_s: float = 300.0, error_threshold: int = 3,
+                  pending_after_s: float = 90.0,
+                  now: float | None = None) -> list[dict]:
+    """Detect likely agent loops, error streaks, and stalled MCP calls.
+
+    Events are the compact records emitted by ``mcp_proxy.py``.  The function
+    is intentionally conservative: it flags repeated identical calls within a
+    sliding window, repeated consecutive failures of one tool, and calls that
+    have started but not ended after ``pending_after_s`` seconds.
+    """
+    alerts: list[dict] = []
+    ordered = sorted(
+        ((float(e.get("ts") or 0), i, e) for i, e in enumerate(events)
+         if isinstance(e, dict)),
+        key=lambda item: (item[0], item[1]),
+    )
+    calls: dict[tuple[str, str, str], list[float]] = defaultdict(list)
+    error_streak: dict[tuple[str, str], int] = defaultdict(int)
+    error_alerted: set[tuple[str, str]] = set()
+    pending: dict[tuple[str, str], deque[float]] = defaultdict(deque)
+
+    for ts, _idx, event in ordered:
+        kind = event.get("kind")
+        server = str(event.get("server") or "unknown")
+        tool = str(event.get("tool") or event.get("method") or "?")
+        key = (server, tool)
+        if kind == "call_start":
+            signature = (server, tool, str(event.get("args") or ""))
+            calls[signature].append(ts)
+            pending[key].append(ts)
+        elif kind == "call_end":
+            if pending[key]:
+                pending[key].popleft()
+            if event.get("ok"):
+                error_streak[key] = 0
+                error_alerted.discard(key)
+            else:
+                error_streak[key] += 1
+                if (error_streak[key] >= max(1, error_threshold)
+                        and key not in error_alerted):
+                    error_alerted.add(key)
+                    alerts.append({
+                        "type": "repeated_error",
+                        "severity": "warning",
+                        "server": server,
+                        "tool": tool,
+                        "count": error_streak[key],
+                        "last_ts": ts,
+                        "message": (
+                            f"{error_streak[key]} consecutive failed calls to "
+                            f"{tool} on {server}; inspect the error or change approach"
+                        ),
+                    })
+
+    threshold = max(1, int(repeat_threshold))
+    window = float(repeat_window_s)
+    for (server, tool, args), times in calls.items():
+        times.sort()
+        if window > 0:
+            left = 0
+            best = 0
+            best_end = times[-1] if times else 0.0
+            for right, stamp in enumerate(times):
+                while stamp - times[left] > window:
+                    left += 1
+                count = right - left + 1
+                if count > best:
+                    best = count
+                    best_end = stamp
+        else:
+            best = len(times)
+            best_end = times[-1] if times else 0.0
+        if best >= threshold:
+            severity = "critical" if best >= max(threshold * 3, 20) else "warning"
+            alerts.append({
+                "type": "repeated_call",
+                "severity": severity,
+                "server": server,
+                "tool": tool,
+                "args": _redact_text(args, 120),
+                "count": best,
+                "window_s": window if window > 0 else None,
+                "last_ts": best_end,
+                "message": (
+                    f"{best} identical calls to {tool} on {server} within "
+                    f"{int(window) if window > 0 else 'any'}s; possible loop - pivot or report blocker"
+                ),
+            })
+
+    now_ts = time.time() if now is None else float(now)
+    limit_age = float(pending_after_s)
+    if limit_age > 0:
+        for (server, tool), starts in pending.items():
+            if not starts:
+                continue
+            age = now_ts - starts[0]
+            if age > limit_age:
+                alerts.append({
+                    "type": "stalled_call",
+                    "severity": "warning",
+                    "server": server,
+                    "tool": tool,
+                    "count": len(starts),
+                    "age_s": round(age, 1),
+                    "last_ts": round(starts[0], 3),
+                    "message": (
+                        f"{len(starts)} {tool} call(s) on {server} still pending; "
+                        f"oldest started {int(age)}s ago"
+                    ),
+                })
+
+    rank = {"critical": 0, "warning": 1, "info": 2}
+    alerts.sort(key=lambda a: (
+        rank.get(str(a.get("severity")), 9),
+        -float(a.get("last_ts") or a.get("age_s") or 0),
+    ))
+    return alerts[:50]
+
+
 def _parse_model(raw: object) -> str:
     if not raw:
         return ""
@@ -505,11 +635,14 @@ class Handler(BaseHTTPRequestHandler):
                 limit = 300
             log_path = self.server.log_path  # type: ignore[attr-defined]
             events = load_events(log_path, limit)
+            alerts = detect_alerts(events, now=time.time())
             payload = {
                 "log": str(log_path),
                 "size": Path(log_path).stat().st_size if Path(log_path).is_file() else 0,
                 "generated": round(time.time(), 3),
                 "stats": summarize(events),
+                "alerts": alerts,
+                "alert_count": len(alerts),
                 "events": events,
             }
             self._send(200, json.dumps(payload, ensure_ascii=False).encode("utf-8"),
