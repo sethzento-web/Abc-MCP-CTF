@@ -403,6 +403,7 @@
 - Evidence / verification status: verified; observed_output: On the live target, the source map sourcesContent exposed the unused user-logs endpoint; the endpoint returned 50 user records including one role=admin record; the admin token fetched the CSS-referenced asset as image/svg+xml whose SVG text held the flag, and the same path without the admin token returned HTTP 404 text/plain. No outside help used.
 - Generalizable rule and prerequisites: When a SPA exposes its source map, extract sourcesContent and diff exported API constants against the client's imports to find unused hidden endpoints; also grep compiled CSS url() values, especially in role-gated rules such as .profile.admin. An unauthenticated logs or user-list endpoint can leak every role token, and the matching admin token can unlock a CSS-named privileged asset route that returns the flag. Prerequisites: an exposed source map or CSS, a token-leaking endpoint, and role-checked asset routes.
 - Confirmed helpful uses:
+  - 2026-12-28 | pwnbox-lab Acme Intranet parked admin module IDOR | observed_output: The bundle's exposed source map listed an unmounted adminInfo module that named /api/v1/admin/profile and the principal query parameter; calling it with principal=1 from the demo session returned the admin profile with the secret flag, while omitting the parameter returned a generic 403.
 
 ## ctf-web-2026-12-28-go-fuzzers-see-cdn-injected-beacon-on-spa-fallbacks - Go fuzzers see CDN-injected beacon on SPA fallbacks
 - Date: 2026-12-28
