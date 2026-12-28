@@ -17,14 +17,14 @@ Existing core commands:
     status
 
 Engagement graph commands:
-    goal add --text T | goal met --id G1 [--evidence E1 ...] | goal list
-    intent add --text T [--goal G1] | intent start --id I1 [--owner NAME]
+    goal add --text T | goal met --id G1 [--evidence E1 ...] [--force] | goal list
+    intent add --text T [--goal G1] [--depends-on I1,I2] | intent start --id I1 [--owner NAME] [--force]
     intent done|cancel|release --id I1 [--note N] | intent list
     fact add --text T [--intent I1] [--evidence E1 ...] | fact list
     hint add --text T | hint ack --id H1 | hint list
     constraint add --kind allow|deny --text T | constraint list
     asset add --kind host|service|endpoint|other --text T | asset list | asset untested
-    coverage add --asset A1 --risk R --result finding|no_issue_found|skipped [--note N]
+    coverage add --asset A1 --risk R --result finding|no_issue_found|skipped [--note N] [--evidence E1]
     coverage list | coverage gaps
     finding add --title T --severity info|low|medium|high|critical [--evidence E1 ...]
     finding dismiss --id FD1 [--note N] | finding bind --id FD1 --evidence E1 | finding list
@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -115,8 +116,18 @@ def ledger(directory: Path, kind: str, payload: dict) -> None:
 
 def _intent_line(item: dict) -> str:
     owner = f" owner={item['owner']}" if item.get("owner") else ""
+    deps = (f" deps={','.join(item['depends_on'])}"
+            if item.get("depends_on") else "")
     note = f" -- {item['note']}" if item.get("note") else ""
-    return f"- {item['id']} [{item['status']}{owner}] {item['text']}{note}"
+    return f"- {item['id']} [{item['status']}{owner}{deps}] {item['text']}{note}"
+
+
+def _goal_proof_suffix(item: dict) -> str:
+    proof = item.get("proof") or {}
+    if not proof:
+        return ""
+    forced = "; forced" if proof.get("forced") else ""
+    return f"; proof={proof.get('strength', 'none')}{forced}"
 
 
 def _fact_line(item: dict) -> str:
@@ -148,7 +159,7 @@ def render_state(state: dict) -> str:
         lines.append("")
 
     section("Goals", state["goals"],
-            lambda g: f"- {g['id']} [{g['status']}] {g['text']}"
+            lambda g: f"- {g['id']} [{g['status']}{_goal_proof_suffix(g)}] {g['text']}"
                       + (f" (evidence: {', '.join(g['evidence'])})"
                          if g.get("evidence") else ""))
     section("Intents", state["intents"], _intent_line)
@@ -212,6 +223,55 @@ def find_item(state: dict, collection: str, identifier: str, label: str) -> dict
 def require_evidence(state: dict, identifiers: list[str]) -> None:
     for identifier in identifiers or []:
         find_item(state, "evidence", identifier, "evidence")
+
+
+STRONG_EVIDENCE_KINDS = {"poc_output", "artifact", "screenshot", "capture",
+                         "file", "response", "trace"}
+
+
+def _norm_direction(text: str) -> str:
+    return " ".join(re.findall(r"[a-z0-9]+", (text or "").lower()))
+
+
+def _classify_proof(state: dict, refs: list[str]) -> tuple[str, list[dict]]:
+    """Classify goal proof refs as strong (artifact/finding/verified candidate) or weak.
+
+    Mirrors ARTEX's proof-state rule: a goal cannot close on a claim alone, and a
+    note-only reference is recorded as weak proof instead of silently accepted.
+    """
+    details: list[dict] = []
+    strong = False
+    for ref in refs:
+        entry = None
+        kind = ""
+        for collection, label in (("evidence", "evidence"),
+                                  ("findings", "finding"),
+                                  ("candidates", "candidate")):
+            entry = next((item for item in state[collection]
+                          if item["id"] == ref), None)
+            if entry is not None:
+                kind = label
+                break
+        if entry is None:
+            raise ValueError(
+                f"proof ref {ref} not found in evidence/findings/candidates")
+        if kind == "evidence":
+            durable = bool(entry.get("path")) or entry.get("kind") in STRONG_EVIDENCE_KINDS
+            strength = "strong" if durable else "weak"
+        elif kind == "finding":
+            durable = bool(entry.get("evidence"))
+            strength = "strong" if durable else "weak"
+        else:
+            if not entry.get("verified"):
+                raise ValueError(
+                    f"candidate {ref} is not verified; verify it before using as goal proof")
+            durable = True
+            strength = "strong"
+        strong = strong or durable
+        details.append({"ref": ref, "kind": kind, "strength": strength})
+    if not refs:
+        return "none", details
+    return ("strong" if strong else "weak"), details
 
 
 # --------------------------------------------------------------------------- core commands
@@ -278,26 +338,59 @@ def cmd_verify(args) -> None:
 
 def cmd_route(args) -> None:
     state = load_state(args.dir)
-    for item in state["routes"]:
-        if item["id"] == args.id:
-            if args.state is not None:
-                item["state"] = args.state
-            if args.title is not None:
-                item["title"] = args.title
-            if args.note is not None:
-                item["note"] = args.note
-            if getattr(args, "cls", None) is not None:
-                item["cls"] = args.cls
-            item["seq"] = touch(state)
-            break
-    else:
+    force = bool(getattr(args, "force", False))
+    existing = next((r for r in state["routes"] if r["id"] == args.id), None)
+    if existing is None:
+        label = (args.title or args.note or "").strip()
+        norm = _norm_direction(label)
+        if norm and not force:
+            for other in state["routes"]:
+                if other.get("state") == "dead":
+                    continue
+                other_norm = _norm_direction(other.get("title") or other.get("note") or "")
+                if other_norm == norm:
+                    raise ValueError(
+                        f"duplicate open route {other['id']} ({label!r}); "
+                        "update that route or pass --force")
+        if args.state == "dead":
+            reason = (args.note or args.title or "").strip()
+            if not reason and not force:
+                raise ValueError(
+                    "marking a route dead requires --note (close reason) or --force")
         item = {
             "id": args.id, "state": args.state or "untested",
             "title": args.title or "", "note": args.note or "",
             "cls": getattr(args, "cls", None) or "",
             "created": utc_now(), "seq": touch(state),
         }
+        if args.state == "dead":
+            item["close_reason"] = (args.note or args.title or "").strip()
         state["routes"].append(item)
+    else:
+        item = existing
+        prev = item.get("state")
+        new_state = args.state if args.state is not None else prev
+        if prev == "dead" and new_state != "dead":
+            if not (args.note or "").strip() and not force:
+                raise ValueError(
+                    f"reopening dead route {item['id']} requires --note with new "
+                    "evidence/reason (or --force)")
+            item["reopen_reason"] = (args.note or "").strip()
+        if new_state == "dead" and prev != "dead":
+            reason = (args.note or args.title or item.get("title") or "").strip()
+            if not reason and not force:
+                raise ValueError(
+                    "marking a route dead requires --note (close reason) or --force")
+            item["close_reason"] = reason
+        if args.state is not None:
+            item["state"] = args.state
+        if args.title is not None:
+            item["title"] = args.title
+        if args.note is not None:
+            item["note"] = args.note
+        if getattr(args, "cls", None) is not None:
+            item["cls"] = args.cls
+        item["seq"] = touch(state)
     ledger(args.dir, "route", {
         "id": item["id"], "state": item["state"],
         "title": item.get("title", ""), "note": item.get("note", ""),
@@ -368,6 +461,10 @@ def _packet_text(state: dict, max_bytes: int = 4000) -> str:
           + (f" {r['title']}" if r.get("title") else ""))
     block("Open goals", [g for g in state["goals"] if g["status"] != "met"],
           lambda g: f"{g['id']} {g['text']}")
+    block("Intents", [i for i in state["intents"]
+                      if i["status"] in ("open", "running")],
+          lambda i: f"{i['id']} [{i['status']}] {i['text']}"
+          + (f" deps={','.join(i['depends_on'])}" if i.get("depends_on") else ""))
     block("Facts", state["facts"][-12:],
           lambda f: f"{f['id']} {f['text']}"
           + (f" (evidence {','.join(f.get('evidence', []))})"
@@ -399,7 +496,8 @@ def cmd_packet(args) -> None:
             "constraints": state["constraints"],
             "dead_routes": [r for r in state["routes"] if r["state"] == "dead"],
             "routes": state["routes"],
-            "goals": state["goals"], "facts": state["facts"],
+            "goals": state["goals"], "intents": state["intents"],
+            "facts": state["facts"],
             "hints": [h for h in state["hints"] if not h["acked"]],
             "findings": state["findings"], "candidates": state["candidates"],
             "evidence": state["evidence"],
@@ -443,14 +541,32 @@ def cmd_goal_add(args) -> None:
 def cmd_goal_met(args) -> None:
     state = load_state(args.dir)
     item = find_item(state, "goals", args.id, "goal")
+    refs = list(dict.fromkeys(args.evidence or []))
+    force = bool(getattr(args, "force", False))
+    strength, details = _classify_proof(state, refs)
+    if not refs and not force:
+        raise ValueError(
+            "goal met requires at least one proof ref (--evidence from "
+            "evidence/findings/candidates) or --force")
+    if refs and strength != "strong" and not force:
+        summary = ", ".join(f"{d['ref']}={d['kind']}:{d['strength']}"
+                            for d in details)
+        raise ValueError(
+            f"goal proof is weak ({summary}); bind a path/poc_output/screenshot "
+            "evidence or a finding with evidence, verify a candidate, or use --force")
     item["status"] = "met"
-    for identifier in args.evidence:
+    for identifier in refs:
         if identifier not in item["evidence"]:
             item["evidence"].append(identifier)
+    item["proof"] = {
+        "refs": list(item["evidence"]), "strength": strength,
+        "details": details, "forced": bool(force and not refs),
+    }
     item["seq"] = touch(state)
-    ledger(args.dir, "goal_met", {"id": item["id"], "evidence": args.evidence})
+    ledger(args.dir, "goal_met", {"id": item["id"], "evidence": refs,
+                                  "proof": strength, "forced": bool(force and not refs)})
     save(args.dir, state)
-    print(f"{item['id']} met")
+    print(f"{item['id']} met (proof={strength})")
 
 
 def cmd_goal_list(args) -> None:
@@ -463,13 +579,20 @@ def cmd_intent_add(args) -> None:
     state = load_state(args.dir)
     if args.goal:
         find_item(state, "goals", args.goal, "goal")
+    raw_deps: list[str] = []
+    for entry in getattr(args, "depends_on", None) or []:
+        raw_deps.extend(part.strip() for part in str(entry).split(",") if part.strip())
+    depends_on = list(dict.fromkeys(raw_deps))
+    for dep in depends_on:
+        find_item(state, "intents", dep, "intent")
     identifier = new_id(state, "intent", "I")
     state["intents"].append({
         "id": identifier, "text": args.text, "status": "open", "owner": "",
-        "note": "", "goal": args.goal or "",
+        "note": "", "goal": args.goal or "", "depends_on": depends_on,
         "created": utc_now(), "seq": touch(state),
     })
-    ledger(args.dir, "intent_add", {"id": identifier, "text": args.text})
+    ledger(args.dir, "intent_add", {"id": identifier, "text": args.text,
+                                    "depends_on": depends_on})
     save(args.dir, state)
     print(identifier)
 
@@ -493,6 +616,18 @@ def _intent_update(args, status: str, owner: str | None = None) -> None:
 
 
 def cmd_intent_start(args) -> None:
+    state = load_state(args.dir)
+    item = find_item(state, "intents", args.id, "intent")
+    blocked = []
+    for dep in item.get("depends_on", []):
+        dep_item = next((other for other in state["intents"]
+                         if other["id"] == dep), None)
+        if dep_item is None or dep_item["status"] != "done":
+            blocked.append(f"{dep}:{dep_item['status'] if dep_item else 'missing'}")
+    if blocked and not getattr(args, "force", False):
+        raise ValueError(
+            f"intent {item['id']} blocked by prerequisites ({', '.join(blocked)}); "
+            "finish them or use --force")
     _intent_update(args, "running", owner=args.owner or "")
 
 
@@ -687,15 +822,20 @@ def cmd_coverage_add(args) -> None:
     state = load_state(args.dir)
     if args.asset:
         find_item(state, "assets", args.asset, "asset")
+    evidence = list(dict.fromkeys(getattr(args, "evidence", None) or []))
+    require_evidence(state, evidence)
     identifier = new_id(state, "coverage", "V")
+    note = args.note or ""
     state["coverage"].append({
         "id": identifier, "asset": args.asset or "", "risk": args.risk,
-        "result": args.result, "note": args.note or "",
+        "result": args.result, "note": note, "evidence": evidence,
+        "proven": bool(evidence or note.strip()),
         "created": utc_now(), "seq": touch(state),
     })
     ledger(args.dir, "coverage_add", {
         "id": identifier, "asset": args.asset or "", "risk": args.risk,
-        "result": args.result,
+        "result": args.result, "evidence": evidence,
+        "proven": bool(evidence or note.strip()),
     })
     save(args.dir, state)
     print(identifier)
@@ -726,6 +866,19 @@ def cmd_coverage_gaps(args) -> None:
         ],
         "unrestored_changes": [
             t["id"] for t in state["target_changes"] if not t["restored"]
+        ],
+        "unproven_no_issue": [
+            v["id"] for v in state["coverage"]
+            if v["result"] == "no_issue_found"
+            and not (v.get("note") or v.get("evidence"))
+        ],
+        "findings_without_evidence": [
+            f["id"] for f in state["findings"] if not f.get("evidence")
+        ],
+        "weak_goals": [
+            g["id"] for g in state["goals"]
+            if g["status"] == "met"
+            and (g.get("proof") or {}).get("strength") != "strong"
         ],
     }
     if args.json:
@@ -953,7 +1106,7 @@ def cmd_report(args) -> None:
         lines.append("")
 
     add("Goals", state["goals"],
-        lambda g: f"- {g['id']} [{g['status']}] {g['text']}")
+        lambda g: f"- {g['id']} [{g['status']}{_goal_proof_suffix(g)}] {g['text']}")
     add("Findings", state["findings"],
         lambda f: f"- {f['id']} [{f['severity']}; {f['status']}] {f['title']}"
                   + (f" (evidence: {', '.join(f['evidence'])})"
@@ -1037,6 +1190,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--class", dest="cls", help="attack class label (e.g. rsa_wiener)")
     p.add_argument("--title")
     p.add_argument("--note")
+    p.add_argument("--force", action="store_true",
+                   help="bypass duplicate/reopen/close-reason guards")
     p.set_defaults(func=cmd_route)
 
     p = sub.add_parser("routes", help="list hypothesis routes (optional --state filter)")
@@ -1072,7 +1227,10 @@ def build_parser() -> argparse.ArgumentParser:
     p = g.add_parser("met")
     add_dir(p)
     p.add_argument("--id", required=True)
-    p.add_argument("--evidence", action="append", default=[])
+    p.add_argument("--evidence", action="append", default=[],
+                   help="proof refs: evidence/finding IDs (or a verified candidate ID)")
+    p.add_argument("--force", action="store_true",
+                   help="mark met without strong proof (recorded as forced)")
     p.set_defaults(func=cmd_goal_met)
     p = g.add_parser("list")
     add_dir(p)
@@ -1083,11 +1241,15 @@ def build_parser() -> argparse.ArgumentParser:
     add_dir(p)
     p.add_argument("--text", required=True)
     p.add_argument("--goal")
+    p.add_argument("--depends-on", action="append", default=[],
+                   help="intent id(s) that must be done first (repeat or comma-separated)")
     p.set_defaults(func=cmd_intent_add)
     p = g.add_parser("start")
     add_dir(p)
     p.add_argument("--id", required=True)
     p.add_argument("--owner")
+    p.add_argument("--force", action="store_true",
+                   help="start even when prerequisites are not done")
     p.set_defaults(func=cmd_intent_start)
     for name, func in (("done", cmd_intent_done), ("cancel", cmd_intent_cancel),
                        ("release", cmd_intent_release)):
@@ -1166,6 +1328,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--risk", required=True)
     p.add_argument("--result", choices=COVERAGE_RESULTS, required=True)
     p.add_argument("--note")
+    p.add_argument("--evidence", action="append", default=[],
+                   help="evidence id(s) backing this coverage entry")
     p.set_defaults(func=cmd_coverage_add)
     p = g.add_parser("list")
     add_dir(p)

@@ -162,7 +162,7 @@ def test_profiles_expose_and_wrap_new_flag_tools():
         assert {"attack_plan", "flag_from_output"} <= names
         raw = M._call("flag_from_output", {"text": "flag{profile_wrap_123}"})
         text = raw["content"][0]["text"]
-        assert text.startswith('<untrusted_tool_output source="ctftools/flag_from_output">')
+        assert text.startswith('<untrusted_tool_output source="ctftools/flag_from_output" nonce="')
         plan = M._call("attack_plan", {"category": "web"})
         assert not plan["content"][0]["text"].startswith("<untrusted_tool_output")
         assert "Attack method" not in plan["content"][0]["text"]
