@@ -376,6 +376,7 @@
 - Confirmed helpful uses:
   - 2026-12-28 | OAuth state-HTMLi Referer leak collector | observed_output: A local collector behind a cloudflared quick tunnel returned a 1x1 GIF to the reviewer's injected img loads and logged Referer headers containing the full error URL and the leaked OAuth code; the tunnel URL was reachable from the bot on the first submission.
   - 2026-12-28 | Malformed-SVG admin-bot cookie exfil (DryClean) | observed_output: The admin bot loaded the uploaded malformed SVG and hit a cloudflared quick-tunnel collector over three channels (image GET, sendBeacon POST, keepalive fetch) within the same second; the query and POST body carried the FLAG cookie, and a synchronous same-origin upload drop also stored the cookie in the app rack.
+  - 2026-12-28 | Hashology popup XSS with tunnel-hosted attacker page and exfil | observed_output: The cloudflared quick-tunnel collector hosted the text/html attacker page and logged the admin bot's fetch; the stored popup/hashchange payload then navigated the popup to the same tunnel with the cookie in the query, delivering the flag without a separate reflector service.
 
 ## ctf-web-2026-12-28-sanitizer-clobber-hardening-and-css-animation-handler-trigge - Sanitizer clobber hardening and CSS animation handler trigger
 - Date: 2026-12-28
