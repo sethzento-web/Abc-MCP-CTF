@@ -7,6 +7,7 @@ tools/list, tools/call, prompts/list, prompts/get, ping.
 
 from __future__ import annotations
 
+import ast
 import base64
 import bz2
 import concurrent.futures
@@ -75,6 +76,170 @@ def _untrusted_wrap_enabled() -> bool:
     return raw not in ("0", "false", "no", "off")
 
 
+def _normalize_category(category: str) -> str:
+    value = (category or "").strip().lower()
+    if value.startswith("ctf-"):
+        value = value[4:]
+    aliases = {"ai": "ai-ml", "ai_ml": "ai-ml", "forensic": "forensics"}
+    return aliases.get(value, value or "misc")
+
+
+def _dumps_limited(payload: object, limit: int, shrink_lists: tuple[str, ...] = ()) -> str:
+    """Serialize JSON, preferring compact form and shrinking list fields to fit."""
+    limit = max(1, int(limit))
+
+    def compact(obj: object) -> str:
+        return json.dumps(obj, separators=(",", ":"), ensure_ascii=False)
+
+    text = json.dumps(payload, indent=1, ensure_ascii=False)
+    if len(text) <= limit:
+        return text
+    text = compact(payload)
+    if len(text) <= limit:
+        return text
+    obj = payload
+    if isinstance(payload, dict) and shrink_lists:
+        obj = dict(payload)
+        for key in shrink_lists:
+            value = obj.get(key)
+            if not isinstance(value, list) or len(value) <= 1:
+                continue
+            lo, hi = 1, len(value)
+            best = None
+            while lo <= hi:
+                mid = (lo + hi) // 2
+                trial = dict(obj)
+                trial[key] = value[:mid]
+                if len(compact(trial)) <= limit:
+                    best = trial
+                    lo = mid + 1
+                else:
+                    hi = mid - 1
+            obj = best if best is not None else {**obj, key: value[:1]}
+            if len(compact(obj)) <= limit:
+                return compact(obj)
+    return compact(obj)[:limit]
+
+
+_ATTACK_METHODS = {
+    "web": [
+        {"phase": "map", "method": "Read source/config/patches; enumerate routes, auth/session/JWT, cookie parsing, DB queries, file paths, uploads, and admin/bot flows. Identify the flag sink and trust boundary.", "tools": ["challenge_triage", "extract_endpoints", "triage_file"], "success": "flag sink and controllable input identified"},
+        {"phase": "probe", "method": "Test source-confirmed inputs for SQLi/NoSQLi, SSTI, SSRF, XXE, LFI/traversal, deserialization, command injection, auth bypass, race, or XSS using exact payloads and differential responses.", "tools": ["http_request", "web_payloads", "http_race", "web_recon"], "success": "reproducible primitive: response diff, callback, leak, or auth/session change"},
+        {"phase": "exploit", "method": "Chain the primitive to admin/session hijack, file read, RCE, or bot exfiltration; make the flag sink return or reveal the flag.", "tools": ["http_request", "run_python", "extract_endpoints"], "success": "flag-shaped value or flag file content in response/callback/DB"},
+        {"phase": "capture", "method": "Extract candidates from exploit output/callback/files; reject placeholders/decoys; verify against the hash oracle and record the match.", "tools": ["flag_from_output", "flag_hunt", "flag_hash_check", "verify_flag"], "success": "candidate hash matches flag.sha256"},
+    ],
+    "pwn": [
+        {"phase": "map", "method": "Run file/checksec/strings/symbols/imports; inspect the service protocol and source; classify corruption (overflow, UAF, format string) or logic/seccomp/VM bug.", "tools": ["binary_info", "triage_file", "extract_strings", "challenge_triage"], "success": "crash/primitive path and flag source identified"},
+        {"phase": "probe", "method": "Send boundary inputs, find the controlled offset/leak/crash, map protections (canary/PIE/libc/seccomp), and build a minimal local reproducer.", "tools": ["ctf_cyclic", "ctf_cyclic_find", "rop_gadgets", "seccomp_dump", "libc_profile"], "success": "controlled crash/leak or deterministic effect"},
+        {"phase": "exploit", "method": "Turn the primitive into leak then write/control: leak PIE/canary/libc, overwrite return/pointer/fake object, and call open/read/execve or print flag within constraints.", "tools": ["rop_gadgets", "one_gadget", "shellcode_gen", "revshell_payload"], "success": "shell/code execution or direct flag-file read"},
+        {"phase": "capture", "method": "Parse exploit stdout/stderr/files for candidates; verify hash oracle and record state.", "tools": ["flag_from_output", "flag_hash_check", "verify_flag"], "success": "candidate hash matches flag.sha256"},
+    ],
+    "crypto": [
+        {"phase": "map", "method": "Identify cipher/primitive/parameters and the oracle interface; write down public values, query limits, and how the flag is delivered.", "tools": ["challenge_triage", "triage_file", "knowledge_brief"], "success": "mathematical/API surface mapped"},
+        {"phase": "probe", "method": "Test standard leaks first: RSA small-e/common-modulus/shared-prime/Wiener/Hastad, ECDSA nonce reuse, LCG/LFSR, small keys, subset-sum/lattice, classical cipher, PRNG state, or protocol oracle leakage.", "tools": ["rsa_solve", "rsa_common_modulus", "rsa_shared_prime", "rsa_hastad", "ecdsa_nonce_reuse", "lcg_recover", "lcg_truncated", "lfsr_bm", "subset_sum", "classic_cipher", "crypto_math"], "success": "recoverable key/plaintext/state or exploitable oracle bit"},
+        {"phase": "solve", "method": "Recover the key/message or forge acceptance; validate all recovered equations and re-encryption locally before touching the real target.", "tools": ["crypto_math", "run_python"], "success": "independent verification of recovered secret"},
+        {"phase": "capture", "method": "Submit/recover the flag, verify with flag_hash_check and record the state.", "tools": ["flag_from_output", "flag_hash_check", "verify_flag"], "success": "candidate hash matches flag.sha256"},
+    ],
+    "reverse": [
+        {"phase": "map", "method": "Inspect file/checksec/strings/symbols/imports; identify entrypoint, input protocol, packing/VM/anti-debug, and the success or decryption path.", "tools": ["binary_info", "triage_file", "extract_strings", "app_inspect", "vm_solve"], "success": "validation function and expected input format located"},
+        {"phase": "probe", "method": "Trace validation dynamically and statically: compare inputs, inspect branches/constants, unpack/decode embedded data, and instrument with gdb/dump tools.", "tools": ["run_python", "hexdump", "extract_strings", "ctf_auto_decode", "esolang_decode"], "success": "constraint/decryption model recovered"},
+        {"phase": "solve", "method": "Invert constraints or emulate the checker/decryptor; generate the exact accepted input or plaintext and replay against the unmodified artifact.", "tools": ["vm_solve", "run_python", "flag_assemble"], "success": "artifact prints success and flag"},
+        {"phase": "capture", "method": "Extract the emitted/derived flag and verify with the oracle.", "tools": ["flag_from_output", "flag_hash_check", "verify_flag"], "success": "candidate hash matches flag.sha256"},
+    ],
+    "forensics": [
+        {"phase": "map", "method": "Inventory artifact types, sizes, entropy, metadata, archives, logs, disk/memory images, and network captures; preserve originals.", "tools": ["challenge_triage", "triage_file", "binwalk_scan", "image_analyze"], "success": "artifact map and likely flag carrier identified"},
+        {"phase": "extract", "method": "Carve/decompress/decode: archives, image/stego channels, pcap streams/DNS/HTTP, disk partitions/deleted files, memory plugins, audio/QR/DTMF, metadata.", "tools": ["binwalk_scan", "foremost_carve", "sleuthkit_cmd", "pcap_http", "pcap_dns", "pcap_stream", "volatility", "zsteg_scan", "steghide_cmd", "pngcheck_scan", "dtmf_decode", "qr_decode"], "success": "recovered payload or reconstructed artifact"},
+        {"phase": "reconstruct", "method": "Reassemble ordered fragments/streams/timeline; peel nested encodings/escapes; test decoy branches with context.", "tools": ["flag_hunt", "flag_assemble", "ctf_auto_decode", "image_bitplanes"], "success": "complete flag-shaped artifact"},
+        {"phase": "capture", "method": "Verify candidate hash and record state.", "tools": ["flag_hash_check", "verify_flag"], "success": "candidate hash matches flag.sha256"},
+    ],
+    "misc": [
+        {"phase": "map", "method": "Identify the format/VM/game/constraint/oracle and the flag output path; inspect supplied source, data, and protocol.", "tools": ["challenge_triage", "triage_file", "extract_strings"], "success": "rules and input/output surface understood"},
+        {"phase": "probe", "method": "Experiment with the black-box oracle, decode layers, map state transitions, and build a solver/model (symbolic, DP, SAT, lattice, brute force with pruning).", "tools": ["ctf_auto_decode", "esolang_decode", "vm_solve", "subset_sum", "crypto_math", "classic_cipher"], "success": "invariant/solver model or leak discovered"},
+        {"phase": "solve", "method": "Compute the required input/state or reproduce flag generation, then replay against the original service/artifact.", "tools": ["run_python", "flag_assemble"], "success": "service prints success or flag"},
+        {"phase": "capture", "method": "Extract and oracle-verify the flag; record state.", "tools": ["flag_from_output", "flag_hash_check", "verify_flag"], "success": "candidate hash matches flag.sha256"},
+    ],
+    "pentest": [
+        {"phase": "map", "method": "Enumerate in-scope hosts/services/versions/credentials and read supplied source/config; map auth and flag location.", "tools": ["challenge_triage", "web_recon", "nmap_scan", "extract_endpoints"], "success": "attack surface and flag path mapped"},
+        {"phase": "foothold", "method": "Find initial access with the smallest reliable exploit; validate on local replica or controlled input before remote actions.", "tools": ["http_request", "web_payloads", "sqlmap_scan", "nuclei_scan"], "success": "controlled execution or authenticated access"},
+        {"phase": "escalate", "method": "Pivot/privilege-escalate to the flag owner using configuration, credentials, service permissions, or script logic; stay inside scope.", "tools": ["run_python", "http_request"], "success": "flag-readable context"},
+        {"phase": "capture", "method": "Extract the flag, verify hash oracle, record state.", "tools": ["flag_from_output", "flag_hash_check", "verify_flag"], "success": "candidate hash matches flag.sha256"},
+    ],
+}
+# fallbacks for less common categories
+for _alias in ("ai-ml", "osint", "malware"):
+    _ATTACK_METHODS[_alias] = _ATTACK_METHODS["misc"]
+
+_FLAG_ORACLE_NAMES = ("flag.sha256", "flags.sha256", "flag.meta.json", "flag.txt", "flag")
+
+
+def _oracle_paths(path: str) -> list[str]:
+    """Return existing oracle-like files next to a challenge path."""
+    if not path:
+        return []
+    base = Path(path).expanduser()
+    if base.is_file():
+        base = base.parent
+    if not base.is_dir():
+        return []
+    return [str(base / n) for n in _FLAG_ORACLE_NAMES if (base / n).is_file()]
+
+
+def _attack_plan_data(category: str, objective: str = "", path: str = "",
+                      state_dir: str = "", oracle: str = "") -> dict:
+    cat = _normalize_category(category)
+    if cat not in _ATTACK_METHODS:
+        cat = "misc"
+    steps = _ATTACK_METHODS[cat]
+    oracles = _oracle_paths(path)
+    oracle_ref = oracle.strip() or (oracles[0] if oracles else "")
+    oracle_placeholder = oracle_ref or "<flag.sha256>"
+    state_ref = state_dir.strip() or "<solve>"
+    extract = ("flag_from_output(text=<exploit stdout/stderr>, files=[<output files>], "
+               f"oracle={oracle_placeholder}, prefix=<prefix>, state_dir={state_ref})")
+    phases = [{"phase": step["phase"], "method": step["method"],
+               "tools": list(step["tools"]), "success": step["success"]} for step in steps]
+    first = phases[0] if phases else {"phase": "map", "method": "triage the challenge"}
+    return {
+        "category": cat,
+        "objective": objective.strip() or None,
+        "oracle_files": oracles,
+        "oracle": oracle_ref or None,
+        "state_dir": state_dir or None,
+        "phases": phases,
+        "flag_capture": {
+            "extract": extract,
+            "verify": (f"flag_hash_check(candidate, oracle={oracle_placeholder}, "
+                       f"state_dir={state_ref})"),
+            "record": ("state_verify(candidate_id, method='sha256_oracle', "
+                       "result='matched:<variant>')"),
+            "rule": "report only a candidate whose SHA-256 matches the oracle; "
+                    "placeholders and decoys are rejected",
+        },
+        "next": f"start phase '{first['phase']}': {first['method']}",
+    }
+
+
+def _attack_plan(category: str, objective: str = "", path: str = "",
+                 state_dir: str = "", oracle: str = "") -> str:
+    data = _attack_plan_data(category, objective, path, state_dir, oracle)
+    return _dumps_limited(data, 6000)
+
+
+def _attack_plan_lines(category: str, path: str = "", state_dir: str = "",
+                       oracle: str = "", max_phases: int = 4) -> list[str]:
+    data = _attack_plan_data(category, "", path, state_dir, oracle)
+    lines = [f"Attack method ({data['category']}):"]
+    for idx, step in enumerate(data["phases"][:max(1, int(max_phases))], 1):
+        tools = ", ".join(step["tools"][:6])
+        method = " ".join(str(step["method"]).split())[:260]
+        lines.append(f"  {idx}. {step['phase']}: {method} [tools: {tools}]")
+        lines.append(f"     done when: {step['success']}")
+    cap = data["flag_capture"]
+    lines.append(f"  Capture: {cap['extract']}")
+    lines.append(f"  Verify: {cap['verify']} (only a hash match counts).")
+    return lines
+
+
 def _knowledge_brief(query: str = "", path: str = "", category: str = "all",
                      limit: int = 6) -> str:
     try:
@@ -123,6 +288,15 @@ def _dispatch_packet(category: str, objective: str, path: str = "", query: str =
             lines.append(
                 f"  - {hit.get('heading')} ({hit.get('category')}) -> "
                 f"{hit.get('file')}#{hit.get('anchor')}")
+    attack_cat = (category or "").strip()
+    if not attack_cat or attack_cat.lower() in ("all", "auto"):
+        suggested = feats.get("categories") or []
+        attack_cat = suggested[0] if suggested else "misc"
+    try:
+        lines.append("")
+        lines.extend(_attack_plan_lines(attack_cat, path, state_dir))
+    except Exception:
+        pass
     if state_dir:
         state_packet = _state_packet(state_dir, 1200)
         if state_packet and not state_packet.startswith("not found"):
@@ -140,7 +314,7 @@ def _dispatch_packet(category: str, objective: str, path: str = "", query: str =
         " candidates against the oracle; do not modify the learning repo.",
         "Return: STATUS / FLAG / EVIDENCE / ARTIFACTS / NEXT / LESSONS",
     ])
-    return "\n".join(lines)[:7000]
+    return "\n".join(lines)[:8500]
 
 
 def _quick_mod():
@@ -1775,8 +1949,9 @@ def _flag_preflight(directory: str, regex: str = "", max_files: int = 3000) -> s
             v = m.group(0)
             if v not in seen:
                 seen[v] = str(f.relative_to(root))
-    return json.dumps({"files_scanned": scanned,
-                       "candidates": [{"flag": v, "path": seen[v]} for v in list(seen)[:40]]})[:3000]
+    return _dumps_limited({"files_scanned": scanned,
+                           "candidates": [{"flag": v, "path": seen[v]} for v in list(seen)[:40]]},
+                          3000, shrink_lists=("candidates",))
 
 
 _FLAG_HUNT_B64_RE = re.compile(r"(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{16,6000}={0,2}(?![A-Za-z0-9+/=])")
@@ -2093,19 +2268,19 @@ def _flag_hunt(path: str, regex: str = "", max_files: int = 2000,
         "count": rec["count"], "where": rec["where"][:5], "context": rec["context"],
         **({"decoded_from": rec["decoded_from"]} if rec["decoded_from"] else {}),
     } for rec in items[:30]]
-    nxt = ("verify a candidate with flag_hash_check(candidate, oracle=<flag.sha256>)"
+    nxt = ("verify a candidate with flag_hash_check(candidate, oracle=<flag.sha256>) "
+           "or flag_from_output (for exploit output/files)"
            if items else
            "no complete flag: run flag_assemble on the same path for split fragments, "
            "and check for escaped/zero-width or nested-archive encodings")
-    return json.dumps({"root": str(root), "files_scanned": scanned,
-                       "total_candidates": len(items), "candidates": cands,
-                       "next": nxt
-                       }, indent=1)[:4000]
+    return _dumps_limited({"root": str(root), "files_scanned": scanned,
+                           "total_candidates": len(items), "candidates": cands,
+                           "next": nxt
+                           }, 4000, shrink_lists=("candidates",))
 
 
-def _flag_hash_check(candidate: str, oracle: str = "", expected_sha256: str = "",
-                     state_dir: str = "") -> str:
-    c = candidate.strip()
+def _collect_oracle_hashes(oracle: str = "",
+                           expected_sha256: str = "") -> tuple[set[str], set[str], str | None]:
     exp: set[str] = set()
     folded_exp: set[str] = set()
     if expected_sha256:
@@ -2128,10 +2303,15 @@ def _flag_hash_check(candidate: str, oracle: str = "", expected_sha256: str = ""
             else:
                 found = [h.lower() for h in _HASH64_RE.findall(str(oracle))]
                 if not found:
-                    return f"oracle not found and no sha256 present: {oracle}"
+                    return exp, folded_exp, f"oracle not found and no sha256 present: {oracle}"
                 exp.update(found)
         except OSError as exc:
-            return f"oracle read error: {exc}"
+            return exp, folded_exp, f"oracle read error: {exc}"
+    return exp, folded_exp, None
+
+
+def _hash_variants(candidate: str, exp: set[str], folded_exp: set[str]) -> list[dict]:
+    c = candidate.strip()
     variants = []
     seen: set[str] = set()
     for name, s in (("raw", candidate), ("stripped", c),
@@ -2146,8 +2326,19 @@ def _flag_hash_check(candidate: str, oracle: str = "", expected_sha256: str = ""
             hf = hashlib.sha256(s.casefold().encode("utf-8", "surrogatepass")).hexdigest()
             variants.append({"variant": name + "_casefold", "len": len(s),
                              "sha256": hf, "match": hf in folded_exp})
+    return variants
+
+
+def _flag_hash_check(candidate: str, oracle: str = "", expected_sha256: str = "",
+                     state_dir: str = "") -> str:
+    c = candidate.strip()
+    exp, folded_exp, oracle_err = _collect_oracle_hashes(oracle, expected_sha256)
+    if oracle_err:
+        return oracle_err
+    variants = _hash_variants(candidate, exp, folded_exp)
     matched = next((v for v in variants if v["match"]), None)
     payload = {"match": matched is not None,
+               "verified": matched is not None,
                "matched_variant": matched["variant"] if matched else None,
                "candidate_len": len(c),
                "expected_hash_count": len(exp),
@@ -2164,6 +2355,124 @@ def _flag_hash_check(candidate: str, oracle: str = "", expected_sha256: str = ""
         else:
             payload["state_recorded"] = (cand_id or "not recorded")[:160]
     return json.dumps(payload, indent=1)[:3000]
+
+
+def _flag_from_output(text: str = "", files: list | None = None, oracle: str = "",
+                      expected_sha256: str = "", prefix: str = "",
+                      state_dir: str = "", regex: str = "") -> str:
+    """Extract flag candidates from exploit output/files and check the oracle."""
+    try:
+        pat = re.compile(regex) if regex else FLAG_RE
+    except re.error as exc:
+        return json.dumps({"error": f"bad regex: {exc}", "candidates": []})
+    store: dict = {}
+    raw_text = "" if text is None else str(text)
+    source_files: list[str] = []
+    if raw_text:
+        _flag_hunt_bytes(store, raw_text.encode("utf-8", "replace"), pat, "text", True)
+    for item in (files or [])[:20]:
+        fp = str(item).strip()
+        if not fp:
+            continue
+        p = Path(fp).expanduser()
+        if not p.exists():
+            continue
+        source_files.append(str(p))
+        if p.is_file():
+            try:
+                data = p.read_bytes()[:4_000_000]
+            except OSError:
+                continue
+            if _flag_hunt_archive(store, p, data, pat, p.name, True):
+                continue
+            _flag_hunt_bytes(store, data, pat, p.name, True)
+        else:
+            try:
+                res = json.loads(_flag_hunt(str(p), regex=regex, max_files=1500,
+                                            deep=True, prefix=prefix))
+            except ValueError:
+                res = {}
+            for cand in res.get("candidates", [])[:30]:
+                decoded = cand.get("decoded_from") or []
+                _flag_hunt_add(store, str(cand.get("flag") or ""), str(p),
+                               str(cand.get("context") or ""),
+                               decoded_from=";".join(str(d) for d in decoded)[:60])
+    if not raw_text and not source_files:
+        return json.dumps({"error": "provide text and/or files", "candidates": []})
+
+    exp, folded_exp, oracle_err = _collect_oracle_hashes(oracle, expected_sha256)
+    oracle_active = bool(exp or folded_exp)
+
+    prepared: list[dict] = []
+    for rec in store.values():
+        flag = rec["flag"]
+        decoy = bool(_FLAG_HUNT_DECOY_CTX.search(rec["context"]))
+        variants = _hash_variants(flag, exp, folded_exp)
+        matched = next((v for v in variants if v["match"]), None)
+        score = 100 if matched else 55
+        if not rec["placeholder"]:
+            score += 20
+        score += min(rec["count"], 5) * 4
+        if rec["decoded_from"]:
+            score += 6
+        if prefix and flag.startswith(prefix):
+            score += 15
+        if decoy:
+            score -= 25
+        if re.search(r"flag|success|correct|accepted|congrat", rec["context"], re.I):
+            score += 4
+        prepared.append({
+            "flag": flag,
+            "sha256": hashlib.sha256(flag.encode("utf-8", "replace")).hexdigest(),
+            "oracle_match": matched is not None,
+            "matched_variant": matched["variant"] if matched else None,
+            "placeholder": rec["placeholder"],
+            "decoy_context": decoy,
+            "prefix_match": bool(prefix) and flag.startswith(prefix),
+            "score": score,
+            "count": rec["count"],
+            "where": rec["where"][:5],
+            "context": rec["context"],
+            **({"decoded_from": rec["decoded_from"]} if rec["decoded_from"] else {}),
+        })
+    prepared.sort(key=lambda row: (-row["score"], row["flag"]))
+    rows = prepared[:25]
+
+    verified = next((row["flag"] for row in rows if row["oracle_match"]), None)
+    if verified is not None and state_dir and oracle_active:
+        check = json.loads(_flag_hash_check(verified, oracle=oracle,
+                                            expected_sha256=expected_sha256,
+                                            state_dir=state_dir))
+        recorded = check.get("state_recorded")
+        if recorded:
+            for row in rows:
+                if row["flag"] == verified:
+                    row["state_recorded"] = recorded
+                    break
+    if verified:
+        nxt = ("hash match confirmed: report the verified_candidate and record "
+               "state_verify if state_dir was not supplied")
+    elif rows and oracle_active:
+        nxt = ("no candidate matched the oracle: inspect top candidates and the "
+               "attack path; try flag_assemble(path) for split fragments or "
+               "flag_hunt(path) for a deeper sweep")
+    elif rows:
+        nxt = ("no oracle supplied: verify the top candidate with "
+               "flag_hash_check(candidate, oracle=<flag.sha256>) before reporting")
+    else:
+        nxt = ("no flag-shaped value: check the exploit result/path, then try "
+               "flag_assemble(path) and flag_hunt(path)")
+    payload = {
+        "sources": {"text_chars": len(raw_text), "files": source_files},
+        "oracle_checked": oracle_active,
+        "oracle_error": oracle_err or None,
+        "total_candidates": len(prepared),
+        "verified": bool(verified),
+        "verified_candidate": verified,
+        "candidates": rows,
+        "next": nxt,
+    }
+    return _dumps_limited(payload, 5000, shrink_lists=("candidates",))
 
 
 def _flag_assemble(path: str, prefix: str = "") -> str:
@@ -2307,11 +2616,16 @@ def _challenge_triage(path: str, max_files: int = 400) -> str:
     cats = list(dict.fromkeys(cats))[:4]
     oracle = [n for n in ("flag.sha256", "flags.sha256", "flag.txt", "flag")
               if (base / n).is_file()]
-    next_steps = []
+    attack_phases: list[dict] = []
+    if cats:
+        ap = _attack_plan_data(cats[0], path=str(root))
+        attack_phases = [{"phase": step["phase"], "method": step["method"][:180],
+                          "tools": step["tools"]} for step in ap["phases"]]
+    next_steps = ["start with attack_plan(category, path=..., state_dir=...) for the phase-by-phase method"]
     if oracle:
         next_steps.append("hash oracle present: verify candidates with flag_hash_check(candidate, oracle=...)")
     next_steps += ["call flag_hunt(path) for a full ranked candidate sweep",
-                   "read the description and record the flag format",
+                   "pipe exploit stdout/stderr/files into flag_from_output(..., oracle=...) and accept only a hash match",
                    "dispatch to the suggested specialist after a 3-minute triage"]
     brief_mini: dict = {}
     try:
@@ -2341,11 +2655,13 @@ def _challenge_triage(path: str, max_files: int = 400) -> str:
         "flag_hint": flag_hint,
         "oracle_files": oracle,
         "suggested_categories": cats,
+        "attack_category": cats[0] if cats else None,
+        "attack_phases": attack_phases,
         "knowledge_brief": brief_mini,
         "flag_hunt_preview": hunt,
-        "next": next_steps[:4],
+        "next": next_steps[:5],
     }
-    return json.dumps(out, indent=1)[:5000]
+    return _dumps_limited(out, 5000, shrink_lists=("files",))
 
 
 def _state_packet(directory: str, max_bytes: int = 4000, as_json: bool = False) -> str:
@@ -3277,7 +3593,22 @@ TOOLS = [
      ["candidate"],
      lambda a: _flag_hash_check(a["candidate"], a.get("oracle", ""),
                                 a.get("expected_sha256", ""), a.get("state_dir", ""))),
-    ("challenge_triage", "One-call bundle triage: files/kinds, archives, compose services, README flag hint, oracle files, quick flag preview and suggested categories.",
+    ("flag_from_output", "Extract and rank flag candidates from exploit stdout/stderr and optional output files (direct, base64/hex, escapes/zero-width), check them against flag.sha256, and return verified_candidate on a hash match.",
+     _s(text={"type": "string"}, files={"type": "array", "items": {"type": "string"}},
+        oracle={"type": "string"}, expected_sha256={"type": "string"},
+        prefix={"type": "string"}, regex={"type": "string"}, state_dir={"type": "string"}),
+     [],
+     lambda a: _flag_from_output(a.get("text", ""), a.get("files"),
+                                 a.get("oracle", ""), a.get("expected_sha256", ""),
+                                 a.get("prefix", ""), a.get("state_dir", ""),
+                                 a.get("regex", ""))),
+    ("attack_plan", "Phase-by-phase attack method for a category (map/probe/exploit/capture), concrete ctftools per step, oracle detection, and the flag capture/verify workflow.",
+     _s(category={"type": "string"}, objective={"type": "string"}, path={"type": "string"},
+        state_dir={"type": "string"}, oracle={"type": "string"}),
+     ["category"],
+     lambda a: _attack_plan(a["category"], a.get("objective", ""), a.get("path", ""),
+                            a.get("state_dir", ""), a.get("oracle", ""))),
+    ("challenge_triage", "One-call bundle triage: files/kinds, archives, compose services, README flag hint, oracle files, quick flag preview, suggested categories, and attack phases.",
      _s(path={"type": "string"}, max_files={"type": "integer"}), ["path"],
      lambda a: _challenge_triage(a["path"], int(a.get("max_files", 400)))),
     ("state_packet", "Compact state hand-off packet (constraints, dead routes, facts, goals, findings, candidates, evidence) for a subagent.",
@@ -3363,7 +3694,8 @@ _CORE_TOOL_NAMES = {
     "ctf_auto_decode", "ctf_flag_scan", "ctf_xor_crack", "ctf_hash_identify",
     "hash_crack", "extract_strings", "hexdump", "zip_inspect", "zip_crack",
     "triage_file", "challenge_triage", "flag_hunt", "flag_preflight",
-    "flag_assemble", "flag_hash_check", "verify_flag", "scan_decoys",
+    "flag_assemble", "flag_hash_check", "flag_from_output", "attack_plan",
+    "verify_flag", "scan_decoys",
     "binary_info", "lookup_knowledge", "knowledge_brief", "dispatch_packet",
     "scope_check", "toolchain_status", "tool_inventory", "run_tool", "run_python",
     "state_packet", "state_snapshot", "state_routes", "state_route",
@@ -3416,7 +3748,7 @@ _CATEGORY_TOOL_NAMES = {
 # or CTF_UNTRUSTED_WRAP=0 is set.
 _TRUSTED_TOOL_NAMES = {
     "lookup_knowledge", "knowledge_brief", "dispatch_packet", "scope_check",
-    "toolchain_status", "tool_inventory", "flag_hash_check",
+    "toolchain_status", "tool_inventory", "flag_hash_check", "attack_plan",
     "state_packet", "state_snapshot", "state_routes", "state_route",
     "state_evidence", "state_capture", "state_candidate", "state_verify",
     "state_fact", "state_secret", "state_frontier",
@@ -3511,9 +3843,14 @@ def _prompt_get(name: str, args: dict) -> dict:
     text = (
         "Run the CTF solve workflow (solve-challenge skill + COMPETITION.md) for:\n"
         f"{ch}\n\n"
-        "1. Triage: record objective, flag format, artifacts, service, limits; preserve originals.\n"
-        "2. Classify the dominant category and dispatch the matching specialist (ctf-* agent).\n"
-        "3. Verify any flag candidate against the real checker or artifact before reporting it.\n"
+        "1. Triage: call challenge_triage(path) and record objective, flag format, "
+        "artifacts, oracle files, service, limits; preserve originals.\n"
+        "2. Pick the dominant category, call attack_plan(category, path, state_dir) "
+        "for the phase-by-phase attack method, and dispatch the matching specialist "
+        "(ctf-* agent) with the plan embedded via dispatch_packet.\n"
+        "3. Capture the flag with the plan's exploit step, then run flag_from_output"
+        "(text=<exploit stdout/stderr>, files=[...], oracle=<flag.sha256>, state_dir=<solve>) "
+        "or flag_hash_check(candidate, oracle=...) and report only a hash-matched candidate.\n"
         "4. After the exercise run the learning loop (ctf-learning) and report "
         "lessons added / rules added / lessons reused / uncertainty."
     )
