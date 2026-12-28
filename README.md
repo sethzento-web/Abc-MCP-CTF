@@ -2,6 +2,70 @@
 
 [Agent Skills](https://agentskills.io) for solving CTF challenges — web exploitation, binary pwn, crypto, reverse engineering, forensics, OSINT, and more. Works with any tool that supports the Agent Skills spec, including [Claude Code](https://docs.anthropic.com/en/docs/claude-code).
 
+## Clone and use this MCP backup (Abc-MCP-CTF)
+
+This repository is the complete backup of the local CTF MCP stack (MCP servers,
+agents, skills, training data, and tests). Clone it to the canonical path so the
+MCP command paths in `.opencode/opencode.json` resolve:
+
+```bash
+git clone https://github.com/sethzento-web/Abc-MCP-CTF.git ~/.config/opencode/ctf-skills
+cd ~/.config/opencode/ctf-skills
+```
+
+### First-time setup after cloning
+
+```bash
+# 1) install Python/tool dependencies (preview first with: --dry-run all)
+bash scripts/install_ctf_tools.sh all
+
+# 2) sync the runtime skill copy used by OpenCode
+python3 scripts/sync_skills.py
+
+# 3) verify tests and the MCP server
+python3 -m pytest -q
+printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' \
+  | python3 scripts/ctf_mcp_server.py | head -c 300; echo
+
+# 4) optional monitoring dashboard (loop/stall alerts)
+python3 scripts/mcp_watch.py --port 8787
+```
+
+Start OpenCode from `~/.config/opencode/ctf-skills`. Its project config
+`.opencode/opencode.json` starts the five wrapped MCP servers: `ctftools`, `gdb`,
+`ghidra`, `radare2`, and `playwright`. For a global setup, merge the
+`mcp.servers` block into `~/.config/opencode/opencode.json`; keep API keys and
+provider secrets out of this repository.
+
+The `ctftools` server exposes 110 tools: triage, `attack_plan`,
+`flag_from_output`/`flag_hash_check` (oracle-verified), a proof-gated state graph
+(`state_goal`, `state_intent`, `state_asset`, `state_coverage`, `state_finding`,
+etc.), `search_tools`, and web/pwn/crypto/reverse/forensics/misc wrappers.
+Useful environment variables:
+
+- `CTF_TOOLS_PROFILE=all|core|web|pwn|crypto|reverse|forensics|misc` (or tool globs)
+- `CTF_UNTRUSTED_WRAP=0` to disable the nonce-tagged untrusted output boundary
+- `CTF_STRICT_ARGS=0` to disable strict argument validation
+- `CTF_FLAG_REGEX=...` for a custom flag format
+
+See [RESTORE.md](RESTORE.md) for full restore and troubleshooting notes.
+
+### Updating the backup
+
+```bash
+cd ~/.config/opencode/ctf-skills
+git add -u
+git add <new-files>
+git commit -m "update"
+git push origin main
+git push origin --tags
+```
+
+> Push troubleshooting: if GitHub rejects a push with
+> `remote: fatal: did not receive expected object ...`, the local clone is
+> shallow. Run `git fetch --unshallow upstream` (or `git fetch --unshallow`)
+> once, then push again.
+
 ## Installation
 
 ### Local competition hardening
@@ -151,4 +215,5 @@ No sponsor yet. Be the first.
 MIT
 
 Created by [Lukasz Jagiello](https://lukasz.jagiello.org). Write-up: [lukasz.jagiello.org/projects/ctf-skills](https://lukasz.jagiello.org/projects/ctf-skills).
-# Abc-MCP-CTF
+
+Backup repository: [sethzento-web/Abc-MCP-CTF](https://github.com/sethzento-web/Abc-MCP-CTF).
